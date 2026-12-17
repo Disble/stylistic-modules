@@ -8,19 +8,9 @@ import {
   SAVE_BUTTON_COPY,
   SETTINGS_SAVED_MESSAGE
 } from '@stylistic/design'
-import type { Hub } from '@stylistic/hub-client'
 import { MISSING_TOKEN_MESSAGE } from '../hubAccess/hubAccess.constants'
-import type { Store } from '../store/store'
 import { normalizeInstructions, saveFailureMessage } from './settingsTab.helpers'
-
-/** What the settings tab needs of the plugin. */
-export interface SettingsHost {
-  store: Pick<Store, 'saveProfile'>
-  profile(): AnalysisProfileId
-  setProfile(profile: AnalysisProfileId): void
-  /** The hub client, or undefined while there is no token. */
-  hub(): Hub | undefined
-}
+import type { SettingsHost } from './settingsTab.types'
 
 /** The analysis profile (kept in the plugin's own file) and the correction instructions (kept by the hub). */
 export class StylisticSettingTab extends PluginSettingTab {

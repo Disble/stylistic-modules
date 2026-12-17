@@ -2,11 +2,13 @@ import type { Hub } from '@stylistic/hub-client'
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import type { AnalysisProfileId } from '@stylistic/core'
 
+/** What the analysis needs from outside: the hub and a way to wait between polls. */
 export interface AnalysisDeps {
   hub: Hub
   wait: (ms: number) => Promise<void>
 }
 
+/** The note to analyse: the id the hub knows it by, the analysis profile and its text. */
 export interface AnalysisInput {
   documentId: string
   genre: AnalysisProfileId

@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest'
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import { NOT_FOUND_MESSAGE } from '@stylistic/core'
 import { PARAGRAPH_CHANGED_MESSAGE } from '@stylistic/design'
-import { acceptCard, rejectCard, restoreReview, startReview } from './review'
+import { acceptCard, discardCard, rejectCard, restoreReview, startReview } from './review'
 
+/** A note of two paragraphs. */
 const NOTE = 'El viaje fue largo y cansado.\n\nLlegamos tarde a la estación.\n'
 
+/** A track-change suggestion with the given anchor and replacement. */
 function change(id: string, context: string, anchor: string, suggestedText: string): HubSuggestion {
   return { id, context, anchor, suggestedText, justification: 'Mejora el estilo.', category: 'estilo', severity: 'low', type: 'track-change' }
 }
 
+/** Two suggestions that can be located in the note and one that cannot. */
 const SUGGESTIONS = [
   change('a', 'El viaje fue largo', 'largo', 'extenso'),
   change('b', 'Llegamos tarde a la estación', 'tarde', 'temprano'),
@@ -66,5 +69,19 @@ describe('restoreReview', () => {
       { id: 'a', from: moved.indexOf('largo'), to: moved.indexOf('largo') + 5 },
       { id: 'b', from: moved.indexOf('tarde'), to: moved.indexOf('tarde') + 5 }
     ])
+  })
+})
+
+describe('discardCard', () => {
+  it('removes a not-applied card from the review and leaves every other card, pending ones included', () => {
+    const { review } = startReview('doc-1', SUGGESTIONS, NOTE)
+    const discarded = discardCard(review, 'c')
+    expect(discarded.cards.map((card) => card.id)).toEqual(['a', 'b'])
+    expect(discarded.documentId).toBe('doc-1')
+  })
+
+  it('does not remove a card that is not not-applied', () => {
+    const { review } = startReview('doc-1', SUGGESTIONS, NOTE)
+    expect(discardCard(review, 'a')).toEqual(review)
   })
 })

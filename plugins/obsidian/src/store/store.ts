@@ -3,10 +3,10 @@ import type { AnalysisProfileId } from '@stylistic/core'
 import type { Review } from '../review/review.types'
 import { getReview, parseReviews, putReview } from '../reviewsFile/reviewsFile'
 import { PREFERENCES_FILE, REVIEWS_FILE } from './store.constants'
-import type { FileIO } from './store.types'
+import type { FileIO, Store } from './store.types'
 
 /** The plugin's own storage: each note's review and the analysis profile. Writes go one after another. */
-export function createStore(io: FileIO) {
+export function createStore(io: FileIO): Store {
   let queue: Promise<unknown> = Promise.resolve()
   const serial = <T>(run: () => Promise<T>): Promise<T> => {
     const next = queue.then(run, run)
@@ -30,5 +30,3 @@ export function createStore(io: FileIO) {
       serial(async () => io.write(PREFERENCES_FILE, JSON.stringify({ [ANALYSIS_PROFILE_STORAGE_KEY]: profile })))
   }
 }
-
-export type Store = ReturnType<typeof createStore>

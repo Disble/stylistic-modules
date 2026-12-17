@@ -3,20 +3,22 @@ import { DEFAULT_PROFILE } from '@stylistic/core'
 import type { AnalysisProfileId } from '@stylistic/core'
 import type { Hub } from '@stylistic/hub-client'
 import { analyseNote } from '../analysis/analysis'
-import { marksField } from '../editorMarks/editorMarks'
+import { marksField } from '../editorMarks/editorMarks.constants'
 import { MISSING_TOKEN_MESSAGE } from '../hubAccess/hubAccess.constants'
 import { hubFor, sendWithObsidian } from '../hubAccess/hubAccess'
-import type { RequestFn } from '../hubAccess/hubAccess'
+import type { RequestFn } from '../hubAccess/hubAccess.types'
 import { createNotes } from '../notes/notes'
 import { COMMAND_NAME, PANE_VIEW_TYPE, RIBBON_TITLE, PANE_ICON } from '../pane/pane.constants'
 import { StylisticPane } from '../pane/pane'
 import { createSession } from '../session/session'
 import type { Session } from '../session/session.types'
-import { SettingsHost, StylisticSettingTab } from '../settingsTab/settingsTab'
+import { StylisticSettingTab } from '../settingsTab/settingsTab'
+import type { SettingsHost } from '../settingsTab/settingsTab.types'
 import { createStore } from '../store/store'
-import type { Store } from '../store/store'
+import type { Store } from '../store/store.types'
 import { OPEN_PANE_COMMAND_ID } from './main.constants'
 
+/** The plugin: wires the hub, the store, the session, the pane, the editor highlights and the settings tab. */
 export default class StylisticPlugin extends Plugin {
   /** Sends every hub request. */
   request: RequestFn = sendWithObsidian
@@ -45,7 +47,8 @@ export default class StylisticPlugin extends Plugin {
         return hub ? analyseNote({ hub, wait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)) }, input) : { ok: false, message: MISSING_TOKEN_MESSAGE }
       },
       profile: () => this.profile,
-      newId: () => crypto.randomUUID()
+      newId: () => crypto.randomUUID(),
+      hasToken: () => this.token !== ''
     })
 
     this.registerEditorExtension(marksField)
@@ -66,7 +69,10 @@ export default class StylisticPlugin extends Plugin {
 
   /** The hub writes the token into `data.json`; the plugin only reads it. */
   onExternalSettingsChange(): void {
-    void this.readToken().then((token) => (this.token = token))
+    void this.readToken().then((token) => {
+      this.token = token
+      this.session.tokenChanged()
+    })
   }
 
   private async readToken(): Promise<string> {

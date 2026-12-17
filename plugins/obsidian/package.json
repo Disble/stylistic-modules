@@ -1,12 +1,14 @@
 {
   "name": "@stylistic/obsidian",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.1",
   "private": true,
   "type": "module",
+  "main": "src/main/main.ts",
   "scripts": {
     "build": "bun scripts/build.ts",
     "test": "vitest run",
     "typecheck": "bun check",
+    "lint": "eslint .",
     "verify": "bun run typecheck && bun run test && bun run build"
   },
   "dependencies": {
@@ -18,9 +20,29 @@
   "devDependencies": {
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
+    "dharness-eslint-plugin": "^0.5.0",
     "esbuild": "^0.28.2",
+    "eslint": "^9.39.4",
     "obsidian": "^1.16.0",
     "typescript": "~5.9",
+    "typescript-eslint": "^8.59.1",
     "vitest": "^5.1.2"
+  },
+  "stylisticModule": {
+    "id": "stylistic-obsidian",
+    "kind": "obsidian-plugin",
+    "requires": {
+      "api": [
+        "v1"
+      ],
+      "scopes": [
+        "status",
+        "analyses",
+        "preferences"
+      ]
+    },
+    "provides": {
+      "role": "obsidian-corrector"
+    }
   }
 }

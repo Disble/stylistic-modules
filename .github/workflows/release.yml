@@ -1,7 +1,7 @@
 name: Release
 
 # Publishes one plugin as a signed Stylistic Hub module when its version tag is pushed.
-# The tag is "<plugin folder>-v<version>", for example word-v1.5.0 or word-legacy-v0.2.0,
+# The tag is "<plugin folder>-v<version>", for example word-v1.5.0, word-legacy-v0.2.0 or obsidian-v0.1.0-beta.1,
 # and the version must be the one in that plugin's package.json
 # (stylistic-hub docs/signed-releases.md). A version "x.y.z" publishes to the stable
 # channel and must be on main; "x.y.z-beta.N" publishes to the beta channel from any

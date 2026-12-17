@@ -1,4 +1,5 @@
-export type CardStatus = 'pending' | 'accepted' | 'rejected' | 'not-applied'
+/** Where a card stands: waiting for the author, settled by the author, or not placed in the note. */
+type CardStatus = 'pending' | 'accepted' | 'rejected' | 'not-applied'
 
 /** One suggestion of a review and what became of it. */
 export interface Card {

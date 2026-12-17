@@ -3,27 +3,14 @@ import type { HubAnalysis } from '@stylistic/hub-client'
 import {
   EMPTY_DOCUMENT_MESSAGE,
   HUB_NOT_READY_MESSAGE,
-  UNKNOWN_CAUSE,
-  UNKNOWN_ERROR_TEXT,
   buildPollFailedMessage,
   buildStartFailedMessage,
-  describeChunkFailure,
   describeNoSuggestionsReason
 } from '@stylistic/design'
 import { analysisTextOf } from '../noteText/noteText'
 import { POLL_INTERVAL_MS } from './analysis.constants'
+import { detailOf, failuresOf } from './analysis.helpers'
 import type { AnalysisDeps, AnalysisInput, AnalysisResult } from './analysis.types'
-
-function detailOf(error: unknown): string {
-  return (error instanceof Error && error.message.trim()) || UNKNOWN_ERROR_TEXT
-}
-
-/** The cause of each failed chunk, with its position when there are several. */
-function failuresOf(analysis: HubAnalysis): string[] {
-  return analysis.chunks
-    .filter((chunk) => chunk.status === 'failed')
-    .map((chunk) => describeChunkFailure(parseInt(chunk.id, 10) + 1, chunk.error ?? UNKNOWN_CAUSE, analysis.chunks.length))
-}
 
 /** Checks the hub, sends the note's text, follows the analysis to its end and returns its suggestions. */
 export async function analyseNote(deps: AnalysisDeps, input: AnalysisInput): Promise<AnalysisResult> {

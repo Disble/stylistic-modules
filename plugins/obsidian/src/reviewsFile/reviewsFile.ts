@@ -1,6 +1,7 @@
 import type { Review } from '../review/review.types'
 import type { ReviewsFile } from './reviewsFile.types'
 
+/** A reviews file with no note in it. */
 export function emptyReviews(): ReviewsFile {
   return { notes: {} }
 }
@@ -17,6 +18,7 @@ export function parseReviews(text: string | undefined): ReviewsFile {
   }
 }
 
+/** The saved review of the note at `path`, if it has one. */
 export function getReview(file: ReviewsFile, path: string): Review | undefined {
   return file.notes[path]
 }

@@ -14,17 +14,18 @@ export interface NoteAnalysisText {
 }
 
 /** A suggestion placed at offsets of the note's text. */
-export interface NotePlaced {
+interface NotePlaced {
   placed: true
   from: number
   to: number
 }
 
 /** A suggestion that could not be placed, and why (the texts are the shared ones). */
-export interface NoteRefused {
+interface NoteRefused {
   placed: false
   reason: string
   message: string
 }
 
+/** The outcome of locating one suggestion in a note: placed with its range, or refused with a reason. */
 export type NoteOutcome = NotePlaced | NoteRefused

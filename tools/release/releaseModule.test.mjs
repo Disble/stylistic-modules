@@ -36,6 +36,14 @@ describe("moduleContractProblems", () => {
     expect(moduleContractProblems(makeDist(), module)).toEqual([]);
   });
 
+  it("checks an add-in that names its kind the same way as one that does not", () => {
+    const addin = { ...module, kind: "office-addin" };
+    expect(moduleContractProblems(makeDist(), addin, "1.0.0")).toEqual([]);
+    expect(moduleContractProblems(makeDist({ manifest: null }), addin, "1.0.0")).toEqual([
+      "dist/manifest.xml is missing",
+    ]);
+  });
+
   it("reports a missing manifest", () => {
     expect(moduleContractProblems(makeDist({ manifest: null }), module)).toEqual([
       "dist/manifest.xml is missing",
@@ -72,6 +80,61 @@ describe("moduleContractProblems", () => {
   it("reports a file the module declares and the build lacks", () => {
     expect(moduleContractProblems(makeDist({ files: [] }), module)).toEqual([
       "dist/commands.html is missing",
+    ]);
+  });
+});
+
+describe("moduleContractProblems for an Obsidian plugin", () => {
+  const plugin = { id: "stylistic-obsidian", kind: "obsidian-plugin" };
+  const VERSION = "0.1.0-beta.1";
+
+  function makeObsidianDist({ manifest = { id: plugin.id, version: VERSION }, files = ["main.js", "styles.css"] } = {}) {
+    const dist = mkdtempSync(join(tmpdir(), "release-obsidian-"));
+    scratch.push(dist);
+    if (manifest !== null)
+      writeFileSync(join(dist, "manifest.json"), typeof manifest === "string" ? manifest : JSON.stringify(manifest));
+    files.forEach((file) => writeFileSync(join(dist, file), "x"));
+    return dist;
+  }
+
+  it("accepts a build with its manifest, main.js and styles.css", () => {
+    expect(moduleContractProblems(makeObsidianDist(), plugin, VERSION)).toEqual([]);
+  });
+
+  it("does not ask an Obsidian build for the Word files", () => {
+    expect(moduleContractProblems(makeObsidianDist(), plugin, VERSION)).not.toContain("dist/manifest.xml is missing");
+  });
+
+  it("reports a missing manifest", () => {
+    expect(moduleContractProblems(makeObsidianDist({ manifest: null }), plugin, VERSION)).toEqual([
+      "dist/manifest.json is missing",
+    ]);
+  });
+
+  it("reports a manifest that is not JSON", () => {
+    expect(moduleContractProblems(makeObsidianDist({ manifest: "{" }), plugin, VERSION)).toEqual([
+      "dist/manifest.json is not valid JSON",
+    ]);
+  });
+
+  it("reports a manifest with another id", () => {
+    const dist = makeObsidianDist({ manifest: { id: "another-plugin", version: VERSION } });
+    expect(moduleContractProblems(dist, plugin, VERSION)).toEqual([
+      "dist/manifest.json id is not stylistic-obsidian",
+    ]);
+  });
+
+  it("reports a manifest whose version is not the package version", () => {
+    const dist = makeObsidianDist({ manifest: { id: plugin.id, version: "0.0.9" } });
+    expect(moduleContractProblems(dist, plugin, VERSION)).toEqual([
+      "dist/manifest.json version is not 0.1.0-beta.1",
+    ]);
+  });
+
+  it("reports a missing main.js and a missing styles.css", () => {
+    expect(moduleContractProblems(makeObsidianDist({ files: [] }), plugin, VERSION)).toEqual([
+      "dist/main.js is missing",
+      "dist/styles.css is missing",
     ]);
   });
 });

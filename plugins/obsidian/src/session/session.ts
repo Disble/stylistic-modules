@@ -1,14 +1,14 @@
-import { acceptCard, rejectCard, restoreReview, startReview } from '../review/review'
+import { acceptCard, discardCard, rejectCard, restoreReview, startReview } from '../review/review'
 import type { Review } from '../review/review.types'
 import { NO_NOTE_MESSAGE } from './session.constants'
 import type { NoteHandle, Session, SessionPorts, SessionState } from './session.types'
 
 /** Ties the review of the open note to its editor: analyse, restore, accept, reject. */
 export function createSession(ports: SessionPorts): Session {
-  let state: SessionState = { busy: false }
+  let state: Omit<SessionState, 'tokenMissing'> = { busy: false }
   const listeners = new Set<() => void>()
 
-  function set(next: Partial<SessionState>): void {
+  function set(next: Partial<typeof state>): void {
     state = { ...state, ...next }
     listeners.forEach((listener) => listener())
   }
@@ -25,7 +25,7 @@ export function createSession(ports: SessionPorts): Session {
   }
 
   return {
-    state: () => state,
+    state: () => ({ ...state, tokenMissing: !ports.hasToken() }),
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -75,6 +75,13 @@ export function createSession(ports: SessionPorts): Session {
       if (!state.review || !state.path) return
       shown()?.removeMark(id)
       await keep(state.path, rejectCard(state.review, id))
+    },
+    async discard(id) {
+      if (!state.review || !state.path) return
+      await keep(state.path, discardCard(state.review, id))
+    },
+    tokenChanged() {
+      set({})
     },
     reveal(id) {
       shown()?.reveal(id)

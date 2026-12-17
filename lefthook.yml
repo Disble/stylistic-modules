@@ -43,6 +43,10 @@ pre-commit:
       root: plugins/obsidian/
       glob: '*.{ts,tsx}'
       run: bun run test
+    obsidian-dharness:
+      root: plugins/obsidian/
+      glob: '*'
+      run: dharness check
     release-tools-test:
       root: tools/release/
       glob: '*.mjs'
