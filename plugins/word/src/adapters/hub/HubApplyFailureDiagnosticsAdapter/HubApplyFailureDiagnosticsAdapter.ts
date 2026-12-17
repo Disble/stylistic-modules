@@ -11,15 +11,10 @@
  * @module HubApplyFailureDiagnosticsAdapter
  */
 
+import { APPLY_FAILURE_UNKNOWN_LABEL, buildApplyFailureBody } from "@stylistic/core";
 import type { Hub } from "@stylistic/hub-client";
 import type { ApplyFailureReport } from "../../../domain/DocumentApplication.types";
 import type { IApplyFailureDiagnosticsPort } from "../../../domain/ports";
-import {
-  APPLY_FAILURE_APPLIED_BEFORE_MAX_COUNT,
-  APPLY_FAILURE_LABEL_MAX_LENGTH,
-  APPLY_FAILURE_MESSAGE_MAX_LENGTH,
-  APPLY_FAILURE_UNKNOWN_LABEL,
-} from "./HubApplyFailureDiagnosticsAdapter.constants";
 import type {
   ApplyFailureHostInfo,
   ApplyFailureRequestBody,
@@ -42,21 +37,11 @@ export class HubApplyFailureDiagnosticsAdapter implements IApplyFailureDiagnosti
   private buildBody(report: ApplyFailureReport): ApplyFailureRequestBody {
     const host = this.readHostSafely();
 
-    return {
-      suggestionId: report.suggestionId,
-      documentId: report.documentId,
-      reason: report.reason,
-      stage: report.stage,
-      message: this.label(report.message, APPLY_FAILURE_MESSAGE_MAX_LENGTH),
-      ...(report.appliedBefore === undefined || report.appliedBefore.length === 0
-        ? {}
-        : { appliedBefore: report.appliedBefore.slice(-APPLY_FAILURE_APPLIED_BEFORE_MAX_COUNT) }),
-      addinVersion: this.label(this.runtimeInfo.addinVersion, APPLY_FAILURE_LABEL_MAX_LENGTH),
-      host: {
-        platform: this.label(host.platform, APPLY_FAILURE_LABEL_MAX_LENGTH),
-        version: this.label(host.version, APPLY_FAILURE_LABEL_MAX_LENGTH),
-      },
-    };
+    return buildApplyFailureBody(report, {
+      addinVersion: this.runtimeInfo.addinVersion,
+      platform: host.platform,
+      version: host.version,
+    });
   }
 
   /** Reads the Word host, falling back to unknown labels when Office is not ready. */
@@ -66,11 +51,5 @@ export class HubApplyFailureDiagnosticsAdapter implements IApplyFailureDiagnosti
     } catch {
       return { platform: APPLY_FAILURE_UNKNOWN_LABEL, version: APPLY_FAILURE_UNKNOWN_LABEL };
     }
-  }
-
-  /** Truncates a required string, replacing a blank one with the unknown label. */
-  private label(value: string, maxLength: number): string {
-    const trimmed = value.trim();
-    return trimmed === "" ? APPLY_FAILURE_UNKNOWN_LABEL : trimmed.slice(0, maxLength);
   }
 }

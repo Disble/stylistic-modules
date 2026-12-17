@@ -1,4 +1,4 @@
-import { AMBIGUOUS_MESSAGE } from "../../../../domain/addressing/addressSuggestions";
+import { AMBIGUOUS_MESSAGE } from "@stylistic/core";
 import type { BindFailure } from "./ParagraphTargetLocator.types";
 
 /** Longest text one piece of a Word search may hold; Word rejects 256 and more. */

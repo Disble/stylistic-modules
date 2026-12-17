@@ -72,13 +72,4 @@ describe("TrackChangeSubtypeResolver", () => {
     delete (suggestion as { suggestedText?: string }).suggestedText;
     expect(resolver.parseFormattingInstruction(suggestion)).toBeNull();
   });
-
-  it("does not read a mixed star pair as italics", () => {
-    expect(
-      resolver.parseFormattingInstruction(makeSuggestion({ anchor: "a", suggestedText: "*a**" }))
-    ).toBeNull();
-    expect(
-      resolver.parseFormattingInstruction(makeSuggestion({ anchor: "a", suggestedText: "**a*" }))
-    ).toBeNull();
-  });
 });

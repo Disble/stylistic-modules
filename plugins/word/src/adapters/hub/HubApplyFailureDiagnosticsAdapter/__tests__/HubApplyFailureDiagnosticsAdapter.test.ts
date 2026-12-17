@@ -64,28 +64,6 @@ describe("HubApplyFailureDiagnosticsAdapter", () => {
     });
   });
 
-  it("keeps the most recent 200 applied ids", async () => {
-    const ids = Array.from({ length: 250 }, (_unused, index) =>
-      index.toString(16).padStart(16, "0")
-    );
-
-    await makeAdapter([{ status: 202, body: "" }]).reportApplyFailure({
-      ...REPORT,
-      appliedBefore: ids,
-    });
-
-    expect(sentBody()).toMatchObject({ appliedBefore: ids.slice(50) });
-  });
-
-  it("omits an empty list of earlier applied ids", async () => {
-    await makeAdapter([{ status: 202, body: "" }]).reportApplyFailure({
-      ...REPORT,
-      appliedBefore: [],
-    });
-
-    expect(sentBody()).not.toHaveProperty("appliedBefore");
-  });
-
   it("truncates every field to the hub's limits and fills blank ones", async () => {
     const adapter = makeAdapter([{ status: 202, body: "" }], {
       addinVersion: "v".repeat(70),
@@ -102,15 +80,6 @@ describe("HubApplyFailureDiagnosticsAdapter", () => {
       addinVersion: "v".repeat(64),
       host: { platform: "p".repeat(64), version: "unknown" },
     });
-  });
-
-  it("sends a blank failure message as unknown so the hub does not reject it", async () => {
-    await makeAdapter([{ status: 202, body: "" }]).reportApplyFailure({
-      ...REPORT,
-      message: "   ",
-    });
-
-    expect(sentBody()).toMatchObject({ message: "unknown" });
   });
 
   it("swallows a 404 from a hub that lacks the route", async () => {

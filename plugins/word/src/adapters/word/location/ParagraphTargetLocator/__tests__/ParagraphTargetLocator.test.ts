@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AMBIGUOUS_MESSAGE } from "../../../../../domain/addressing/addressSuggestions";
+import { AMBIGUOUS_MESSAGE } from "@stylistic/core";
 import {
   PARAGRAPH_CHANGED_MESSAGE,
   UNSEARCHABLE_TARGET_MESSAGE,

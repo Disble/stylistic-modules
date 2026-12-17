@@ -1,6 +1,6 @@
 /* global Office */
 
-import { DOCUMENT_UUID_SETTINGS_KEY } from "../../../infrastructure/config";
+import { DOCUMENT_UUID_SETTINGS_KEY, UUID_PATTERN } from "@stylistic/core";
 import { toDocumentTitle } from "./WordDocumentIdentityAdapter.helpers";
 
 /** Resolves and persists the stable UUID associated with the active Word document. */
@@ -92,6 +92,6 @@ export class WordDocumentIdentityAdapter {
 
   /** Validates that a persisted value still matches UUID formatting. */
   private isUuid(value: string): boolean {
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+    return UUID_PATTERN.test(value);
   }
 }
