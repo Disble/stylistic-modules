@@ -1,0 +1,27 @@
+import type { Review } from '../review/review.types'
+import type { ReviewsFile } from './reviewsFile.types'
+
+export function emptyReviews(): ReviewsFile {
+  return { notes: {} }
+}
+
+/** Reads the file's text; anything that is not a reviews file reads as empty. */
+export function parseReviews(text: string | undefined): ReviewsFile {
+  if (!text) return emptyReviews()
+  try {
+    const parsed: unknown = JSON.parse(text)
+    const notes = (parsed as { notes?: unknown } | null)?.notes
+    return notes && typeof notes === 'object' ? { notes: notes as ReviewsFile['notes'] } : emptyReviews()
+  } catch {
+    return emptyReviews()
+  }
+}
+
+export function getReview(file: ReviewsFile, path: string): Review | undefined {
+  return file.notes[path]
+}
+
+/** Saves `review` as the review of the note, replacing the one it had. */
+export function putReview(file: ReviewsFile, path: string, review: Review): ReviewsFile {
+  return { notes: { ...file.notes, [path]: review } }
+}

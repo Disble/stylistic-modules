@@ -1,0 +1,26 @@
+{
+  "name": "@stylistic/obsidian",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "test": "vitest run",
+    "typecheck": "bun check",
+    "verify": "bun run typecheck && bun run test && bun run build"
+  },
+  "dependencies": {
+    "@stylistic/core": "workspace:*",
+    "@stylistic/design": "workspace:*",
+    "@stylistic/hub-client": "workspace:*",
+    "@stylistic/hub-contract": "workspace:*"
+  },
+  "devDependencies": {
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.16.0",
+    "typescript": "~5.9",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,88 @@
+import { MarkdownView, Plugin } from 'obsidian'
+import { DEFAULT_PROFILE } from '@stylistic/core'
+import type { AnalysisProfileId } from '@stylistic/core'
+import type { Hub } from '@stylistic/hub-client'
+import { analyseNote } from '../analysis/analysis'
+import { marksField } from '../editorMarks/editorMarks'
+import { MISSING_TOKEN_MESSAGE } from '../hubAccess/hubAccess.constants'
+import { hubFor, sendWithObsidian } from '../hubAccess/hubAccess'
+import type { RequestFn } from '../hubAccess/hubAccess'
+import { createNotes } from '../notes/notes'
+import { COMMAND_NAME, PANE_VIEW_TYPE, RIBBON_TITLE, PANE_ICON } from '../pane/pane.constants'
+import { StylisticPane } from '../pane/pane'
+import { createSession } from '../session/session'
+import type { Session } from '../session/session.types'
+import { SettingsHost, StylisticSettingTab } from '../settingsTab/settingsTab'
+import { createStore } from '../store/store'
+import type { Store } from '../store/store'
+import { OPEN_PANE_COMMAND_ID } from './main.constants'
+
+export default class StylisticPlugin extends Plugin {
+  /** Sends every hub request. */
+  request: RequestFn = sendWithObsidian
+  private token = ''
+  private profile: AnalysisProfileId = DEFAULT_PROFILE
+  private store!: Store
+  private session!: Session
+
+  async onload(): Promise<void> {
+    this.token = await this.readToken()
+    this.store = createStore({
+      read: async (name) => {
+        const path = `${this.manifest.dir}/${name}`
+        return (await this.app.vault.adapter.exists(path)) ? this.app.vault.adapter.read(path) : undefined
+      },
+      write: (name, text) => this.app.vault.adapter.write(`${this.manifest.dir}/${name}`, text)
+    })
+    this.profile = await this.store.loadProfile()
+
+    const notes = createNotes(this.app)
+    this.session = createSession({
+      note: () => notes.current(),
+      store: this.store,
+      analyse: async (input) => {
+        const hub = this.hub()
+        return hub ? analyseNote({ hub, wait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)) }, input) : { ok: false, message: MISSING_TOKEN_MESSAGE }
+      },
+      profile: () => this.profile,
+      newId: () => crypto.randomUUID()
+    })
+
+    this.registerEditorExtension(marksField)
+    this.registerView(PANE_VIEW_TYPE, (leaf) => new StylisticPane(leaf, this.session))
+    this.addRibbonIcon(PANE_ICON, RIBBON_TITLE, () => void this.openPane())
+    this.addCommand({ id: OPEN_PANE_COMMAND_ID, name: COMMAND_NAME, callback: () => void this.openPane() })
+    const settings: SettingsHost = { store: this.store, profile: () => this.profile, setProfile: (profile) => (this.profile = profile), hub: () => this.hub() }
+    this.addSettingTab(new StylisticSettingTab(this, settings))
+
+    const show = (): void => {
+      notes.seen()
+      void this.session.restore()
+    }
+    this.registerEvent(this.app.workspace.on('file-open', show))
+    this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.app.workspace.getActiveViewOfType(MarkdownView) && show()))
+    this.app.workspace.onLayoutReady(show)
+  }
+
+  /** The hub writes the token into `data.json`; the plugin only reads it. */
+  onExternalSettingsChange(): void {
+    void this.readToken().then((token) => (this.token = token))
+  }
+
+  private async readToken(): Promise<string> {
+    const data = (await this.loadData()) as { token?: unknown } | null
+    return typeof data?.token === 'string' ? data.token.trim() : ''
+  }
+
+  private hub(): Hub | undefined {
+    return this.token ? hubFor(this.token, (request) => this.request(request)) : undefined
+  }
+
+  private async openPane(): Promise<void> {
+    const { workspace } = this.app
+    const leaf = workspace.getLeavesOfType(PANE_VIEW_TYPE)[0] ?? workspace.getRightLeaf(false)
+    if (!leaf) return
+    await leaf.setViewState({ type: PANE_VIEW_TYPE, active: true })
+    await workspace.revealLeaf(leaf)
+  }
+}

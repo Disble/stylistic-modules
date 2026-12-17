@@ -1,0 +1,9 @@
+{
+  "id": "stylistic-obsidian",
+  "name": "Stylistic",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Revisa la nota abierta con Stylistic Hub y deja aceptar o rechazar cada sugerencia.",
+  "author": "Stylistic",
+  "isDesktopOnly": true
+}
