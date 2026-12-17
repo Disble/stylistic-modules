@@ -33,7 +33,7 @@ Out of this stage (not requested for it): a shared React UI package, any Google 
 - [x] T8 (S7) inline — one folder per module: `hub-client` (`9ad925b`), legacy plugin (`6db945c`, 168 files), `core` and `design` born that way.
 - [x] T9 (S4) inline — release instructions for the monorepo flow: `.claude/skills/module-release`.
 - [x] T7 (S5) inline — released legacy module named Stylistic (`c65b886`); reviewed cards white in the legacy add-in (`1457bd9`) and in the main one (`534dc60`, L12). Checked by building both modes and reading `dist/manifest.xml` and `dist/taskpane.css`; not yet seen in Word 2016.
-- [ ] T6 (S4) — publisher key (hub PR #113 open), beta then stable release of both modules, catalog entries.
+- [ ] T6 (S4) inline — publisher key done (hub PR #113). Beta done: tags `word-v1.5.0-beta.1` and `word-legacy-v0.2.0-beta.1` on `799b4e5`; hub verifier `component: ok, artifact: ok` for both; hub PR #114 merged; live catalog lists both under publisher `stylistic-modules` and its signature verifies. Open: stable (`word-v1.5.0`, `word-legacy-v0.2.0`) needs PR #1 merged to `main`, then the catalog entries; hub `scripts/bundle-addin` default path.
 
 ## Log
 
@@ -51,3 +51,5 @@ Out of this stage (not requested for it): a shared React UI package, any Google 
 - **L12 (2026-12-17, user, verbatim):** "Entonces hay un bug en el addon original donde no se está mostrando el background que debería mostrarse originalmente, pero considerando que me gusta más la versión sin el background original, más bien hay que quitar eso del original también."
 - **L13 (2026-12-17):** Hub PR #113 merged; the published key list (version 3) carries publisher `stylistic-modules`.
 - **L14 (2026-12-17):** Native review refused the `core` change as one candidate (`lens_context_budget_exceeded`), so it was committed as three slices and reviewed as two candidates. Open follow-ups from review, both small: remove the unread `startOffset` of a chunk (wrong with CRLF separators, already so in the main add-in before the move); make the legacy `readSwitch` read a stored `on` as on regardless of the default.
+- **L15 (2026-12-17):** Texts work verified independently (item 6): 177 literals byte-equal to both baselines, 12,476 old-versus-new builder checks; the one difference is in the legacy add-in, where a hub message containing `$&` is now shown as written. Native review of the texts in two slices: granted, approved.
+- **L16 (2026-12-17):** Not seen by a person in Word: the released name of the legacy add-in, the white reviewed cards in both add-ins, and both add-ins after the move to the shared packages. The checks were tests, fuzzed comparisons against the previous code, the bundle smoke test and the ES5 parse.

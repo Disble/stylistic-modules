@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /**
- * Verifies the signed component and the zip in `dir` against the hub's key list on main,
+ * Verifies the signed component and the zip in `dir` against the hub's key list on origin/main (fetch first),
  * and prints the verdicts, the key id and the declared requirements.
  * @param dir Directory holding the downloaded release assets.
  * @param version Released add-in version, as in the asset names.
@@ -26,7 +26,7 @@ export async function verifyRelease(dir: string | undefined, version: string | u
 
   const readJson = (file: string): unknown => JSON.parse(readFileSync(join(dir, file), "utf8"));
   const keys = keyListSchema.parse(
-    JSON.parse(execFileSync("git", ["show", "main:keys/keys.json"]).toString())
+    JSON.parse(execFileSync("git", ["show", "origin/main:keys/keys.json"]).toString())
   );
   const component = componentSchema.parse(readJson("component.json"));
   const envelope = envelopeSchema.parse(readJson("component.json.sig"));
