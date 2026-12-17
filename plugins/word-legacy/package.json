@@ -1,0 +1,31 @@
+{
+  "name": "stylistic-addon-legacy",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "build:module": "bun scripts/build.ts --module",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@types/office-js": "^1.0.618",
+    "acorn": "^8.19.2",
+    "dharness-eslint-plugin": "^0.5.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "jsdom": "^31.3.0",
+    "lefthook": "^2.3.3",
+    "postcss": "^8.5.35",
+    "postcss-custom-properties": "^15.0.5",
+    "typescript": "~5.9",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2",
+    "yazl": "^3.3.1"
+  },
+  "dependencies": {
+    "promise-polyfill": "^8.3.0"
+  }
+}
