@@ -236,7 +236,7 @@ export interface IDocumentPort {
 /**
  * Contract for all AI analysis backend operations.
  *
- * Implemented by `HubAnalysisAdapter` (wrapped with `RetryAnalysisDecorator`).
+ * Implemented by `HubAnalysisAdapter`, whose hub client retries starting and reading an analysis.
  * An analysis covers every chunk of one request and is polled as a whole.
  * Methods that talk to the backend throw `AnalysisRequestError` carrying the
  * backend's own explanation.

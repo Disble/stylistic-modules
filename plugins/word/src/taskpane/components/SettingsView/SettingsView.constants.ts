@@ -10,21 +10,3 @@ export const ANALYSIS_PROFILE_OPTIONS: readonly AnalysisProfileOption[] = DEFAUL
     label: profile.label,
   })
 );
-
-/** Inline + status-bar message shown when the save flow fails generically. */
-export const SETTINGS_SAVE_GENERIC_ERROR_MESSAGE = "No se pudo guardar la configuración.";
-
-/** Status-bar success message shown after a clean save. */
-export const SETTINGS_SAVE_SUCCESS_MESSAGE = "Configuración guardada.";
-
-/** Specific message used when the backend rejects the request as invalid. */
-export const SETTINGS_SAVE_INVALID_REQUEST_MESSAGE =
-  "Las instrucciones no cumplen el formato esperado.";
-
-/** Specific message used when the hub rejects the task pane's token (missing or wrong). */
-export const SETTINGS_SAVE_UNAUTHENTICATED_MESSAGE =
-  "Stylistic Hub rechazó el token de este panel. Ábrelo de nuevo desde el hub.";
-
-/** Specific message used when the network is unreachable. */
-export const SETTINGS_SAVE_NETWORK_ERROR_MESSAGE =
-  "No pudimos conectar con el servidor. Verificá tu conexión.";

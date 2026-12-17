@@ -3,50 +3,43 @@
  *
  * All configurable values live here as named exports. No UI-facing settings —
  * these are internal defaults that control host storage, text chunking,
- * Word API batching, and retry behavior.
+ * and Word API batching.
  *
  * @module config
  */
 
+import { PROFILES } from "@stylistic/core";
 import type { Profile } from "../../domain/Profile.types";
 
 // ---------------------------------------------------------------------------
 // Host Storage Keys
 // ---------------------------------------------------------------------------
 
-/** Storage key for the user-selected analysis profile in OfficeRuntime.storage. */
-export const ANALYSIS_PROFILE_STORAGE_KEY = "stylistic.preferences.analysis-profile.v1";
-
-/** Storage key for whether apply failures are reported to the hub (`on` / `off`). */
-export const APPLY_FAILURE_REPORTING_STORAGE_KEY =
-  "stylistic.preferences.apply-failure-reporting.v1";
-
-/** Storage key for whether suggestions add Word comments (`on` / `off`). */
-export const WORD_COMMENTS_STORAGE_KEY = "stylistic.preferences.word-comments.v1";
-
-/** Document settings key used to persist the stable Word document UUID. */
-export const DOCUMENT_UUID_SETTINGS_KEY = "stylistic.document.uuid.v1";
+// The keys and the content-control tag prefix are shared with the legacy add-in (`@stylistic/core`):
+// the analysis profile and the two `on` / `off` switches live in OfficeRuntime.storage, and the stable
+// Word document UUID in the document settings.
+export {
+  ANALYSIS_PROFILE_STORAGE_KEY,
+  APPLY_FAILURE_REPORTING_STORAGE_KEY,
+  DOCUMENT_UUID_SETTINGS_KEY,
+  STYLISTIC_TAG_PREFIX,
+  WORD_COMMENTS_STORAGE_KEY,
+} from "@stylistic/core";
 
 // ---------------------------------------------------------------------------
 // Text Chunking
 // ---------------------------------------------------------------------------
 
 /**
- * Maximum character count per chunk sent to the workflow.
+ * Maximum character count per chunk sent to the workflow (shared with the legacy add-in).
  * Paragraphs are accumulated until this limit is reached.
  * A single paragraph exceeding this size is sent as-is.
  */
-export const DEFAULT_MAX_CHUNK_SIZE = 100_000;
+export { MAX_CHUNK_SIZE as DEFAULT_MAX_CHUNK_SIZE } from "@stylistic/core";
 
 // ---------------------------------------------------------------------------
-// Retry Policy
+// Polling
 // ---------------------------------------------------------------------------
-
-/** Maximum number of retry attempts per chunk on transient failures. */
-export const MAX_RETRIES = 3;
-
-/** Base delay (ms) for exponential backoff between retries: base * 2^attempt. */
-export const RETRY_BASE_DELAY_MS = 1_000;
 
 /** Delay (ms) between reads of an analysis that is still running. */
 export const POLL_INTERVAL_MS = 1_000;
@@ -54,9 +47,6 @@ export const POLL_INTERVAL_MS = 1_000;
 // ---------------------------------------------------------------------------
 // Word Artifact Identity
 // ---------------------------------------------------------------------------
-
-/** Prefix used by all Stylistic Content Control tags persisted in Word. */
-export const STYLISTIC_TAG_PREFIX = "stylistic:";
 
 /** Tag prefix for external operational wrappers that own replace resolution scope. */
 export const STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX = "stylistic-operational-wrapper:";
@@ -77,9 +67,4 @@ export const STYLISTIC_IDENTITY_TITLE_PREFIX = "stylistic-meta-v2:";
  * Fallback analysis profiles shown in the dropdown when the backend
  * is unavailable or does not provide its own profile list.
  */
-export const DEFAULT_PROFILES: Profile[] = [
-  { id: "narrativa-literaria", label: "Literatura de ficción" },
-  { id: "general", label: "General" },
-  { id: "ensayo-academico", label: "Ensayo académico" },
-  { id: "periodismo-cultural", label: "Periodismo cultural" },
-];
+export const DEFAULT_PROFILES: Profile[] = [...PROFILES];

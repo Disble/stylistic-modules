@@ -1,3 +1,8 @@
+import {
+  describeChunkFailure,
+  describeNoSuggestionsReason as describeNoSuggestions,
+  UNKNOWN_CAUSE,
+} from "@stylistic/design";
 import type { Suggestion } from "../suggestion/Suggestion.types";
 import { ANALYSIS_PASSES } from "./Analysis.constants";
 import type {
@@ -22,8 +27,7 @@ export function describeAnalysisFailures(snapshot: AnalysisSnapshot): string[] {
   return sortByChunkIndex(snapshot.chunks)
     .filter((chunk) => chunk.status === "failed")
     .map((chunk) => {
-      const cause = chunk.error ?? "el backend no informó la causa";
-      return chunkCount > 1 ? `Fragmento ${chunk.chunkIndex + 1}: ${cause}` : cause;
+      return describeChunkFailure(chunk.chunkIndex + 1, chunk.error ?? UNKNOWN_CAUSE, chunkCount);
     });
 }
 
@@ -40,9 +44,7 @@ export function countDroppedSuggestions(snapshot: AnalysisSnapshot): number {
 
 /** Explains why an analysis produced no suggestions. */
 export function describeNoSuggestionsReason(failures: string[]): string {
-  return failures.length > 0
-    ? `El análisis falló: ${failures.join(" · ")}`
-    : "No se encontraron sugerencias editoriales.";
+  return describeNoSuggestions(failures);
 }
 
 /** Extracts what the taskpane shows of an analysis: its progress and profile status. */

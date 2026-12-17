@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Button } from "@fluentui/react-components";
 import { ArrowLeftRegular } from "@fluentui/react-icons";
+import { SETTINGS_BACK_LABEL, SETTINGS_LABEL } from "@stylistic/design";
 import { AnalysisProfileSection } from "../AnalysisProfileSection";
 import { ApplyFailureReportingSection } from "../ApplyFailureReportingSection";
 import { WordCommentsSection } from "../WordCommentsSection";
@@ -50,18 +51,18 @@ export function SettingsView({
   } = useSettingsView({ loadPreferences, savePreferences });
 
   return (
-    <section className={classes.root} aria-label="Settings">
+    <section className={classes.root} aria-label={SETTINGS_LABEL}>
       <header className={classes.header}>
         <Button
           appearance="subtle"
-          aria-label="Volver"
+          aria-label={SETTINGS_BACK_LABEL}
           className={classes.backButton}
           data-testid="settings-back-button"
           icon={<ArrowLeftRegular aria-hidden="true" />}
           onClick={onBack}
           type="button"
         />
-        <span className={classes.title}>Settings</span>
+        <span className={classes.title}>{SETTINGS_LABEL}</span>
         <span aria-hidden="true" />
       </header>
       <div className={classes.body}>

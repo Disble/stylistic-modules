@@ -1,0 +1,8 @@
+import type { Item } from '../item/item.types'
+import type { Filter } from './results.types'
+
+/** The filter bucket a marked item's severity falls in. */
+export function severityBucket(item: Item): Filter {
+  const severity = item.suggestion.severity
+  return severity === 'high' || severity === 'medium' ? severity : 'low'
+}

@@ -16,6 +16,11 @@
  */
 
 import {
+  buildPollFailedMessage,
+  buildStartFailedMessage,
+  UNKNOWN_ERROR_TEXT,
+} from "@stylistic/design";
+import {
   collectAnalysisSuggestions,
   countDroppedSuggestions,
   countFinishedChunks,
@@ -84,10 +89,7 @@ export class AnalyzeChunksHandler implements PipelineHandler {
 
     if (outcome.kind === "poll-failed") {
       ctx.retryableAnalysisId = started.analysisId;
-      this.abort(
-        ctx,
-        `La consulta del análisis falló localmente: ${outcome.message}. Reintentá la consulta.`
-      );
+      this.abort(ctx, buildPollFailedMessage(outcome.message));
       return;
     }
 
@@ -146,9 +148,9 @@ export class AnalyzeChunksHandler implements PipelineHandler {
       const message =
         error instanceof Error && error.message.trim().length > 0
           ? error.message.trim()
-          : "error desconocido";
+          : UNKNOWN_ERROR_TEXT;
       ctx.chunkErrors = [message];
-      this.abort(ctx, `No se pudo iniciar el análisis: ${message}`);
+      this.abort(ctx, buildStartFailedMessage(message));
       return undefined;
     }
   }

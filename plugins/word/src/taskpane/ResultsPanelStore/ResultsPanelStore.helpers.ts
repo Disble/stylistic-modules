@@ -1,3 +1,9 @@
+import {
+  NAVIGATION_NOTE,
+  RESOLUTION_NOTES,
+  RESOLVED_OUTSIDE_NOTE,
+  UNKNOWN_RESOLVE_MESSAGE,
+} from "@stylistic/design";
 import type { SuggestionApplicationFailure } from "../../domain/DocumentApplication.types";
 import type { LedgerEntry } from "../../domain/review/ReviewLedger";
 import type {
@@ -20,11 +26,7 @@ import {
   setTaskpaneDisableTrackChangesCtaVisible,
   showTaskpaneStatus,
 } from "../TaskpaneShellStore";
-import {
-  RESOLVED_OUTSIDE_STYLISTIC_NOTE,
-  RESULTS_PANEL_SESSION,
-  useResultsPanelStore,
-} from "./ResultsPanelStore.constants";
+import { RESULTS_PANEL_SESSION, useResultsPanelStore } from "./ResultsPanelStore.constants";
 import type { SuggestionProgressSummaryModel } from "../SuggestionProgressSummary";
 import type {
   ResolutionOrigin,
@@ -72,7 +74,7 @@ export function createCardsFromLedger(entries: readonly LedgerEntry[]): ResultsP
         );
       case "closed":
         return review.status === "resolved-outside-stylistic"
-          ? createProcessedCard(suggestion, "unobservable", RESOLVED_OUTSIDE_STYLISTIC_NOTE)
+          ? createProcessedCard(suggestion, "unobservable", RESOLVED_OUTSIDE_NOTE)
           : createProcessedCard(
               suggestion,
               mapResultStatusToState(review.status),
@@ -112,9 +114,9 @@ function getResolutionNote(
       return "(Word no confirmó la resolución; reintentá)";
     case "error":
       if (status === "cc-not-found") {
-        return "(aplicación falló)";
+        return RESOLUTION_NOTES.applyFailed;
       }
-      return "(no se pudo resolver; reintentá)";
+      return RESOLUTION_NOTES.resolveFailed;
     default:
       return undefined;
   }
@@ -154,11 +156,6 @@ function createProcessedCard(
     resolutionNote,
     state,
   };
-}
-
-/** The toast text announcing how many not-applied cards the author discarded. */
-export function buildDiscardToastMessage(count: number): string {
-  return count === 1 ? "1 sugerencia descartada" : `${count} sugerencias descartadas`;
 }
 
 /** Puts discarded cards back at the positions they held before the discard. */
@@ -257,7 +254,7 @@ export function getNavigationNote(result: SuggestionNavigationResult): string | 
     return undefined;
   }
 
-  return "(no se pudo ubicar la sugerencia de forma segura)";
+  return NAVIGATION_NOTE;
 }
 
 /**
@@ -335,7 +332,7 @@ async function certifyResolution(
     }
     const message = error instanceof Error ? error.message : String(error);
 
-    showTaskpaneStatus(message || "Error desconocido al resolver sugerencia", "error");
+    showTaskpaneStatus(message || UNKNOWN_RESOLVE_MESSAGE, "error");
     updateResultsPanelCards((cards) =>
       returnToOrigin(cards, cardId, origin).map((entry) =>
         entry.suggestion.id === cardId
@@ -419,7 +416,7 @@ function showResolutionStatus(
   }
 
   if (nextState === "error" && result.status !== "cc-not-found") {
-    showTaskpaneStatus(result.error ?? "Error desconocido al resolver sugerencia", "error");
+    showTaskpaneStatus(result.error ?? UNKNOWN_RESOLVE_MESSAGE, "error");
   }
 }
 

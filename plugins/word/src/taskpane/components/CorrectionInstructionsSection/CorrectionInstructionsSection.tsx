@@ -1,11 +1,6 @@
 import * as React from "react";
 import { Field, Spinner, Textarea } from "@fluentui/react-components";
-import {
-  CORRECTION_INSTRUCTIONS_ARIA_LABEL,
-  CORRECTION_INSTRUCTIONS_DESCRIPTION,
-  CORRECTION_INSTRUCTIONS_PLACEHOLDER,
-  CORRECTION_INSTRUCTIONS_TITLE,
-} from "./CorrectionInstructionsSection.constants";
+import { CORRECTION_INSTRUCTIONS_COPY } from "@stylistic/design";
 import { useCorrectionInstructionsSection } from "./CorrectionInstructionsSection.hooks";
 import type { CorrectionInstructionsSectionProps } from "./CorrectionInstructionsSection.types";
 
@@ -28,21 +23,21 @@ export function CorrectionInstructionsSection({
   const { classes, isAtLimit, counterLabel } = useCorrectionInstructionsSection(value, maxLength);
 
   return (
-    <section className={classes.root} aria-label={CORRECTION_INSTRUCTIONS_ARIA_LABEL}>
+    <section className={classes.root} aria-label={CORRECTION_INSTRUCTIONS_COPY.title}>
       <div className={classes.header}>
-        <span className={classes.title}>{CORRECTION_INSTRUCTIONS_TITLE}</span>
+        <span className={classes.title}>{CORRECTION_INSTRUCTIONS_COPY.title}</span>
         {isLoading && <Spinner size="tiny" aria-label="Cargando instrucciones" />}
       </div>
-      <p className={classes.description}>{CORRECTION_INSTRUCTIONS_DESCRIPTION}</p>
+      <p className={classes.description}>{CORRECTION_INSTRUCTIONS_COPY.description}</p>
       <Field>
         <Textarea
-          aria-label={CORRECTION_INSTRUCTIONS_ARIA_LABEL}
+          aria-label={CORRECTION_INSTRUCTIONS_COPY.title}
           className={classes.textarea}
           data-testid="correction-instructions-textarea"
           disabled={isDisabled}
           maxLength={maxLength}
           onChange={(_event, data) => onChange(data.value)}
-          placeholder={CORRECTION_INSTRUCTIONS_PLACEHOLDER}
+          placeholder={CORRECTION_INSTRUCTIONS_COPY.placeholder}
           resize="vertical"
           value={value}
         />

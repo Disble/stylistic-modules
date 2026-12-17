@@ -1,3 +1,4 @@
+import { markdownFormatting } from "@stylistic/core";
 import type { Suggestion } from "../../../../domain/suggestion/Suggestion.types";
 import type {
   TrackChangeFormattingInstruction,
@@ -33,30 +34,9 @@ export class TrackChangeSubtypeResolver {
     return { subtype: "replace" };
   }
 
-  /** Extracts a supported markdown formatting instruction for the exact anchor. */
+  /** Extracts a supported markdown formatting instruction for the exact anchor (the rule is shared with the legacy add-in). */
   parseFormattingInstruction(suggestion: Suggestion): TrackChangeFormattingInstruction | null {
-    const suggestedText = suggestion.suggestedText ?? "";
-
-    if (
-      suggestedText.startsWith("**") &&
-      suggestedText.endsWith("**") &&
-      suggestedText.length > 4
-    ) {
-      const text = suggestedText.slice(2, -2);
-      return text === suggestion.anchor ? { kind: "bold", text } : null;
-    }
-
-    if (
-      suggestedText.startsWith("*") &&
-      suggestedText.endsWith("*") &&
-      !suggestedText.startsWith("**") &&
-      !suggestedText.endsWith("**") &&
-      suggestedText.length > 2
-    ) {
-      const text = suggestedText.slice(1, -1);
-      return text === suggestion.anchor ? { kind: "italic", text } : null;
-    }
-
-    return null;
+    const kind = markdownFormatting(suggestion.suggestedText ?? "", suggestion.anchor);
+    return kind ? { kind, text: suggestion.anchor } : null;
   }
 }

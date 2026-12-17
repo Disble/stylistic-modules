@@ -1,16 +1,13 @@
 import * as React from "react";
 import { Button } from "@fluentui/react-components";
+import { ANALYSIS_ERROR_COPY, CANCEL_COPY, WAITING_TITLE } from "@stylistic/design";
 import { AnalysisCategoryPills } from "../AnalysisCategoryPills";
 import { AnalysisInstructionsExcerpt } from "../AnalysisInstructionsExcerpt";
 import { AnalysisJourney } from "../AnalysisJourney";
 import { AnalysisMarkingCard } from "../AnalysisMarkingCard";
 import { AnalysisQuillStage } from "../AnalysisQuillStage";
 import { AnalysisSectionPills } from "../AnalysisSectionPills";
-import {
-  ANALYSIS_PROGRESS_TITLE,
-  ANALYSIS_PROGRESS_TITLE_ID,
-  CANCEL_COPY,
-} from "./AnalysisProgressHero.constants";
+import { ANALYSIS_PROGRESS_TITLE_ID } from "./AnalysisProgressHero.constants";
 import type { AnalysisProgressHeroProps } from "./AnalysisProgressHero.types";
 import { resolveHeroActions } from "./AnalysisProgressHero.helpers";
 import { useAnalysisProgressHero } from "./AnalysisProgressHero.hooks";
@@ -56,7 +53,7 @@ export function AnalysisProgressHero({
             data-testid="analysis-progress-hero-title"
             id={ANALYSIS_PROGRESS_TITLE_ID}
           >
-            {ANALYSIS_PROGRESS_TITLE}
+            {WAITING_TITLE}
           </h2>
           {view.documentTitle !== null && (
             <p className={classes.documentName} data-testid="analysis-progress-hero-document">
@@ -104,7 +101,7 @@ export function AnalysisProgressHero({
             size="large"
             type="button"
           >
-            {CANCEL_COPY.retryQuery}
+            {ANALYSIS_ERROR_COPY.retryQuery.actionLabel}
           </Button>
         )}
         {canCancel && !cancel.isConfirming && (

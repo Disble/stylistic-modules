@@ -1,12 +1,12 @@
 /* global Office, __ADDIN_VERSION__ */
 
+import { createHub } from "@stylistic/hub-client";
 import { ConsoleResolutionObservabilityAdapter } from "../../adapters/observability/ConsoleResolutionObservabilityAdapter";
 import { HubAnalysisAdapter } from "../../adapters/hub/HubAnalysisAdapter";
 import { HubApplyFailureDiagnosticsAdapter } from "../../adapters/hub/HubApplyFailureDiagnosticsAdapter";
 import { HubFeedbackAdapter } from "../../adapters/hub/HubFeedbackAdapter";
 import { HubUserCorrectionPreferencesAdapter } from "../../adapters/hub/HubUserCorrectionPreferencesAdapter";
 import { OfficeUserPreferencesAdapter } from "../../adapters/preferences/OfficeUserPreferencesAdapter";
-import { RetryAnalysisDecorator } from "../../adapters/RetryAnalysisDecorator";
 import { WordCustomXmlReviewLedgerAdapter } from "../../adapters/word/ledger/WordCustomXmlReviewLedgerAdapter";
 import { WordPendingSuggestionArtifactsAdapter } from "../../adapters/word/ledger/WordPendingSuggestionArtifactsAdapter";
 import { WordAdapter } from "../../adapters/word/WordAdapter";
@@ -27,14 +27,9 @@ import type {
 import { ReviewLedgerRecordingResolver } from "../../domain/review/ReviewLedgerRecordingResolver";
 import { ReviewLedgerRepository } from "../../domain/review/ReviewLedgerRepository";
 import { ReviewSessionMediator } from "../../domain/review/ReviewSessionMediator";
-import {
-  DEFAULT_PROFILES,
-  MAX_RETRIES,
-  POLL_INTERVAL_MS,
-  RETRY_BASE_DELAY_MS,
-} from "../../infrastructure/config";
+import { DEFAULT_PROFILES, POLL_INTERVAL_MS } from "../../infrastructure/config";
+import { createFetchRequest } from "../../infrastructure/hub/HubFetchTransport";
 import { buildHubApiBaseUrl, readHubToken } from "../../infrastructure/hub/HubConnection.helpers";
-import { HttpClient } from "../../infrastructure/http/HttpClient";
 import { setSelectionPreviewSnapshot } from "../SelectionPreviewStore";
 import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
 import {
@@ -49,7 +44,7 @@ import type { TaskpaneBootstrapRuntime } from "../TaskpaneBootstrap";
 import type { TaskpaneComposition } from "./taskpane.types";
 
 /**
- * Builds the composition root of the taskpane: every adapter, decorator, mediator and the
+ * Builds the composition root of the taskpane: every adapter, mediator and the
  * pipeline, wired once and shared by the handlers that the React shell triggers.
  * @returns The hub token, review repository, state machine and the two handler runtimes.
  */
@@ -58,22 +53,22 @@ export function createTaskpaneComposition(): TaskpaneComposition {
   const documentPort = new WordAdapter(undefined, observabilityPort);
   const userPreferencesPort: IUserPreferencesPort = new OfficeUserPreferencesAdapter();
   const hubToken = readHubToken(globalThis.document);
-  const hubHttpClient = new HttpClient({
+  // A pane the hub did not serve has no token: `handleAnalyze` refuses to start before any request is
+  // sent, and the requests the pane makes on its own (preferences) go out with no Authorization header
+  // and come back 401.
+  const hub = createHub({
     baseUrl: buildHubApiBaseUrl(globalThis.location?.origin ?? ""),
-    getAuthToken: () => hubToken,
+    token: hubToken ?? "",
+    request: createFetchRequest(),
   });
   const userCorrectionPreferencesPort: IUserCorrectionPreferencesPort =
-    new HubUserCorrectionPreferencesAdapter(hubHttpClient);
-  const analysisPort = new RetryAnalysisDecorator(
-    new HubAnalysisAdapter(hubHttpClient),
-    MAX_RETRIES,
-    RETRY_BASE_DELAY_MS
-  );
+    new HubUserCorrectionPreferencesAdapter(hub);
+  const analysisPort = new HubAnalysisAdapter(hub);
 
-  const feedbackPort: IFeedbackPort = new HubFeedbackAdapter(hubHttpClient);
+  const feedbackPort: IFeedbackPort = new HubFeedbackAdapter(hub);
   const applyFailureDiagnosticsPort: IApplyFailureDiagnosticsPort =
     new PreferenceGatedApplyFailureDiagnostics(
-      new HubApplyFailureDiagnosticsAdapter(hubHttpClient, {
+      new HubApplyFailureDiagnosticsAdapter(hub, {
         // Injected by webpack's DefinePlugin; absent when the module runs under Vitest.
         addinVersion: typeof __ADDIN_VERSION__ === "string" ? __ADDIN_VERSION__ : "unknown",
         readHost: () => ({

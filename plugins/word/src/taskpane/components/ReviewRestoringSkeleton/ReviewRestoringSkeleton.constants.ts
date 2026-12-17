@@ -4,6 +4,3 @@ export const REVIEW_RESTORING_PLACEHOLDER_KEYS = [
   "placeholder-1",
   "placeholder-2",
 ] as const;
-
-/** Accessible name of the loading placeholder. */
-export const REVIEW_RESTORING_LABEL = "Cargando la revisión guardada en el documento";

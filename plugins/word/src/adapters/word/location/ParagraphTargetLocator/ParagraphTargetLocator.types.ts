@@ -30,5 +30,4 @@ export type BoundTarget =
 
 /** The range of one search piece, or the reason it has none. */
 export type PiecePlace =
-  | { range: Word.Range; failure?: undefined }
-  | { range?: undefined; failure: BindFailure };
+  { range: Word.Range; failure?: undefined } | { range?: undefined; failure: BindFailure };

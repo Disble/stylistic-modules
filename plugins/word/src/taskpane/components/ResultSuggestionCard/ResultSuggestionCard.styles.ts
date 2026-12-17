@@ -23,12 +23,11 @@ export const useResultSuggestionCardStyles = makeStyles({
     transitionTimingFunction: tokens.curveEasyEase,
   },
   cardStatePending: {},
+  // A reviewed card stays white like a pending one: the stripe and the status mark tell its state.
   cardStateAccepted: {
-    backgroundColor: tokens.colorPaletteGreenBackground2,
     opacity: 0.78,
   },
   cardStateRejected: {
-    backgroundColor: tokens.colorNeutralBackground3,
     opacity: 0.7,
   },
   cardStateFailed: {

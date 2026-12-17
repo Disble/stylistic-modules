@@ -1,3 +1,4 @@
+import { suggestionTag } from "@stylistic/core";
 import type {
   ReplaceSuggestionIdentity,
   Suggestion,
@@ -6,7 +7,6 @@ import type {
 import {
   STYLISTIC_IDENTITY_TITLE_PREFIX,
   STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX,
-  STYLISTIC_TAG_PREFIX,
 } from "../../../infrastructure/config";
 import { TrackChangeSubtypeResolver } from "./TrackChangeSubtypeResolver";
 
@@ -18,7 +18,7 @@ export class ApplySuggestionIdentityBuilder {
 
   /** Returns the canonical Stylistic tag for one suggestion. */
   buildSuggestionTag(suggestion: Suggestion): string {
-    return `${STYLISTIC_TAG_PREFIX}${suggestion.type}:${suggestion.id}`;
+    return suggestionTag(suggestion.type, suggestion.id);
   }
 
   /** Returns the external operational-wrapper tag for one track-change suggestion. */

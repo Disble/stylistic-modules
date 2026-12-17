@@ -11,19 +11,19 @@
  * @module HubFeedbackAdapter
  */
 
+import type { Hub } from "@stylistic/hub-client";
 import type { IFeedbackPort } from "../../domain/ports";
 import type { FeedbackPayload } from "../../domain/suggestion/SuggestionResolutionWorkflow";
-import type { HttpClient } from "../../infrastructure/http/HttpClient";
-import { readHubErrorDetail } from "./HubProblemParser.helpers";
+import { readHubErrorDetail } from "./HubErrorParser.helpers";
 
 /** Sends non-blocking feedback about resolved suggestions to the hub. */
 export class HubFeedbackAdapter implements IFeedbackPort {
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly hub: Hub) {}
 
   /** Sends one feedback event. Never throws. */
   async sendFeedback(payload: FeedbackPayload): Promise<void> {
     try {
-      await this.http.post("/feedback", payload);
+      await this.hub.feedback(payload.suggestionId, payload.action, payload.comment);
     } catch (error) {
       console.error(`[HubFeedbackAdapter] Feedback not sent: ${readHubErrorDetail(error)}`);
     }

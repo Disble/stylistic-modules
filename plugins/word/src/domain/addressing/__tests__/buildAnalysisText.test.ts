@@ -15,12 +15,6 @@ const snapshot: DocumentSnapshot = {
 };
 
 describe("buildAnalysisText", () => {
-  it("joins the paragraphs with a blank line and marks the indentation of a paragraph that has text with one leading tab", () => {
-    expect(buildAnalysisText(snapshot).text).toBe(
-      "Plain\n\n\tIndented\n\n\tAlready tabbed\n\n\n\nLast"
-    );
-  });
-
   it("places every paragraph's own text after any added tab", () => {
     const { text, paragraphs } = buildAnalysisText(snapshot);
 

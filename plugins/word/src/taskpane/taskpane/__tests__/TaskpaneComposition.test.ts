@@ -17,8 +17,8 @@ const doubles = vi.hoisted(() => ({
   navigateToText: vi.fn(),
   rejectSuggestion: vi.fn(),
   diagnosticsOptions: undefined as
-    | { addinVersion: string; readHost: () => { platform: string; version: string } }
-    | undefined,
+    { addinVersion: string; readHost: () => { platform: string; version: string } } | undefined,
+  diagnosticsHub: undefined as Hub | undefined,
 }));
 
 vi.mock("../../../adapters/word/WordAdapter", () => ({
@@ -28,7 +28,8 @@ vi.mock("../../../adapters/word/WordAdapter", () => ({
 }));
 vi.mock("../../../adapters/hub/HubApplyFailureDiagnosticsAdapter", () => ({
   HubApplyFailureDiagnosticsAdapter: class {
-    constructor(_client: unknown, options: typeof doubles.diagnosticsOptions) {
+    constructor(hub: Hub, options: typeof doubles.diagnosticsOptions) {
+      doubles.diagnosticsHub = hub;
       doubles.diagnosticsOptions = options;
     }
   },
@@ -40,6 +41,7 @@ vi.mock("../../../domain/review/ReviewLedgerRecordingResolver", () => ({
 }));
 
 import { createTaskpaneComposition } from "../taskpane.helpers";
+import type { Hub } from "@stylistic/hub-client";
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 
 describe("createTaskpaneComposition", () => {
@@ -47,6 +49,7 @@ describe("createTaskpaneComposition", () => {
     doubles.navigateToText.mockReset().mockResolvedValue({ status: "navigated" });
     doubles.rejectSuggestion.mockReset().mockResolvedValue({ status: "rejected" });
     doubles.diagnosticsOptions = undefined;
+    doubles.diagnosticsHub = undefined;
     (globalThis as { Office?: unknown }).Office = {
       context: { diagnostics: { platform: 3, version: "16.0.1" } },
     };
@@ -55,6 +58,60 @@ describe("createTaskpaneComposition", () => {
   afterEach(() => {
     delete (globalThis as { Office?: unknown }).Office;
     delete (globalThis as { __ADDIN_VERSION__?: unknown }).__ADDIN_VERSION__;
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** Gives the pane the hub's origin and, when `token` is given, the meta tag the hub injects. */
+  function servePaneFromHub(token: string | undefined): void {
+    vi.stubGlobal("location", { origin: "https://hub.test:41730" });
+    vi.stubGlobal("document", {
+      querySelector: () => (token === undefined ? null : { getAttribute: () => token }),
+    });
+  }
+
+  it("builds one hub client against the pane's origin that sends the hub token as a bearer token", async () => {
+    servePaneFromHub("pane-token");
+    const fetchStub = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ correctionInstructions: null, correctionInstructionsMaxLength: 4000 }),
+        {
+          status: 200,
+        }
+      )
+    );
+    vi.stubGlobal("fetch", fetchStub);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    const composition = createTaskpaneComposition();
+    await composition.bootstrapRuntime.userCorrectionPreferencesPort.load();
+
+    expect(composition.hubToken).toBe("pane-token");
+    const [url, init] = fetchStub.mock.calls[0] as [string, { headers: Record<string, string> }];
+    expect(url).toBe("https://hub.test:41730/api/v1/preferences");
+    expect(init.headers.Authorization).toBe("Bearer pane-token");
+  });
+
+  it("still builds the pane when the hub did not serve it, with no token and requests the hub refuses", async () => {
+    servePaneFromHub(undefined);
+    const fetchStub = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ detail: "Missing token" }), { status: 401 })
+      );
+    vi.stubGlobal("fetch", fetchStub);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const composition = createTaskpaneComposition();
+
+    expect(composition.hubToken).toBeUndefined();
+    await expect(
+      composition.bootstrapRuntime.userCorrectionPreferencesPort.load()
+    ).rejects.toMatchObject({ reason: "unauthenticated" });
+    expect(doubles.diagnosticsHub).toBeDefined();
+    const [, init] = fetchStub.mock.calls[0] as [string, { headers: Record<string, string> }];
+    expect(init.headers).not.toHaveProperty("Authorization");
   });
 
   it("reports the add-in version of the build and the Office host that diagnostics run on", () => {

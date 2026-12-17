@@ -1,25 +1,21 @@
-/* global RequestInit */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HttpClient } from "../../../infrastructure/http/HttpClient";
 import { HubFeedbackAdapter } from "../HubFeedbackAdapter";
-
-/** Fetch stub shape that records each request the adapter makes. */
-type FetchMock = ReturnType<typeof vi.fn> & typeof fetch;
-
-/** Hub API v1 base URL the adapter under test targets. */
-const BASE_URL = "https://localhost:3000/api/v1";
+import { BASE_URL, TOKEN, createFakeHub, jsonReply, problemReply } from "./HubTransportTestHelper";
+import type { FakeHub, Reply } from "./HubTransportTestHelper";
 
 describe("HubFeedbackAdapter", () => {
-  let fetchImpl: FetchMock;
+  let fake: FakeHub;
   let adapter: HubFeedbackAdapter;
+  let errorLog: ReturnType<typeof vi.spyOn>;
+
+  /** Builds the adapter over a hub whose transport answers `replies` in order. */
+  function arrange(...replies: Reply[]): void {
+    fake = createFakeHub(replies);
+    adapter = new HubFeedbackAdapter(fake.hub);
+  }
 
   beforeEach(() => {
-    fetchImpl = vi.fn() as unknown as FetchMock;
-    adapter = new HubFeedbackAdapter(
-      new HttpClient({ baseUrl: BASE_URL, fetchImpl, getAuthToken: () => "hub-token" })
-    );
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -27,12 +23,7 @@ describe("HubFeedbackAdapter", () => {
   });
 
   it("posts the suggestion id, action and comment to /feedback", async () => {
-    fetchImpl.mockResolvedValueOnce(
-      new Response(JSON.stringify({ id: "f1", status: "pending" }), {
-        status: 202,
-        headers: { "content-type": "application/json" },
-      })
-    );
+    arrange(jsonReply(202, { id: "f1", status: "pending" }));
 
     await adapter.sendFeedback({
       suggestionId: "0123456789abcdef",
@@ -40,38 +31,50 @@ describe("HubFeedbackAdapter", () => {
       comment: "No aplica en este registro.",
     });
 
-    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(`${BASE_URL}/feedback`);
-    expect(init.method).toBe("POST");
-    expect(new Headers(init.headers).get("Authorization")).toBe("Bearer hub-token");
-    expect(JSON.parse(init.body as string)).toEqual({
+    const request = fake.requests[0];
+    expect(request.url).toBe(`${BASE_URL}/feedback`);
+    expect(request.method).toBe("POST");
+    expect(request.headers.Authorization).toBe(`Bearer ${TOKEN}`);
+    expect(JSON.parse(request.body as string)).toEqual({
       suggestionId: "0123456789abcdef",
       action: "reject",
       comment: "No aplica en este registro.",
     });
+    expect(errorLog).not.toHaveBeenCalled();
   });
 
-  it("swallows hub refusals so feedback never surfaces to the user", async () => {
-    fetchImpl.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({ status: 404, code: "not_found", detail: "No such suggestion" }),
-        {
-          status: 404,
-          headers: { "content-type": "application/problem+json" },
-        }
-      )
+  it("leaves the comment out when there is none", async () => {
+    arrange(jsonReply(202, { id: "f1", status: "pending" }));
+
+    await adapter.sendFeedback({ suggestionId: "0123456789abcdef", action: "accept" });
+
+    expect(JSON.parse(fake.requests[0].body as string)).toEqual({
+      suggestionId: "0123456789abcdef",
+      action: "accept",
+    });
+  });
+
+  it("swallows hub refusals so feedback never surfaces to the user, and logs the cause", async () => {
+    arrange(problemReply(404, "not_found", "No such suggestion"));
+
+    await expect(
+      adapter.sendFeedback({ suggestionId: "0123456789abcdef", action: "accept" })
+    ).resolves.toBeUndefined();
+
+    expect(errorLog).toHaveBeenCalledWith(
+      "[HubFeedbackAdapter] Feedback not sent: No such suggestion"
     );
-
-    await expect(
-      adapter.sendFeedback({ suggestionId: "0123456789abcdef", action: "accept" })
-    ).resolves.toBeUndefined();
   });
 
-  it("swallows transport failures", async () => {
-    fetchImpl.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  it("swallows transport failures and logs the cause", async () => {
+    arrange(new TypeError("Failed to fetch"));
 
     await expect(
       adapter.sendFeedback({ suggestionId: "0123456789abcdef", action: "accept" })
     ).resolves.toBeUndefined();
+
+    expect(errorLog).toHaveBeenCalledWith(
+      "[HubFeedbackAdapter] Feedback not sent: Failed to fetch"
+    );
   });
 });

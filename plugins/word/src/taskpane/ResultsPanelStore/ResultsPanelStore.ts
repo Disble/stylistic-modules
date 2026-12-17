@@ -1,3 +1,4 @@
+import { buildDiscardToastMessage, UNDO_DISCARD_LABEL } from "@stylistic/design";
 import type { ProfileStatus } from "../../domain/analysis/Analysis.types";
 import type { ApplySuggestionsResult } from "../../domain/DocumentApplication.types";
 import type { LedgerEntry } from "../../domain/review/ReviewLedger";
@@ -17,11 +18,9 @@ import {
   RESULTS_PANEL_STRIP_FOLD_MS,
   RESULTS_PANEL_STRIP_VISIBLE_MS,
   RESULTS_PANEL_TOAST_DURATION_MS,
-  UNDO_DISCARD_LABEL,
   useResultsPanelStore,
 } from "./ResultsPanelStore.constants";
 import {
-  buildDiscardToastMessage,
   clearStripTimer,
   clearToastTimer,
   createCardsFromLedger,

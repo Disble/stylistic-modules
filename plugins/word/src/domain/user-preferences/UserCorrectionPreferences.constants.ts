@@ -6,4 +6,4 @@
  * for places where the runtime response is not yet available (e.g., initial
  * form scaffolding before the first GET resolves).
  */
-export const CORRECTION_INSTRUCTIONS_MAX_LENGTH = 4000;
+export { CORRECTION_INSTRUCTIONS_MAX_LENGTH } from "@stylistic/core";

@@ -1,18 +1,7 @@
 import * as React from "react";
 import { Button, Spinner } from "@fluentui/react-components";
-import {
-  REVIEW_MEMORY_CANCEL_LABEL,
-  REVIEW_MEMORY_CHECKING_LABEL,
-  REVIEW_MEMORY_CLEAR_LABEL,
-  REVIEW_MEMORY_CLEARING_LABEL,
-  REVIEW_MEMORY_CONFIRM_LABEL,
-  REVIEW_MEMORY_CONFIRM_QUESTION,
-  REVIEW_MEMORY_DESCRIPTION,
-  REVIEW_MEMORY_FAILURE_MESSAGE,
-  REVIEW_MEMORY_PENDING_WARNING,
-  REVIEW_MEMORY_SUCCESS_MESSAGE,
-  REVIEW_MEMORY_TITLE,
-} from "./ReviewMemorySection.constants";
+import { REVIEW_MEMORY_COPY } from "@stylistic/design";
+import { REVIEW_MEMORY_CHECKING_LABEL } from "./ReviewMemorySection.constants";
 import { useReviewMemorySection } from "./ReviewMemorySection.hooks";
 import type { ReviewMemorySectionProps } from "./ReviewMemorySection.types";
 
@@ -38,14 +27,14 @@ export function ReviewMemorySection({
 
   return (
     <div className={classes.root} data-testid="review-memory-section">
-      <span className={classes.title}>{REVIEW_MEMORY_TITLE}</span>
-      <span className={classes.description}>{REVIEW_MEMORY_DESCRIPTION}</span>
+      <span className={classes.title}>{REVIEW_MEMORY_COPY.title}</span>
+      <span className={classes.description}>{REVIEW_MEMORY_COPY.description}</span>
       {state.step === "confirming" || isClearing ? (
         <div className={classes.confirmation} data-testid="review-memory-confirmation" role="alert">
-          <span>{REVIEW_MEMORY_CONFIRM_QUESTION}</span>
+          <span>{REVIEW_MEMORY_COPY.question}</span>
           {state.hasPending && (
             <span className={classes.warning} data-testid="review-memory-pending-warning">
-              {REVIEW_MEMORY_PENDING_WARNING}
+              {REVIEW_MEMORY_COPY.pending}
             </span>
           )}
           <div className={classes.actions}>
@@ -59,7 +48,7 @@ export function ReviewMemorySection({
               onClick={onConfirm}
               type="button"
             >
-              {isClearing ? REVIEW_MEMORY_CLEARING_LABEL : REVIEW_MEMORY_CONFIRM_LABEL}
+              {isClearing ? REVIEW_MEMORY_COPY.clearing : REVIEW_MEMORY_COPY.confirm}
             </Button>
             <Button
               appearance="secondary"
@@ -68,7 +57,7 @@ export function ReviewMemorySection({
               onClick={onCancel}
               type="button"
             >
-              {REVIEW_MEMORY_CANCEL_LABEL}
+              {REVIEW_MEMORY_COPY.cancel}
             </Button>
           </div>
         </div>
@@ -84,14 +73,14 @@ export function ReviewMemorySection({
           onClick={onRequestClear}
           type="button"
         >
-          {isChecking ? REVIEW_MEMORY_CHECKING_LABEL : REVIEW_MEMORY_CLEAR_LABEL}
+          {isChecking ? REVIEW_MEMORY_CHECKING_LABEL : REVIEW_MEMORY_COPY.clear}
         </Button>
       )}
       {state.outcome !== "none" && (
         <span className={classes.message} data-testid="review-memory-message" role="status">
           {state.outcome === "success"
-            ? REVIEW_MEMORY_SUCCESS_MESSAGE
-            : REVIEW_MEMORY_FAILURE_MESSAGE}
+            ? REVIEW_MEMORY_COPY.success
+            : REVIEW_MEMORY_COPY.failure}
         </span>
       )}
     </div>

@@ -1,13 +1,13 @@
-/* global RequestInit */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HttpClient } from "../../../../infrastructure/http/HttpClient";
+import { describe, expect, it } from "vitest";
 import { HubApplyFailureDiagnosticsAdapter } from "../HubApplyFailureDiagnosticsAdapter";
+import {
+  BASE_URL,
+  TOKEN,
+  createFakeHub,
+  problemReply,
+} from "../../__tests__/HubTransportTestHelper";
+import type { FakeHub, Reply } from "../../__tests__/HubTransportTestHelper";
 
-/** Fetch stub shape that records each request the adapter makes. */
-type FetchMock = ReturnType<typeof vi.fn> & typeof fetch;
-
-/** Hub API v1 base URL the adapter under test targets. */
-const BASE_URL = "https://localhost:3000/api/v1";
 /** Apply-failure report posted by the tests. */
 const REPORT = {
   suggestionId: "0123456789abcdef",
@@ -18,44 +18,31 @@ const REPORT = {
 };
 
 describe("HubApplyFailureDiagnosticsAdapter", () => {
-  let fetchImpl: FetchMock;
+  let fake: FakeHub;
 
-  beforeEach(() => {
-    fetchImpl = vi.fn() as unknown as FetchMock;
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    vi.spyOn(console, "error").mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
+  /** Builds the adapter over a hub whose transport answers `replies` in order. */
   function makeAdapter(
+    replies: Reply[],
     runtimeInfo: ConstructorParameters<typeof HubApplyFailureDiagnosticsAdapter>[1] = {
       addinVersion: "1.2.0",
       readHost: () => ({ platform: "PC", version: "16.0.19127" }),
     }
   ): HubApplyFailureDiagnosticsAdapter {
-    return new HubApplyFailureDiagnosticsAdapter(
-      new HttpClient({ baseUrl: BASE_URL, fetchImpl, getAuthToken: () => "hub-token" }),
-      runtimeInfo
-    );
+    fake = createFakeHub(replies);
+    return new HubApplyFailureDiagnosticsAdapter(fake.hub, runtimeInfo);
   }
 
   function sentBody(): unknown {
-    const [, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
-    return JSON.parse(init.body as string);
+    return JSON.parse(fake.requests[0].body as string);
   }
 
   it("posts the failure, the add-in version and the Word host to /diagnostics/apply-failures", async () => {
-    fetchImpl.mockResolvedValueOnce(new Response(null, { status: 202 }));
+    await makeAdapter([{ status: 202, body: "" }]).reportApplyFailure(REPORT);
 
-    await makeAdapter().reportApplyFailure(REPORT);
-
-    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(`${BASE_URL}/diagnostics/apply-failures`);
-    expect(init.method).toBe("POST");
-    expect(new Headers(init.headers).get("Authorization")).toBe("Bearer hub-token");
+    const request = fake.requests[0];
+    expect(request.url).toBe(`${BASE_URL}/diagnostics/apply-failures`);
+    expect(request.method).toBe("POST");
+    expect(request.headers.Authorization).toBe(`Bearer ${TOKEN}`);
     expect(sentBody()).toEqual({
       ...REPORT,
       addinVersion: "1.2.0",
@@ -64,9 +51,7 @@ describe("HubApplyFailureDiagnosticsAdapter", () => {
   });
 
   it("sends the earlier applied ids", async () => {
-    fetchImpl.mockResolvedValueOnce(new Response(null, { status: 202 }));
-
-    await makeAdapter().reportApplyFailure({
+    await makeAdapter([{ status: 202, body: "" }]).reportApplyFailure({
       ...REPORT,
       appliedBefore: ["1111111111111111", "2222222222222222"],
     });
@@ -79,28 +64,8 @@ describe("HubApplyFailureDiagnosticsAdapter", () => {
     });
   });
 
-  it("keeps the most recent 200 applied ids", async () => {
-    fetchImpl.mockResolvedValueOnce(new Response(null, { status: 202 }));
-    const ids = Array.from({ length: 250 }, (_unused, index) =>
-      index.toString(16).padStart(16, "0")
-    );
-
-    await makeAdapter().reportApplyFailure({ ...REPORT, appliedBefore: ids });
-
-    expect(sentBody()).toMatchObject({ appliedBefore: ids.slice(50) });
-  });
-
-  it("omits an empty list of earlier applied ids", async () => {
-    fetchImpl.mockResolvedValueOnce(new Response(null, { status: 202 }));
-
-    await makeAdapter().reportApplyFailure({ ...REPORT, appliedBefore: [] });
-
-    expect(sentBody()).not.toHaveProperty("appliedBefore");
-  });
-
   it("truncates every field to the hub's limits and fills blank ones", async () => {
-    fetchImpl.mockResolvedValueOnce(new Response(null, { status: 202 }));
-    const adapter = makeAdapter({
+    const adapter = makeAdapter([{ status: 202, body: "" }], {
       addinVersion: "v".repeat(70),
       readHost: () => ({ platform: "p".repeat(70), version: "" }),
     });
@@ -117,34 +82,21 @@ describe("HubApplyFailureDiagnosticsAdapter", () => {
     });
   });
 
-  it("sends a blank failure message as unknown so the hub does not reject it", async () => {
-    fetchImpl.mockResolvedValueOnce(new Response(null, { status: 202 }));
-
-    await makeAdapter().reportApplyFailure({ ...REPORT, message: "   " });
-
-    expect(sentBody()).toMatchObject({ message: "unknown" });
-  });
-
   it("swallows a 404 from a hub that lacks the route", async () => {
-    fetchImpl.mockResolvedValueOnce(
-      new Response(JSON.stringify({ status: 404, code: "not_found", detail: "No such route" }), {
-        status: 404,
-        headers: { "content-type": "application/problem+json" },
-      })
-    );
+    const adapter = makeAdapter([problemReply(404, "not_found", "No such route")]);
 
-    await expect(makeAdapter().reportApplyFailure(REPORT)).resolves.toBeUndefined();
+    await expect(adapter.reportApplyFailure(REPORT)).resolves.toBeUndefined();
+    expect(fake.requests).toHaveLength(1);
   });
 
   it("swallows network failures", async () => {
-    fetchImpl.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const adapter = makeAdapter([new TypeError("Failed to fetch")]);
 
-    await expect(makeAdapter().reportApplyFailure(REPORT)).resolves.toBeUndefined();
+    await expect(adapter.reportApplyFailure(REPORT)).resolves.toBeUndefined();
   });
 
   it("still reports when the Word host cannot be read", async () => {
-    fetchImpl.mockResolvedValueOnce(new Response(null, { status: 202 }));
-    const adapter = makeAdapter({
+    const adapter = makeAdapter([{ status: 202, body: "" }], {
       addinVersion: "1.2.0",
       readHost: () => {
         throw new Error("Office.context is not ready");

@@ -1,5 +1,11 @@
 import * as React from "react";
 import { Button, Caption1, Spinner } from "@fluentui/react-components";
+import {
+  DISCARD_ALL_LABEL,
+  NO_RESULTS_IN_FILTER_MESSAGE,
+  NO_RESULTS_MESSAGE,
+  WORD_BUSY_NOTE,
+} from "@stylistic/design";
 import { ResultSuggestionCard } from "../ResultSuggestionCard";
 import { ResultsSummaryChips } from "../ResultsSummaryChips";
 import { ResultsSummaryStrip } from "../ResultsSummaryStrip";
@@ -61,7 +67,7 @@ export function ResultsPanel(): React.JSX.Element | null {
         <Spinner
           className={classes.wordSlow}
           data-testid="results-word-slow"
-          label="Word sigue trabajando; las siguientes acciones esperan su turno."
+          label={WORD_BUSY_NOTE}
           labelPosition="after"
           size="extra-tiny"
         />
@@ -91,7 +97,7 @@ export function ResultsPanel(): React.JSX.Element | null {
                   size="small"
                   type="button"
                 >
-                  Descartar todas
+                  {DISCARD_ALL_LABEL}
                 </Button>
               ) : null}
             </div>
@@ -113,7 +119,7 @@ export function ResultsPanel(): React.JSX.Element | null {
         ))
       ) : (
         <Caption1 className={classes.empty} data-testid="results-empty">
-          {hasCards ? "Sin sugerencias en este filtro." : "No hay sugerencias para mostrar."}
+          {hasCards ? NO_RESULTS_IN_FILTER_MESSAGE : NO_RESULTS_MESSAGE}
         </Caption1>
       )}
 

@@ -1,42 +1,48 @@
+import { CHIP_ARIA_PREFIXES, CHIP_LABELS } from "@stylistic/design";
 import type { ResultsSummaryChipSpec } from "./ResultsSummaryChips.types";
 
 /** Chips in display order. "all" is always shown; the others only when their bucket is not empty. */
 export const RESULTS_SUMMARY_CHIP_SPECS: readonly ResultsSummaryChipSpec[] = [
-  { filter: "all", label: "Todas", tone: "neutral", ariaPrefix: "Mostrar todas las sugerencias" },
+  {
+    filter: "all",
+    label: CHIP_LABELS.all,
+    tone: "neutral",
+    ariaPrefix: CHIP_ARIA_PREFIXES.all,
+  },
   {
     filter: "high",
-    label: "Alta",
+    label: CHIP_LABELS.high,
     tone: "danger",
-    ariaPrefix: "Mostrar sugerencias de severidad alta",
+    ariaPrefix: CHIP_ARIA_PREFIXES.high,
   },
   {
     filter: "medium",
-    label: "Media",
+    label: CHIP_LABELS.medium,
     tone: "warning",
-    ariaPrefix: "Mostrar sugerencias de severidad media",
+    ariaPrefix: CHIP_ARIA_PREFIXES.medium,
   },
   {
     filter: "low",
-    label: "Baja",
+    label: CHIP_LABELS.low,
     tone: "brand",
-    ariaPrefix: "Mostrar sugerencias de severidad baja",
+    ariaPrefix: CHIP_ARIA_PREFIXES.low,
   },
   {
     filter: "accepted",
-    label: "Aceptadas",
+    label: CHIP_LABELS.accepted,
     tone: "success",
-    ariaPrefix: "Mostrar sugerencias aceptadas",
+    ariaPrefix: CHIP_ARIA_PREFIXES.accepted,
   },
   {
     filter: "rejected",
-    label: "Rechazadas",
+    label: CHIP_LABELS.rejected,
     tone: "neutral",
-    ariaPrefix: "Mostrar sugerencias rechazadas",
+    ariaPrefix: CHIP_ARIA_PREFIXES.rejected,
   },
   {
     filter: "failed",
-    label: "No aplicadas",
+    label: CHIP_LABELS.failed,
     tone: "warning",
-    ariaPrefix: "Mostrar sugerencias no aplicadas",
+    ariaPrefix: CHIP_ARIA_PREFIXES.failed,
   },
 ];

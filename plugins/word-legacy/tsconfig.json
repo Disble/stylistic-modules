@@ -11,7 +11,13 @@
     "noEmit": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "types": ["office-js"]
+    "types": ["office-js"],
+    // Shared packages are read as source, not through node_modules, so the build lowers them to ES5 with the plugin.
+    "paths": {
+      "@stylistic/core": ["../../packages/core/src/index.ts"],
+      "@stylistic/design": ["../../packages/design/src/index.ts"],
+      "@stylistic/hub-client": ["../../packages/hub-client/src/index.ts"]
+    }
   },
   "include": ["src", "lib", "e2e"]
 }

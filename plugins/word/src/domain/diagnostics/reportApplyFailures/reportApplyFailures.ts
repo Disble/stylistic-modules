@@ -3,7 +3,7 @@ import type {
   SuggestionApplicationFailure,
 } from "../../DocumentApplication.types";
 import type { IApplyFailureDiagnosticsPort } from "../../ports";
-import { toReportedReason } from "./reportApplyFailures.helpers";
+import { reportedStage, toReportedReason } from "@stylistic/core";
 
 /**
  * Reports the apply failures the hub's log takes, through the diagnostics
@@ -33,7 +33,7 @@ export function reportApplyFailures(
       suggestionId: failure.suggestion.id,
       documentId,
       reason,
-      stage: diagnosis?.stage ?? "unknown",
+      stage: reportedStage(diagnosis?.stage),
       message: failure.message,
       ...(failure.appliedBefore === undefined ? {} : { appliedBefore: failure.appliedBefore }),
     };

@@ -1,4 +1,9 @@
 import {
+  COMMENT_ACTION_COPY,
+  FEEDBACK_TOGGLE_ARIA_LABELS,
+  SUGGESTION_ACTION_COPY,
+} from "@stylistic/design";
+import {
   CARD_STATE_CLASS_SLOTS,
   STATUS_ICON_CLASS_SLOTS,
   STRIPE_CLASS_SLOTS,
@@ -57,6 +62,8 @@ export function useResultSuggestionCard(
     feedbackTextarea: styles.feedbackTextarea,
   };
 
+  const actionCopy = isCommentOnly ? COMMENT_ACTION_COPY : SUGGESTION_ACTION_COPY;
+
   return {
     classes,
     isCommentOnly,
@@ -65,10 +72,12 @@ export function useResultSuggestionCard(
     cardVisualState,
     categoryAccent,
     severityLabel: getSeverityLabel(card.suggestion.severity),
-    acceptLabel: isCommentOnly ? "Entendido" : "Aceptar",
-    rejectLabel: isCommentOnly ? "Ignorar" : "Rechazar",
-    acceptAriaLabel: isCommentOnly ? "Marcar comentario como entendido" : "Aceptar sugerencia",
-    rejectAriaLabel: isCommentOnly ? "Ignorar comentario" : "Rechazar sugerencia",
-    feedbackToggleAriaLabel: card.feedbackOpen ? "Cerrar feedback" : "Dejar feedback",
+    acceptLabel: actionCopy.accept,
+    rejectLabel: actionCopy.reject,
+    acceptAriaLabel: actionCopy.acceptAriaLabel,
+    rejectAriaLabel: actionCopy.rejectAriaLabel,
+    feedbackToggleAriaLabel: card.feedbackOpen
+      ? FEEDBACK_TOGGLE_ARIA_LABELS.open
+      : FEEDBACK_TOGGLE_ARIA_LABELS.closed,
   };
 }

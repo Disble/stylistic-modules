@@ -26,12 +26,7 @@ export type ResolveSuggestionOutcome = {
 
 /** Terminal success states produced by resolution workflows. */
 export type ResolutionStatus =
-  | "accepted"
-  | "rejected"
-  | "unobservable"
-  | "identity-lost"
-  | "ambiguous-location"
-  | "mixed-group";
+  "accepted" | "rejected" | "unobservable" | "identity-lost" | "ambiguous-location" | "mixed-group";
 
 /** Stylistic comment plus its actionable range. */
 export type ColocatedCommentContext = {

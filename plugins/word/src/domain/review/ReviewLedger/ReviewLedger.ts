@@ -68,15 +68,13 @@ export class ReviewLedger {
     const carried = this.items.filter(
       (entry) => isOpenReview(entry) && !recordedIds.has(entry.suggestion.id)
     );
-    const recorded = analysis.suggestions.map(
-      (suggestion): LedgerEntry => ({
-        analysisId: analysis.analysisId,
-        recordedAt: analysis.recordedAt,
-        isSelection: analysis.isSelection,
-        suggestion,
-        review: toAppliedReviewRecord(failures.get(suggestion.id)),
-      })
-    );
+    const recorded = analysis.suggestions.map((suggestion): LedgerEntry => ({
+      analysisId: analysis.analysisId,
+      recordedAt: analysis.recordedAt,
+      isSelection: analysis.isSelection,
+      suggestion,
+      review: toAppliedReviewRecord(failures.get(suggestion.id)),
+    }));
     return new ReviewLedger([...carried, ...recorded]);
   }
 

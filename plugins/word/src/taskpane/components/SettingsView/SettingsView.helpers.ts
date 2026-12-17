@@ -1,10 +1,10 @@
 import { UserCorrectionPreferencesError } from "../../../domain/user-preferences/UserCorrectionPreferencesError";
 import {
-  SETTINGS_SAVE_GENERIC_ERROR_MESSAGE,
-  SETTINGS_SAVE_INVALID_REQUEST_MESSAGE,
-  SETTINGS_SAVE_NETWORK_ERROR_MESSAGE,
-  SETTINGS_SAVE_UNAUTHENTICATED_MESSAGE,
-} from "./SettingsView.constants";
+  SAVE_FAILED_MESSAGE,
+  SAVE_INVALID_MESSAGE,
+  SAVE_NETWORK_MESSAGE,
+  SAVE_UNAUTHENTICATED_MESSAGE,
+} from "@stylistic/design";
 import type { SettingsDraft } from "./SettingsView.types";
 
 /**
@@ -42,14 +42,14 @@ export function describeSaveError(error: unknown): string {
   if (error instanceof UserCorrectionPreferencesError) {
     switch (error.reason) {
       case "unauthenticated":
-        return SETTINGS_SAVE_UNAUTHENTICATED_MESSAGE;
+        return SAVE_UNAUTHENTICATED_MESSAGE;
       case "invalid-request":
-        return SETTINGS_SAVE_INVALID_REQUEST_MESSAGE;
+        return SAVE_INVALID_MESSAGE;
       case "network":
-        return SETTINGS_SAVE_NETWORK_ERROR_MESSAGE;
+        return SAVE_NETWORK_MESSAGE;
       default:
-        return SETTINGS_SAVE_GENERIC_ERROR_MESSAGE;
+        return SAVE_FAILED_MESSAGE;
     }
   }
-  return SETTINGS_SAVE_GENERIC_ERROR_MESSAGE;
+  return SAVE_FAILED_MESSAGE;
 }

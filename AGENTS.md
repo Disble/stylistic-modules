@@ -1,0 +1,21 @@
+# stylistic-modules — Agent Instructions
+
+Monorepo of the modules (plugins) the Stylistic Hub installs. Bun workspaces: `plugins/*`, `packages/*`, `tools/*`.
+
+## Rules
+
+- **One direction.** Plugins depend on packages. A package never imports a plugin, and a plugin never imports another plugin.
+- **Shared code goes in a package only when two plugins use it.** Code with one consumer stays in that plugin.
+- **Lowest host first.** A package that `plugins/word-legacy` consumes must run in Internet Explorer 11: ES5 library only (no `Map`, `Set`, `Object.assign`, `String.startsWith`, `fetch`), checked by that plugin's `tsc` type check.
+- **Packages are internal.** They export TypeScript source and are never published; each plugin bundles them with its own build.
+- **A module keeps its identity.** Component id, Office id and manifest URLs are fixed by the hub ([add-in contract](https://github.com/Disble/stylistic-hub/blob/main/docs/addin-contract.md)); the plugin's `package.json` declares them under `stylisticModule`.
+- **Type checking.** `bun check` everywhere except `plugins/word-legacy`, which keeps `tsc`: `bun check` has no ES5 target and does not reject ES2015 library calls.
+- **Do not name a script `check`.** `bun check` runs a script of that name instead of the type checker. The aggregate script is `verify`.
+
+## Working here
+
+- Each plugin has its own instructions; read them before touching it: `plugins/word/AGENTS.md`, `plugins/word-legacy/README.md`.
+- `bun run verify` at the root is what CI runs. Run it before pushing.
+- Commit hooks run per workspace (`lefthook.yml`). `dharness check` is a local gate only, never CI.
+- Conventional commits. A stable release tag must be on `main`. To release a module, follow `.claude/skills/module-release/SKILL.md`. Every module lives in a folder of its own (`x/x.ts`, `x/x.constants.ts`, `x/x.test.ts`), never flat in `src/`.
+- Feature documents live in `odd/tasks/`.

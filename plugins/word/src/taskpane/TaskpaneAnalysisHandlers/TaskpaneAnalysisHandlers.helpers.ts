@@ -1,3 +1,4 @@
+import { buildRetryFailedMessage, NEW_REVIEW_MESSAGE } from "@stylistic/design";
 import { ANALYSIS_HANDLERS_STATE } from "./TaskpaneAnalysisHandlers.constants";
 import { applyAnalysisSuggestions } from "../../domain/addressing/applyAnalysisSuggestions";
 import type { ApplySuggestionsResult } from "../../domain/DocumentApplication.types";
@@ -13,7 +14,6 @@ import {
   restoreResultsPanel,
   showResultsPanelStrip,
   showResultsPanelToast,
-  NEW_REVIEW_NOTICE,
 } from "../ResultsPanelStore";
 import { buildApplyStatusMessage, renderResultsPanel } from "../SuggestionCardRenderer";
 import type {
@@ -112,7 +112,7 @@ export async function publishAnalysisResults(
       });
       if (dropsSettledCards) {
         // After the restore: replacing the panel clears any toast.
-        showResultsPanelToast(NEW_REVIEW_NOTICE);
+        showResultsPanelToast(NEW_REVIEW_MESSAGE);
       }
     } else {
       renderResultsPanel(
@@ -247,7 +247,7 @@ export function showRetryQueryFailedAgain(
     retryableAnalysisId: analysisId,
   });
   clearTaskpaneProgress();
-  const reason = `La consulta volvió a fallar localmente: ${message}. Puedes reintentar otra vez.`;
+  const reason = buildRetryFailedMessage(message);
   showTaskpaneAnalysisError(reason, "retry-query");
   showTaskpaneStatus(reason, "error");
 }

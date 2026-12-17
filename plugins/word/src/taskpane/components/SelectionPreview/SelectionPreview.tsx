@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Tooltip } from "@fluentui/react-components";
 import { TextEditStyleRegular } from "@fluentui/react-icons";
+import { buildSelectionPreviewLabel } from "@stylistic/design";
 import type { SelectionPreviewProps } from "./SelectionPreview.types";
 
 /**
@@ -27,7 +28,7 @@ export function SelectionPreview({
     >
       <div id="selection-preview" className={classes.root} role="status" aria-live="polite">
         <TextEditStyleRegular className={classes.icon} aria-hidden="true" />
-        <span className={classes.label}>Selección activa · {charCount} caracteres</span>
+        <span className={classes.label}>{buildSelectionPreviewLabel(charCount)}</span>
       </div>
     </Tooltip>
   );

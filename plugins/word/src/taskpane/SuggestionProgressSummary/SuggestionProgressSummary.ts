@@ -9,6 +9,7 @@
  * @module SuggestionProgressSummary
  */
 
+import { buildReviewProgressProblems, buildReviewProgressSummary } from "@stylistic/design";
 import type { ApplySuggestionsResult } from "../../domain/DocumentApplication.types";
 import type { LedgerEntry } from "../../domain/review/ReviewLedger";
 import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
@@ -18,7 +19,6 @@ import type {
   SuggestionProgressSummaryModel,
 } from "./SuggestionProgressSummary.types";
 import {
-  buildHumanPlanningSummary,
   countAppliedState,
   mapActionStatusToProgressState,
 } from "./SuggestionProgressSummary.helpers";
@@ -133,25 +133,17 @@ export function buildSuggestionProgressSummaryText(
   model: SuggestionProgressSummaryModel,
   isSelection: boolean
 ): string {
-  const scopePrefix = isSelection ? "Sobre selección — " : "";
   const resolved = countAppliedState(model, "resolved");
   const remaining = countAppliedState(model, "pending");
   const needsAttention = countAppliedState(model, "needs-attention");
 
-  let summaryText = buildHumanPlanningSummary(scopePrefix, model.applied, resolved, remaining);
-
-  if (model.notFound > 0) {
-    summaryText += ` ${model.notFound} no encontrada(s) en el texto.`;
-  }
-  if (model.failedOther > 0) {
-    summaryText += ` ${model.failedOther} no pudo/pudieron aplicarse.`;
-  }
-  if (needsAttention > 0) {
-    summaryText += ` ${needsAttention} requiere(n) revisión manual.`;
-  }
-  if (model.chunkErrors > 0) {
-    summaryText += ` ${model.chunkErrors} fragmento(s) con error.`;
-  }
-
-  return summaryText;
+  return (
+    buildReviewProgressSummary(isSelection, model.applied, resolved, remaining) +
+    buildReviewProgressProblems({
+      notFound: model.notFound,
+      failedOther: model.failedOther,
+      needsAttention,
+      chunkErrors: model.chunkErrors,
+    })
+  );
 }

@@ -1,0 +1,2534 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Stylistic Hub API",
+    "version": "1"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The hub token from the task pane’s `<meta name=\"stylistic-hub-token\">`."
+      }
+    },
+    "schemas": {
+      "Status": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "analysis": {
+            "type": "object",
+            "properties": {
+              "ready": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "model": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "id",
+                  "name"
+                ]
+              }
+            },
+            "required": [
+              "ready"
+            ]
+          }
+        },
+        "required": [
+          "version",
+          "analysis"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "unauthorized",
+              "validation_failed",
+              "not_found",
+              "no_model",
+              "payload_too_large",
+              "internal_error"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ]
+      },
+      "Modules": {
+        "type": "object",
+        "properties": {
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string",
+                  "description": "The `<Version>` of the module’s manifest.xml."
+                }
+              },
+              "required": [
+                "id",
+                "version"
+              ]
+            }
+          }
+        },
+        "required": [
+          "modules"
+        ]
+      },
+      "DocumentList": {
+        "type": "object",
+        "properties": {
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Document"
+            }
+          }
+        },
+        "required": [
+          "documents"
+        ]
+      },
+      "Document": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title set in the hub, else the Word name, else null."
+          },
+          "genre": {
+            "$ref": "#/components/schemas/Genre"
+          },
+          "profile": {
+            "type": "object",
+            "properties": {
+              "markdown": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "markdown",
+              "updatedAt"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "genre",
+          "profile"
+        ]
+      },
+      "Genre": {
+        "type": "string",
+        "enum": [
+          "narrativa-literaria",
+          "ensayo-academico",
+          "periodismo-cultural",
+          "general"
+        ]
+      },
+      "ConflictProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "conflict"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ProfileSave": {
+        "type": "object",
+        "properties": {
+          "markdown": {
+            "type": "string",
+            "maxLength": 200000
+          },
+          "expectedUpdatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The `profile.updatedAt` the editor loaded; another value means it changed since."
+          }
+        },
+        "required": [
+          "markdown",
+          "expectedUpdatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "ProfileProposal": {
+        "type": "object",
+        "properties": {
+          "markdown": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "description": "What changed, or the answer when nothing did, in the language of the request."
+          }
+        },
+        "required": [
+          "markdown",
+          "summary"
+        ]
+      },
+      "ProfileProposalRequest": {
+        "type": "object",
+        "properties": {
+          "markdown": {
+            "type": "string",
+            "maxLength": 200000,
+            "description": "The Markdown the editor has open now."
+          },
+          "request": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "What the user asks for, in their own words."
+          }
+        },
+        "required": [
+          "markdown",
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "ProposalCapabilities": {
+        "type": "object",
+        "properties": {
+          "stream": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "The proposal can be streamed: `POST .../profile/proposal/stream` reports its stages."
+          },
+          "images": {
+            "type": "boolean",
+            "description": "The chosen model reads images, so the streamed proposal accepts `images`."
+          },
+          "imagesReason": {
+            "type": "string",
+            "description": "Why `images` is false, in words for the user; absent when it is true."
+          }
+        },
+        "required": [
+          "stream",
+          "images"
+        ]
+      },
+      "ProfileProposalStreamRequest": {
+        "type": "object",
+        "properties": {
+          "markdown": {
+            "type": "string",
+            "maxLength": 200000,
+            "description": "The Markdown the editor has open now."
+          },
+          "request": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "What the user asks for, in their own words."
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalImage"
+            },
+            "maxItems": 4,
+            "description": "Pictures the request refers to. The chosen model must read images."
+          }
+        },
+        "required": [
+          "markdown",
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "ProposalImage": {
+        "type": "object",
+        "properties": {
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/webp",
+              "image/gif"
+            ]
+          },
+          "data": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000000,
+            "description": "The image bytes in base64."
+          }
+        },
+        "required": [
+          "mimeType",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "Analysis": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "partial",
+              "failed",
+              "canceled"
+            ]
+          },
+          "chunks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Chunk"
+            }
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "updated",
+              "unchanged",
+              "failed"
+            ],
+            "description": "What became of the document’s style profile. It updates after the analysis settles, so it stays `pending` for a while once `status` is no longer `running`."
+          },
+          "progress": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "pass": {
+                "type": "string",
+                "x-extensible-enum": [
+                  "static-check",
+                  "instructions",
+                  "correction"
+                ],
+                "description": "`static-check` is the Quick checks, which use no model; `instructions` is the pass guided by the user’s preferences; `correction` is the correct-text pass."
+              },
+              "section": {
+                "type": "string",
+                "enum": [
+                  "reading",
+                  "writing",
+                  "checking"
+                ],
+                "description": "What the model is doing in that pass, from its own streaming signals."
+              }
+            },
+            "required": [
+              "pass",
+              "section"
+            ],
+            "description": "Where a running analysis is, for display only: the least advanced running part. `null` when no part is running; absent in older hubs."
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "documentId",
+          "status",
+          "chunks",
+          "profile",
+          "createdAt"
+        ]
+      },
+      "Chunk": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "canceled"
+            ]
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            }
+          },
+          "dropped": {
+            "type": "integer",
+            "description": "Suggestions the hub discarded because their anchor is not in their context."
+          },
+          "error": {
+            "type": "string",
+            "description": "Why the chunk failed, with the provider’s own message."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "suggestions",
+          "dropped"
+        ]
+      },
+      "Suggestion": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "context": {
+                "type": "string",
+                "description": "Fragmento suficientemente largo para localizar la corrección de forma inequívoca en el documento."
+              },
+              "anchor": {
+                "type": "string",
+                "description": "Parte exacta del texto que se resalta y reemplaza. Puede ser un solo carácter, una palabra, o un párrafo completo."
+              },
+              "justification": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "ortografia",
+                  "gramatica",
+                  "puntuacion",
+                  "tipografia",
+                  "lexico",
+                  "estilo"
+                ]
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "track-change"
+                ]
+              },
+              "suggestedText": {
+                "type": "string",
+                "description": "Reemplazo exacto del anchor. Nunca igual al anchor."
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "context",
+              "anchor",
+              "justification",
+              "category",
+              "severity",
+              "type",
+              "suggestedText",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "context": {
+                "type": "string",
+                "description": "Fragmento suficientemente largo para localizar la corrección de forma inequívoca en el documento."
+              },
+              "anchor": {
+                "type": "string",
+                "description": "Parte exacta del texto que se resalta y reemplaza. Puede ser un solo carácter, una palabra, o un párrafo completo."
+              },
+              "justification": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "ortografia",
+                  "gramatica",
+                  "puntuacion",
+                  "tipografia",
+                  "lexico",
+                  "estilo"
+                ]
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "comment-only"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "context",
+              "anchor",
+              "justification",
+              "category",
+              "severity",
+              "type",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "AnalysisRequest": {
+        "type": "object",
+        "properties": {
+          "genre": {
+            "$ref": "#/components/schemas/Genre"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "The Word document’s name. A title set in the hub is kept over it."
+          },
+          "chunks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id",
+                "text"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 1000
+          }
+        },
+        "required": [
+          "genre",
+          "chunks"
+        ],
+        "additionalProperties": false
+      },
+      "RunningAnalyses": {
+        "type": "object",
+        "properties": {
+          "analyses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunningAnalysis"
+            }
+          }
+        },
+        "required": [
+          "analyses"
+        ]
+      },
+      "RunningAnalysis": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Analysis"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "documentTitle": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The document’s title as the hub shows it; `null` when the document has none."
+              }
+            },
+            "required": [
+              "documentTitle"
+            ]
+          }
+        ]
+      },
+      "Feedback": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "suggestionId": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "reject"
+            ]
+          },
+          "comment": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "completed",
+              "failed"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "updated",
+              "ignored",
+              "acknowledged"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "suggestionId",
+          "action",
+          "status",
+          "createdAt"
+        ]
+      },
+      "FeedbackRequest": {
+        "type": "object",
+        "properties": {
+          "suggestionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "reject"
+            ]
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "suggestionId",
+          "action"
+        ]
+      },
+      "Preferences": {
+        "type": "object",
+        "properties": {
+          "correctionInstructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "correctionInstructionsMaxLength": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "correctionInstructions",
+          "correctionInstructionsMaxLength"
+        ]
+      },
+      "FastMode": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "supported": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "supported",
+          "model"
+        ]
+      },
+      "ApplyFailure": {
+        "type": "object",
+        "properties": {
+          "suggestionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The id the add-in stores in the Word document."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "not-found",
+              "covered-by-existing-cc",
+              "command-error"
+            ],
+            "description": "Why it failed: the text was not found, an existing content control already covers it, or a Word command failed (then `stage` is `unknown` and `message` is the command error)."
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "context",
+              "anchor",
+              "unknown"
+            ],
+            "description": "Where the search failed: the context in the document body, or the anchor inside that context."
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "observedText": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "The text the task pane read around where the suggestion was expected."
+          },
+          "rebasedContext": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "The context as rebased in this batch, sent only when the task pane searched it after the stored context missed."
+          },
+          "observedTextUnavailable": {
+            "type": "string",
+            "enum": [
+              "anchor-not-found",
+              "read-failed"
+            ],
+            "description": "Why there is no `observedText`: the search did not locate the anchor, or reading the text failed. Only with `stage` `context`."
+          },
+          "appliedBefore": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            },
+            "maxItems": 200,
+            "description": "The suggestions this batch applied successfully before this one, oldest first."
+          },
+          "addinVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "host": {
+            "type": "object",
+            "properties": {
+              "platform": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "platform",
+              "version"
+            ],
+            "additionalProperties": false,
+            "description": "Office.context.platform and the Office host version."
+          }
+        },
+        "required": [
+          "suggestionId",
+          "documentId",
+          "reason",
+          "stage",
+          "message",
+          "addinVersion",
+          "host"
+        ],
+        "additionalProperties": false
+      },
+      "Pipeline": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "number",
+            "enum": [
+              1
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelineStep"
+            }
+          },
+          "fastMode": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "steps",
+          "fastMode"
+        ]
+      },
+      "PipelineStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "input",
+              "analysis",
+              "output",
+              "learning",
+              "on-request"
+            ]
+          },
+          "order": {
+            "type": "integer"
+          },
+          "fixed": {
+            "type": "boolean"
+          },
+          "usesModel": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "document",
+              "checks",
+              "instructions",
+              "sparkle",
+              "comment",
+              "feedback",
+              "person",
+              "assist"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "modelHint": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "unavailableReason": {
+            "type": "string"
+          },
+          "model": {
+            "type": "object",
+            "properties": {
+              "chosen": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "effective": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fallback": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "chosen",
+              "effective",
+              "fallback"
+            ],
+            "description": "`chosen` is the `provider/id` saved for this step, or null to follow the global model; `effective` is what it runs with now, or null when no model exists; `fallback` is true when the choice is not honored."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelineOption"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "group",
+          "order",
+          "fixed",
+          "usesModel",
+          "title",
+          "summary",
+          "description",
+          "available",
+          "options"
+        ]
+      },
+      "PipelineOption": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "toggles"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "defaultOn": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "description",
+                    "defaultOn"
+                  ]
+                }
+              },
+              "value": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "label",
+              "groups",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "model"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "label",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "maxLength": {
+                "type": "integer"
+              },
+              "placeholder": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "label",
+              "maxLength",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "fastMode"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "value": {
+                "type": "boolean"
+              },
+              "supported": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "label",
+              "description",
+              "value",
+              "supported"
+            ]
+          }
+        ]
+      },
+      "SavePipelineOption": {
+        "type": "object",
+        "properties": {
+          "value": {}
+        },
+        "additionalProperties": false
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/status": {
+      "get": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Whether the hub can analyze now",
+        "responses": {
+          "200": {
+            "description": "The hub’s version and readiness",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/modules": {
+      "get": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "The modules the hub serves at /m/{id}/ and their versions",
+        "responses": {
+          "200": {
+            "description": "The served modules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Modules"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents": {
+      "get": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Every document the hub has seen, the most recently changed profile first",
+        "responses": {
+          "200": {
+            "description": "The documents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{documentId}": {
+      "get": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "A document’s genre and style profile",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The id the add-in stores in the Word document."
+            },
+            "required": true,
+            "description": "The id the add-in stores in the Word document.",
+            "name": "documentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No analysis of it yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{documentId}/profile": {
+      "put": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Save a style profile edited by the user, unless it changed since it was loaded",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The id the add-in stores in the Word document."
+            },
+            "required": true,
+            "description": "The id the add-in stores in the Word document.",
+            "name": "documentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The document as saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The profile changed since it was loaded",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{documentId}/profile/proposal": {
+      "post": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Ask the model to revise the profile open in the editor; nothing is stored",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The id the add-in stores in the Word document."
+            },
+            "required": true,
+            "description": "The id the add-in stores in the Word document.",
+            "name": "documentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileProposalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The revised profile and a summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileProposal"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No AI model is chosen in the hub",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{documentId}/title": {
+      "put": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Set the title the hub shows over the Word name; null goes back to the Word name",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The id the add-in stores in the Word document."
+            },
+            "required": true,
+            "description": "The id the add-in stores in the Word document.",
+            "name": "documentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profile/proposal/capabilities": {
+      "get": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "What the profile proposal of this server can do",
+        "responses": {
+          "200": {
+            "description": "The capabilities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalCapabilities"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{documentId}/profile/proposal/stream": {
+      "post": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Like the proposal, but reports each stage as it happens, as server-sent events; nothing is stored",
+        "description": "Takes the same body as the plain proposal plus optional `images`, at most 4, each `{ mimeType, data }` with `data` in base64 (an image-reading model is required: `400` otherwise). Answers `200` with `text/event-stream` once the document and the chosen model check out; an unknown document or no chosen model answers `404` or `409` as the plain proposal does.\n\nEvents, in order, each with a JSON `data`:\n\n`stage` `{ \"stage\": \"reading\" | \"waiting\" | \"thinking\" | \"writing\" | \"checking\" }` when the proposal enters a stage the model or the hub really reached (a stage the model never reaches, such as `thinking` for a model that sends no thinking, is not sent);\n\n`thinking` `{ \"text\": string }` with a piece of what the model thought;\n\nthen exactly one of `result` `{ \"markdown\": string, \"summary\": string }` or `problem` `{ \"code\": string, \"detail\": string }`.\n\nClosing the connection abandons the model call.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The id the add-in stores in the Word document."
+            },
+            "required": true,
+            "description": "The id the add-in stores in the Word document.",
+            "name": "documentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileProposalStreamRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A `text/event-stream` that ends with a `result` or a `problem` event",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No AI model is chosen in the hub",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{documentId}/analyses": {
+      "post": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Analyze a document, chunk by chunk",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The id the add-in stores in the Word document."
+            },
+            "required": true,
+            "description": "The id the add-in stores in the Word document.",
+            "name": "documentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The analysis, started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No AI model is chosen in the hub",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analyses": {
+      "get": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "The analyses that are running, most recent first, for the hub; belongs to no module scope",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "running"
+              ]
+            },
+            "required": true,
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The running analyses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunningAnalyses"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analyses/{analysisId}": {
+      "get": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "An analysis and its chunks so far",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "analysisId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The analysis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such analysis",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analyses/{analysisId}/cancel": {
+      "post": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Cancel an analysis and every chunk still running",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "analysisId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The analysis, canceled, or as it finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such analysis",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback": {
+      "post": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Accept or reject a suggestion; the hub learns from it in the background",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The feedback, recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The hub never made that suggestion",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback/{feedbackId}": {
+      "get": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "What became of a piece of feedback",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "feedbackId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The feedback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such feedback",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preferences": {
+      "get": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "The standing correction instructions",
+        "responses": {
+          "200": {
+            "description": "The preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Save the standing correction instructions; null or blank clears them",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "correctionInstructions": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "correctionInstructions"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preferences/fast-mode": {
+      "get": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Whether model calls ask the provider for its faster tier, and whether the chosen model has one",
+        "responses": {
+          "200": {
+            "description": "The fast mode switch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FastMode"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Turn fast mode on or off; off by default",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FastMode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/diagnostics/apply-failures": {
+      "post": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Report a suggestion the task pane could not apply in Word; logged only if the user opted in",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyFailure"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted, whether the hub knows the suggestion or not and whether it logs it or not"
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pipeline": {
+      "get": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "The analysis pipeline: its steps, what can be adjusted in each and the model each runs with",
+        "responses": {
+          "200": {
+            "description": "The pipeline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pipeline"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pipeline/steps/{step}/options/{option}": {
+      "put": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Save one option of one step; a model option takes `provider/id`, or null to follow the global model",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "step",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "option",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePipelineOption"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The step as saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineStep"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the API",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such step or option",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The value is not valid for the option",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pipeline/models": {
+      "delete": {
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Forget the model chosen for every step, so all of them follow the global model",
+        "responses": {
+          "200": {
+            "description": "The pipeline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pipeline"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The hub token is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

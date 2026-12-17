@@ -1,3 +1,18 @@
+import {
+  CANCEL_HINTS,
+  CORRECTION_COPY,
+  FOCUS_LINES,
+  INSTRUCTIONS_COPY,
+  JOURNEY_NODES,
+  LOCATING_COPY,
+  MARKING_COPY,
+  MARKING_HEADLINE,
+  NODE_SR_PREFIX,
+  PREPARING_COPY,
+  SECTION_PILLS,
+  SECTION_SR_PREFIX,
+  STATIC_CHECK_COPY,
+} from "@stylistic/design";
 import type { AnalysisProgress, AnalysisSection } from "../../domain/analysis/Analysis.types";
 import { tallyMarkedCategories } from "../../domain/suggestion/SuggestionCategory.helpers";
 import type { AnalysisWaitingState } from "../AnalysisWaitingState";
@@ -5,25 +20,12 @@ import {
   BEAT_PERIOD_MS,
   BEAT_SEQUENCE,
   BEAT_TIMES_MS,
-  CANCEL_HINTS,
-  CORRECTION_COPY,
-  FOCUS_LINES,
   FOCUS_ORDER,
   FOCUS_ROTATION_MS,
-  INSTRUCTIONS_COPY,
-  JOURNEY_NODES,
-  LOCATING_COPY,
-  MARKING_COPY,
-  MARKING_HEADLINE,
   MARKING_STAGE_SCALE,
   NODE_BY_PASS,
-  NODE_SR_PREFIX,
   PAGE_MARKS,
-  PREPARING_COPY,
   QUILL_REST,
-  SECTION_PILLS,
-  SECTION_SR_PREFIX,
-  STATIC_CHECK_COPY,
   TOAST_VISIBLE_MS,
 } from "./AnalysisWaitingView.constants";
 import type {
@@ -224,7 +226,7 @@ function deriveAnalyzingCopy(
     headline: CORRECTION_COPY.headline,
     detail:
       progress.section === "reading" && layer.focus !== null
-        ? FOCUS_LINES[layer.focus]
+        ? (FOCUS_LINES as Readonly<Record<string, string>>)[layer.focus]
         : CORRECTION_COPY.detail[progress.section === "reading" ? "writing" : progress.section],
   };
 }

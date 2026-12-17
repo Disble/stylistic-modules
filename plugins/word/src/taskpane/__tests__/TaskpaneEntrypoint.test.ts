@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  DEFAULT_MAX_CHUNK_SIZE,
-  MAX_RETRIES,
-  RETRY_BASE_DELAY_MS,
-} from "../../infrastructure/config";
+import { DEFAULT_MAX_CHUNK_SIZE } from "../../infrastructure/config";
 import {
   createOffice,
   createTaskpaneDocument,
@@ -73,11 +69,7 @@ describe("taskpane entrypoint", () => {
 
     expect(reactMocks.render).toHaveBeenCalledOnce();
     expect(taskpaneMocks.orchestratorHandlers).toHaveLength(5);
-    expect(taskpaneMocks.retryDecoratorConstructor).toHaveBeenCalledWith(
-      expect.any(Object),
-      MAX_RETRIES,
-      RETRY_BASE_DELAY_MS
-    );
+    expect(taskpaneMocks.hubAnalysisAdapterConstructor).toHaveBeenCalledWith(expect.any(Object));
     expect(appProps.onAnalyze).toEqual(expect.any(Function));
     expect(appProps.onRetryAnalysis).toEqual(expect.any(Function));
     expect(appProps.onCancelAnalysis).toEqual(expect.any(Function));

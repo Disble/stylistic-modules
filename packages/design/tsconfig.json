@@ -1,0 +1,17 @@
+{
+  // ES5 library only: the plugin for old Word (Internet Explorer 11) bundles this package.
+  "compilerOptions": {
+    "target": "ES5",
+    "lib": ["ES5"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["src"]
+}

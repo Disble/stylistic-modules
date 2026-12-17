@@ -1,5 +1,6 @@
 /* global setTimeout */
 
+import { UNKNOWN_ERROR_TEXT } from "@stylistic/design";
 import type { IAnalysisPort } from "../../ports";
 import type { AnalysisSnapshot } from "../Analysis.types";
 import type { AnalysisPollOptions, AnalysisPollOutcome } from "./AnalysisPoller.types";
@@ -47,7 +48,7 @@ export class AnalysisPoller {
       return error.message.trim();
     }
 
-    return "error desconocido";
+    return UNKNOWN_ERROR_TEXT;
   }
 
   /** Waits between reads to avoid hammering the backend. */
