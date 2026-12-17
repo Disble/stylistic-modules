@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { moduleContractProblems } from "./releaseModule.mjs";
+import { join, resolve } from "node:path";
+import { moduleContractProblems, pluginRoot } from "./releaseModule.mjs";
 
 const scratch = [];
 const module = {
@@ -74,4 +74,17 @@ describe("moduleContractProblems", () => {
       "dist/commands.html is missing",
     ]);
   });
+});
+
+describe("pluginRoot", () => {
+  it("resolves a plugin folder of this repository", () => {
+    expect(pluginRoot("plugins/word")).toBe(resolve(import.meta.dirname, "../../plugins/word"));
+  });
+
+  it.each(["", "plugins", "plugins/../tools/release", "../elsewhere", "C:/elsewhere/plugins/word"])(
+    "refuses %j, which is not a folder under plugins/",
+    (plugin) => {
+      expect(() => pluginRoot(plugin)).toThrow("--plugin must name a folder under plugins/");
+    }
+  );
 });
