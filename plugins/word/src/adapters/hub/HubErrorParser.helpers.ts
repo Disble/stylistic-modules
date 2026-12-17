@@ -1,3 +1,5 @@
+import { UNKNOWN_ERROR_TEXT } from "@stylistic/design";
+
 /**
  * Reads the user-facing explanation of a failed hub request.
  *
@@ -9,7 +11,7 @@ export function readHubErrorDetail(error: unknown): string {
     return error.message.trim();
   }
 
-  return "error desconocido";
+  return UNKNOWN_ERROR_TEXT;
 }
 
 /** Returns the HTTP status of a failed hub request, or undefined when it never got one. */

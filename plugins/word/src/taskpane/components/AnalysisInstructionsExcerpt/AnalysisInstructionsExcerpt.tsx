@@ -1,4 +1,5 @@
 import * as React from "react";
+import { INSTRUCTIONS_EXCERPT_TITLE } from "@stylistic/design";
 import type { AnalysisInstructionsExcerptProps } from "./AnalysisInstructionsExcerpt.types";
 import { useAnalysisInstructionsExcerpt } from "./AnalysisInstructionsExcerpt.hooks";
 
@@ -11,7 +12,7 @@ export function AnalysisInstructionsExcerpt({
   return (
     <figure className={classes.root} data-testid="analysis-instructions-excerpt">
       <figcaption className={classes.caption} data-testid="analysis-instructions-caption">
-        Tus instrucciones de corrección
+        {INSTRUCTIONS_EXCERPT_TITLE}
       </figcaption>
       <blockquote className={classes.quote} data-testid="analysis-instructions-quote">
         «{text}»

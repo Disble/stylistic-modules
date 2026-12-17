@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AMBIGUOUS_MESSAGE } from "@stylistic/core";
-import {
-  PARAGRAPH_CHANGED_MESSAGE,
-  UNSEARCHABLE_TARGET_MESSAGE,
-} from "../ParagraphTargetLocator.constants";
+import { UNSEARCHABLE_TARGET_MESSAGE } from "../ParagraphTargetLocator.constants";
 import { ParagraphTargetLocator } from "../ParagraphTargetLocator";
 import {
   createParagraphHost,
@@ -52,7 +49,10 @@ describe("ParagraphTargetLocator.bind", () => {
 
     const bound = await locator.bind(host.context, paragraph, targets);
 
-    const failure = { reason: "paragraph-changed", message: PARAGRAPH_CHANGED_MESSAGE };
+    const failure = {
+      reason: "paragraph-changed",
+      message: "El párrafo cambió. Vuelve a analizarlo.",
+    };
     expect(bound).toEqual([
       { target: targets[0], failure },
       { target: targets[1], failure },
@@ -67,7 +67,10 @@ describe("ParagraphTargetLocator.bind", () => {
 
     const bound = await locator.bind(host.context, paragraph, targets);
 
-    const failure = { reason: "paragraph-changed", message: PARAGRAPH_CHANGED_MESSAGE };
+    const failure = {
+      reason: "paragraph-changed",
+      message: "El párrafo cambió. Vuelve a analizarlo.",
+    };
     expect(bound).toEqual([
       { target: targets[0], failure },
       { target: targets[1], failure },
@@ -252,7 +255,13 @@ describe("ParagraphTargetLocator.bind", () => {
       const bound = await locator.bind(host.context, paragraph, [target]);
 
       expect(bound).toEqual([
-        { target, failure: { reason: "paragraph-changed", message: PARAGRAPH_CHANGED_MESSAGE } },
+        {
+          target,
+          failure: {
+            reason: "paragraph-changed",
+            message: "El párrafo cambió. Vuelve a analizarlo.",
+          },
+        },
       ]);
     });
   });

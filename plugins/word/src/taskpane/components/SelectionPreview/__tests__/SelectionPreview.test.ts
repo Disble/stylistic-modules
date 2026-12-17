@@ -27,6 +27,6 @@ describe("SelectionPreview", () => {
     expect(view?.props.content).toBe("“Hola mundo!!”");
     expect(strip.props.role).toBe("status");
     expect(strip.props.className).toBe("root");
-    expect(label.props.children).toEqual(["Selección activa · ", 12, " caracteres"]);
+    expect(label.props.children).toBe("Selección activa · 12 caracteres");
   });
 });

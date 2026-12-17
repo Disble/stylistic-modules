@@ -33,11 +33,6 @@ vi.mock("../SettingsView.styles", () => ({
 }));
 
 import { UserCorrectionPreferencesError } from "../../../../domain/user-preferences/UserCorrectionPreferencesError";
-import {
-  SETTINGS_SAVE_GENERIC_ERROR_MESSAGE,
-  SETTINGS_SAVE_NETWORK_ERROR_MESSAGE,
-  SETTINGS_SAVE_SUCCESS_MESSAGE,
-} from "../SettingsView.constants";
 import { useSettingsView } from "../SettingsView.hooks";
 import type { SettingsViewState } from "../SettingsView.types";
 
@@ -185,7 +180,7 @@ describe("useSettingsView", () => {
       reportApplyFailures: true,
       insertWordComments: true,
     });
-    expect(shell.showTaskpaneStatus).toHaveBeenCalledWith(SETTINGS_SAVE_SUCCESS_MESSAGE, "success");
+    expect(shell.showTaskpaneStatus).toHaveBeenCalledWith("Configuración guardada.", "success");
     expect(view.result.current.isSaving).toBe(false);
     expect(view.result.current.correctionInstructionsDraft).toBe("Nuevo");
     expect(view.result.current.correctionInstructionsMaxLength).toBe(700);
@@ -216,9 +211,11 @@ describe("useSettingsView", () => {
     view.result.current.onSave();
     await flushPromises();
 
-    expect(view.result.current.saveError).toBe(SETTINGS_SAVE_NETWORK_ERROR_MESSAGE);
+    expect(view.result.current.saveError).toBe(
+      "No pudimos conectar con el servidor. Verificá tu conexión."
+    );
     expect(shell.showTaskpaneStatus).toHaveBeenCalledWith(
-      SETTINGS_SAVE_NETWORK_ERROR_MESSAGE,
+      "No pudimos conectar con el servidor. Verificá tu conexión.",
       "error"
     );
     expect(view.result.current.isSaving).toBe(false);
@@ -235,7 +232,7 @@ describe("useSettingsView", () => {
     view.result.current.onSave();
     await flushPromises();
 
-    expect(view.result.current.saveError).toBe(SETTINGS_SAVE_GENERIC_ERROR_MESSAGE);
+    expect(view.result.current.saveError).toBe("No se pudo guardar la configuración.");
   });
 
   it("ignores a second save while one is in flight", async () => {

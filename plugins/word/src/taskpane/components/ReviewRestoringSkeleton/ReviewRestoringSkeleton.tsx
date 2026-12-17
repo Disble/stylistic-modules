@@ -1,9 +1,7 @@
 import * as React from "react";
 import { Skeleton, SkeletonItem } from "@fluentui/react-components";
-import {
-  REVIEW_RESTORING_LABEL,
-  REVIEW_RESTORING_PLACEHOLDER_KEYS,
-} from "./ReviewRestoringSkeleton.constants";
+import { RESTORING_LABEL } from "@stylistic/design";
+import { REVIEW_RESTORING_PLACEHOLDER_KEYS } from "./ReviewRestoringSkeleton.constants";
 import { useReviewRestoringSkeleton } from "./ReviewRestoringSkeleton.hooks";
 
 /**
@@ -16,7 +14,7 @@ export function ReviewRestoringSkeleton(): React.JSX.Element {
 
   return (
     <Skeleton
-      aria-label={REVIEW_RESTORING_LABEL}
+      aria-label={RESTORING_LABEL}
       className={classes.root}
       data-testid="review-restoring"
     >

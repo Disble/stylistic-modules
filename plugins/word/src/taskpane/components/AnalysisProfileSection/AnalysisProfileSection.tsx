@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Dropdown, Field, Option } from "@fluentui/react-components";
+import { ANALYSIS_PROFILE_LABEL } from "@stylistic/design";
 import type { AnalysisProfileSectionProps } from "./AnalysisProfileSection.types";
 import { useAnalysisProfileSection } from "./AnalysisProfileSection.hooks";
 
@@ -15,9 +16,9 @@ export function AnalysisProfileSection({
 
   return (
     <div className={classes.root}>
-      <Field label="Perfil de análisis" className={classes.field}>
+      <Field label={ANALYSIS_PROFILE_LABEL} className={classes.field}>
         <Dropdown
-          aria-label="Perfil de análisis"
+          aria-label={ANALYSIS_PROFILE_LABEL}
           className={classes.dropdown}
           data-testid="profile-dropdown"
           disabled={isDisabled}

@@ -33,6 +33,7 @@ import type {
   ProgressCallback,
   SuggestionMarkingCallback,
 } from "../../../domain/pipeline/PipelineEvents";
+import { UNKNOWN_APPLY_MESSAGE } from "@stylistic/design";
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 import { stringifyUnknownError } from "../../../infrastructure/errors/UnknownError.helpers";
 import { ApplySuggestionCommand } from "../ApplySuggestionCommand";
@@ -126,7 +127,7 @@ export class BatchApplyOrchestrator {
     result: ApplySuggestionCommandResult | undefined,
     appliedIds: string[]
   ): SuggestionApplicationFailure {
-    const message = result?.error ?? "Error desconocido al aplicar sugerencia";
+    const message = result?.error ?? UNKNOWN_APPLY_MESSAGE;
     console.warn(`⚠️ [BatchApplyOrchestrator] "${target.suggestion.id}" falló: ${message}`);
     return {
       suggestion: target.suggestion,

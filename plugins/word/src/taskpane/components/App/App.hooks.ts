@@ -3,7 +3,7 @@ import { selectIsReviewFinished } from "../../ResultsPanelFilters";
 import { useResultsPanelStore } from "../../ResultsPanelStore";
 import { useTaskpaneShellStore } from "../../TaskpaneShellStore";
 import { setTaskpaneView, useTaskpaneViewStore } from "../../TaskpaneViewStore";
-import { REVIEW_CLOSED_MESSAGE } from "./App.constants";
+import { REVIEW_CLOSED_MESSAGE } from "@stylistic/design";
 import { resolveAppSurfaces } from "./App.helpers";
 import { useAppStyles } from "./App.styles";
 import type { AppClasses } from "./App.types";

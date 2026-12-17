@@ -9,6 +9,7 @@ import {
   queryRetryableAnalysis,
   showRetryQueryFailedAgain,
 } from "./TaskpaneAnalysisHandlers.helpers";
+import { ANALYSIS_CANCELLED_MESSAGE, buildCancelFailedMessage } from "@stylistic/design";
 import { ANALYSIS_HANDLERS_STATE } from "./TaskpaneAnalysisHandlers.constants";
 import type { PipelineContext } from "../../domain/pipeline/PipelineContext";
 import type { PipelineObserver } from "../../domain/pipeline/PipelineEvents";
@@ -75,11 +76,11 @@ export async function handleCancelAnalysis(
   runtime.stateMachine.reset();
 
   if (cancelError) {
-    showTaskpaneStatus(`No se pudo cancelar el análisis: ${cancelError}`, "error");
+    showTaskpaneStatus(buildCancelFailedMessage(cancelError), "error");
     return;
   }
 
-  showTaskpaneStatus("Análisis cancelado en backend.", "success");
+  showTaskpaneStatus(ANALYSIS_CANCELLED_MESSAGE, "success");
   revealResultsPanel();
 }
 

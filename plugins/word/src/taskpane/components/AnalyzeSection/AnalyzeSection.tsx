@@ -1,5 +1,6 @@
 import * as React from "react";
 import { WandRegular } from "@fluentui/react-icons";
+import { ANALYZE_BUTTON_COPY } from "@stylistic/design";
 import { ActionButtonSection } from "../ActionButtonSection";
 import type { AnalyzeSectionProps } from "./AnalyzeSection.types";
 import { useAnalyzeSection } from "./AnalyzeSection.hooks";
@@ -10,8 +11,8 @@ export function AnalyzeSection({ isLoading, onAnalyze }: AnalyzeSectionProps): R
   return (
     <ActionButtonSection
       appearance="primary"
-      label="Analizar y sugerir"
-      loadingLabel="Analizando..."
+      label={ANALYZE_BUTTON_COPY.label}
+      loadingLabel={ANALYZE_BUTTON_COPY.loadingLabel}
       icon={<WandRegular aria-hidden="true" />}
       buttonTestId="analyze-button"
       spinnerTestId="analyze-spinner"

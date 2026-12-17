@@ -11,6 +11,7 @@
  * @module CheckConnectionHandler
  */
 
+import { HUB_NOT_READY_MESSAGE } from "@stylistic/design";
 import type { PipelineContext } from "../PipelineContext";
 import type { PipelineHandler } from "./ReadTextHandler";
 
@@ -26,7 +27,7 @@ export class CheckConnectionHandler implements PipelineHandler {
     if (!readiness.ready) {
       ctx.aborted = true;
       ctx.backendUnavailable = true;
-      ctx.abortReason = readiness.reason ?? "El hub no puede analizar en este momento.";
+      ctx.abortReason = readiness.reason ?? HUB_NOT_READY_MESSAGE;
       ctx.emitter.emitAbort(ctx.abortReason);
       return;
     }

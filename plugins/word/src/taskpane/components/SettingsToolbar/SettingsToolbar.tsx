@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Button, Tooltip } from "@fluentui/react-components";
 import { SettingsRegular } from "@fluentui/react-icons";
+import { REVIEW_FINISHED_LABEL, SETTINGS_LABEL } from "@stylistic/design";
 import { CloseReviewDialog } from "../CloseReviewDialog";
 import type { SettingsToolbarProps } from "./SettingsToolbar.types";
 import { useSettingsToolbar } from "./SettingsToolbar.hooks";
@@ -18,14 +19,14 @@ export function SettingsToolbar({
     <footer className={classes.root} aria-label="Acciones secundarias">
       {isReviewFinished && onCloseReview ? (
         <div className={classes.finished} data-testid="review-finished">
-          <span className={classes.finishedLabel}>Revisión terminada</span>
+          <span className={classes.finishedLabel}>{REVIEW_FINISHED_LABEL}</span>
           <CloseReviewDialog onConfirm={onCloseReview} />
         </div>
       ) : null}
-      <Tooltip content="Settings" relationship="label">
+      <Tooltip content={SETTINGS_LABEL} relationship="label">
         <Button
           appearance="subtle"
-          aria-label="Settings"
+          aria-label={SETTINGS_LABEL}
           className={classes.button}
           data-testid="open-settings-button"
           disabled={isDisabled}

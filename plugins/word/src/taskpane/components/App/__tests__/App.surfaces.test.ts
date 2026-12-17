@@ -45,8 +45,10 @@ import { SettingsToolbar } from "../../SettingsToolbar";
 import { SettingsView } from "../../SettingsView";
 import { StatusBar } from "../../StatusBar";
 import { App } from "../App";
-import { REVIEW_CLOSED_MESSAGE } from "../App.constants";
 import type { AppProps } from "../App.types";
+
+/** The line the home screen shows after the author closed the review. */
+const REVIEW_CLOSED_MESSAGE = "Revisión cerrada.";
 
 /** Builds the App callbacks as spies. */
 function makeProps(overrides: Partial<AppProps> = {}): AppProps {

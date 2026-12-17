@@ -1,10 +1,10 @@
+import { buildFailureHeadline, SEVERITY_LABELS } from "@stylistic/design";
 import type { SuggestionApplicationFailure } from "../../../domain/DocumentApplication.types";
 import type { SuggestionSeverity } from "../../../domain/suggestion/Suggestion.types";
 import type { ResultsPanelCardState } from "../../ResultsPanelStore";
 import {
   FAILURE_REASON_TEXT,
   RESULT_SUGGESTION_CARD_DIACRITIC_PATTERN,
-  RESULT_SUGGESTION_CARD_SEVERITY_LABEL,
 } from "./ResultSuggestionCard.constants";
 import type {
   CardVisualState,
@@ -15,7 +15,7 @@ import type {
 
 /** Returns a humanized severity label for inline dot rendering. */
 export function getSeverityLabel(severity: SuggestionSeverity): string {
-  return RESULT_SUGGESTION_CARD_SEVERITY_LABEL[severity] ?? severity;
+  return SEVERITY_LABELS[severity] ?? severity;
 }
 
 /** Resolves the visual state used to color the stripe and background tint. */
@@ -43,9 +43,7 @@ export function getCategoryAccent(category: string): CategoryAccent {
 
 /** Returns the failure copy for a card that never applied successfully. */
 export function getFailedSuggestionCopy(failure: SuggestionApplicationFailure): string {
-  return failure.reason === "not-found"
-    ? `No encontrado: "${failure.suggestion.anchor}"`
-    : `No se pudo aplicar: "${failure.suggestion.anchor}"`;
+  return buildFailureHeadline(failure.reason === "not-found", failure.suggestion.anchor);
 }
 
 /** Whether the card represents a comment-only suggestion (no diff). */

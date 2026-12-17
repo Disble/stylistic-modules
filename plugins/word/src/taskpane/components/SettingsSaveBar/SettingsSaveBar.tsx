@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Button, Spinner } from "@fluentui/react-components";
+import { SAVE_BUTTON_COPY } from "@stylistic/design";
 import type { SettingsSaveBarProps } from "./SettingsSaveBar.types";
 import { useSettingsSaveBar } from "./SettingsSaveBar.hooks";
 
@@ -28,7 +29,7 @@ export function SettingsSaveBar({
       <div className={classes.actions}>
         <Button
           appearance="primary"
-          aria-label="Guardar configuración"
+          aria-label={SAVE_BUTTON_COPY.ariaLabel}
           className={classes.saveButton}
           data-testid="settings-save-button"
           disabled={isDisabled}
@@ -36,7 +37,7 @@ export function SettingsSaveBar({
           onClick={onSave}
           type="button"
         >
-          {isSaving ? "Guardando..." : "Guardar"}
+          {isSaving ? SAVE_BUTTON_COPY.saving : SAVE_BUTTON_COPY.label}
         </Button>
       </div>
     </div>

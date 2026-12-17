@@ -26,7 +26,6 @@ export type {
   ResultsPanelState,
 } from "./ResultsPanelStore.types";
 export {
-  NEW_REVIEW_NOTICE,
   RESULTS_PANEL_TOAST_DURATION_MS,
   useResultsPanelStore,
 } from "./ResultsPanelStore.constants";

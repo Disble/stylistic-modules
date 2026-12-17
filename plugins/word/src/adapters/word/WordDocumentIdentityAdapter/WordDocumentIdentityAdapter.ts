@@ -1,6 +1,11 @@
 /* global Office */
 
 import { DOCUMENT_UUID_SETTINGS_KEY, UUID_PATTERN } from "@stylistic/core";
+import {
+  IDENTITY_NO_CRYPTO_MESSAGE,
+  IDENTITY_NOT_PERSISTED_MESSAGE,
+  IDENTITY_UNSUPPORTED_MESSAGE,
+} from "@stylistic/design";
 import { toDocumentTitle } from "./WordDocumentIdentityAdapter.helpers";
 
 /** Resolves and persists the stable UUID associated with the active Word document. */
@@ -30,9 +35,7 @@ export class WordDocumentIdentityAdapter {
   private getSettings(): Office.Settings {
     const settings = globalThis.Office?.context?.document?.settings;
     if (!settings) {
-      throw new Error(
-        "Tu versión de Office no soporta la identidad persistida de documento para Stylistic."
-      );
+      throw new Error(IDENTITY_UNSUPPORTED_MESSAGE);
     }
     return settings;
   }
@@ -56,12 +59,7 @@ export class WordDocumentIdentityAdapter {
           return;
         }
 
-        reject(
-          new Error(
-            asyncResult.error?.message ??
-              "No se pudo persistir el documentUuid en la configuración del documento."
-          )
-        );
+        reject(new Error(asyncResult.error?.message ?? IDENTITY_NOT_PERSISTED_MESSAGE));
       });
     });
   }
@@ -73,7 +71,7 @@ export class WordDocumentIdentityAdapter {
     }
 
     if (typeof globalThis.crypto?.getRandomValues !== "function") {
-      throw new TypeError("No hay una API criptográfica disponible para generar documentUuid.");
+      throw new TypeError(IDENTITY_NO_CRYPTO_MESSAGE);
     }
 
     const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));

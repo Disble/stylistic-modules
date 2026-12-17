@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { UserCorrectionPreferencesError } from "../../../../domain/user-preferences/UserCorrectionPreferencesError";
 import {
-  SETTINGS_SAVE_GENERIC_ERROR_MESSAGE,
-  SETTINGS_SAVE_INVALID_REQUEST_MESSAGE,
-  SETTINGS_SAVE_NETWORK_ERROR_MESSAGE,
-} from "../SettingsView.constants";
-import {
   correctionInstructionsToDraft,
   describeSaveError,
   isSettingsDraftDirty,
@@ -83,20 +78,22 @@ describe("describeSaveError", () => {
 
   it("maps invalid-request to the validation message", () => {
     const error = new UserCorrectionPreferencesError("invalid-request");
-    expect(describeSaveError(error)).toBe(SETTINGS_SAVE_INVALID_REQUEST_MESSAGE);
+    expect(describeSaveError(error)).toBe("Las instrucciones no cumplen el formato esperado.");
   });
 
   it("maps network errors to the connection message", () => {
     const error = new UserCorrectionPreferencesError("network");
-    expect(describeSaveError(error)).toBe(SETTINGS_SAVE_NETWORK_ERROR_MESSAGE);
+    expect(describeSaveError(error)).toBe(
+      "No pudimos conectar con el servidor. Verificá tu conexión."
+    );
   });
 
   it("falls back to the generic message for unknown reasons", () => {
     const error = new UserCorrectionPreferencesError("unknown");
-    expect(describeSaveError(error)).toBe(SETTINGS_SAVE_GENERIC_ERROR_MESSAGE);
+    expect(describeSaveError(error)).toBe("No se pudo guardar la configuración.");
   });
 
   it("falls back to the generic message for unrelated error types", () => {
-    expect(describeSaveError(new Error("anything"))).toBe(SETTINGS_SAVE_GENERIC_ERROR_MESSAGE);
+    expect(describeSaveError(new Error("anything"))).toBe("No se pudo guardar la configuración.");
   });
 });

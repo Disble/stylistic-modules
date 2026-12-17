@@ -1,4 +1,4 @@
-import { REVIEW_MEMORY_FAILURE_MESSAGE } from "../components/ReviewMemorySection/ReviewMemorySection.constants";
+import { REVIEW_MEMORY_COPY } from "@stylistic/design";
 import { setTaskpaneReviewClosed, showTaskpaneStatus } from "../TaskpaneShellStore";
 
 /**
@@ -17,7 +17,7 @@ export async function closeReview(clearReviewMemory: () => Promise<boolean>): Pr
   if (cleared) {
     setTaskpaneReviewClosed(true);
   } else {
-    showTaskpaneStatus(REVIEW_MEMORY_FAILURE_MESSAGE, "error");
+    showTaskpaneStatus(REVIEW_MEMORY_COPY.failure, "error");
   }
   return cleared;
 }

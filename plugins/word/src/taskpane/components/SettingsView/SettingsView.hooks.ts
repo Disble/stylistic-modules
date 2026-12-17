@@ -1,12 +1,12 @@
 /* global console */
 
 import * as React from "react";
+import { SETTINGS_SAVED_MESSAGE } from "@stylistic/design";
 import type { AnalysisProfileId } from "../../../domain/Profile.types";
 import { showTaskpaneStatus, useTaskpaneShellStore } from "../../TaskpaneShellStore";
 import {
   ANALYSIS_PROFILE_OPTIONS,
   INITIAL_CORRECTION_INSTRUCTIONS_MAX_LENGTH,
-  SETTINGS_SAVE_SUCCESS_MESSAGE,
 } from "./SettingsView.constants";
 import {
   correctionInstructionsToDraft,
@@ -184,7 +184,7 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
           correctionInstructionsDraft: correctionInstructionsToDraft(result.correctionInstructions),
           maxLength: result.correctionInstructionsMaxLength,
         }));
-        showTaskpaneStatus(SETTINGS_SAVE_SUCCESS_MESSAGE, "success");
+        showTaskpaneStatus(SETTINGS_SAVED_MESSAGE, "success");
       } catch (error) {
         console.error("🔴 [Settings] Save failed:", error);
         const message = describeSaveError(error);

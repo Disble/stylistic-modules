@@ -1,4 +1,5 @@
 import * as React from "react";
+import { IDLE_HERO_COPY } from "@stylistic/design";
 import { AnalysisHeroDocumentIllustration } from "../AnalysisHeroDocumentIllustration";
 import { AnalysisHeroDocumentLines } from "../AnalysisHeroDocumentLines";
 import { AnalysisHeroMagic } from "../AnalysisHeroMagic";
@@ -37,10 +38,10 @@ export function HeroEmptyState({
         </AnalysisHeroDocumentIllustration>
         <div>
           <h2 className={classes.title} id="hero-empty-state-title">
-            Listo para revisar tu texto
+            {IDLE_HERO_COPY.title}
           </h2>
           <p className={classes.subtitle}>
-            Analiza el documento completo o selecciona un fragmento para empezar.
+            {IDLE_HERO_COPY.subtitle}
           </p>
           {statusMessage ? (
             <p className={classes.status} data-testid="hero-status" role="status">

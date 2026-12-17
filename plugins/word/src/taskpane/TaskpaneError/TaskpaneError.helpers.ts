@@ -1,3 +1,5 @@
+import { UNSERIALIZABLE_ERROR_MESSAGE, WORD_ERROR_MESSAGES } from "@stylistic/design";
+
 /**
  * Maps unknown runtime failures to taskpane-friendly user messages.
  */
@@ -10,18 +12,18 @@ export function toTaskpaneUserMessage(error: unknown): string {
     try {
       return JSON.stringify(error);
     } catch {
-      return "Error no serializable";
+      return UNSERIALIZABLE_ERROR_MESSAGE;
     }
   }
 
   const officeError = error as Error & { code?: string };
   switch (officeError.code) {
     case "AccessDenied":
-      return "El documento está protegido o es de solo lectura.";
+      return WORD_ERROR_MESSAGES.AccessDenied;
     case "InvalidArgument":
-      return "Argumento inválido al comunicarse con Word.";
+      return WORD_ERROR_MESSAGES.InvalidArgument;
     case "ItemNotFound":
-      return "No se encontró el elemento solicitado en el documento.";
+      return WORD_ERROR_MESSAGES.ItemNotFound;
     default:
       return officeError.message;
   }

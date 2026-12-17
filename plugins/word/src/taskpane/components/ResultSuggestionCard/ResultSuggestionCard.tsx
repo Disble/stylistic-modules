@@ -21,6 +21,14 @@ import {
   ErrorCircleFilled,
   SearchInfoFilled,
 } from "@fluentui/react-icons";
+import {
+  buildSeverityAriaLabel,
+  COMMENT_BADGE_LABEL,
+  CONFIRMING_LABEL,
+  DISCARD_COPY,
+  FEEDBACK_COPY,
+  NAVIGATE_ARIA_LABEL,
+} from "@stylistic/design";
 import { STATUS_ICON_LABEL } from "./ResultSuggestionCard.constants";
 import { getFailedSuggestionCopy, getFailureDetail } from "./ResultSuggestionCard.helpers";
 import type { CardVisualState, ResultSuggestionCardProps } from "./ResultSuggestionCard.types";
@@ -81,7 +89,7 @@ export function ResultSuggestionCard({
     <button
       type="button"
       className={classes.clickableArea}
-      aria-label="Ir a la sugerencia en el documento"
+      aria-label={NAVIGATE_ARIA_LABEL}
       onClick={() => {
         void onNavigate(card.suggestion.id);
       }}
@@ -112,7 +120,7 @@ export function ResultSuggestionCard({
   const confirming =
     card.isResolving && card.hideActions ? (
       <div className={classes.footer} data-testid="card-confirming">
-        <Spinner size="extra-tiny" label="Confirmando en Word…" labelPosition="after" />
+        <Spinner size="extra-tiny" label={CONFIRMING_LABEL} labelPosition="after" />
       </div>
     ) : null;
 
@@ -121,7 +129,7 @@ export function ResultSuggestionCard({
       <div className={classes.actions}>
         <Button
           appearance="subtle"
-          aria-label="Descartar sugerencia no aplicada"
+          aria-label={DISCARD_COPY.ariaLabel}
           data-action="discard"
           data-suggestion-id={card.suggestion.id}
           icon={<DeleteRegular aria-hidden="true" />}
@@ -130,7 +138,7 @@ export function ResultSuggestionCard({
           }}
           type="button"
         >
-          Descartar
+          {DISCARD_COPY.label}
         </Button>
       </div>
     </div>
@@ -182,13 +190,13 @@ export function ResultSuggestionCard({
 
       {card.feedbackOpen ? (
         <Textarea
-          aria-label="Comentario de feedback"
+          aria-label={FEEDBACK_COPY.ariaLabel}
           className={classes.feedbackTextarea}
           data-testid="card-feedback-textarea"
           onChange={(_event, data) => {
             onFeedbackCommentChange(card.suggestion.id, data.value);
           }}
-          placeholder="Comentario opcional..."
+          placeholder={FEEDBACK_COPY.placeholder}
           resize="vertical"
           value={card.feedbackComment}
         />
@@ -213,7 +221,7 @@ export function ResultSuggestionCard({
           </span>
           {view.showSeverity ? (
             <span
-              aria-label={`Severidad ${view.severityLabel}`}
+              aria-label={buildSeverityAriaLabel(view.severityLabel)}
               className={classes.severityIndicator}
               data-testid="card-severity-indicator"
             >
@@ -228,7 +236,7 @@ export function ResultSuggestionCard({
               data-testid="card-comment-badge"
               icon={<CommentRegular aria-hidden="true" />}
             >
-              comentario
+              {COMMENT_BADGE_LABEL}
             </Badge>
           ) : null}
           {statusIcon}

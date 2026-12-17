@@ -8,6 +8,7 @@
  * @module SuggestionCardRenderer
  */
 
+import { buildApplyStatusMessage as buildStatusMessage } from "@stylistic/design";
 import type { ApplySuggestionsResult } from "../../domain/DocumentApplication.types";
 import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
 import type { ResultsPanelDeps } from "./SuggestionCardRenderer.types";
@@ -35,28 +36,18 @@ export function buildApplyStatusMessage(
   result: ApplySuggestionsResult,
   isSelection: boolean
 ): string {
-  const scopeSuffix = isSelection ? " (selección)" : "";
-  const notFoundCount = result.failedSuggestions.filter(
+  const notFound = result.failedSuggestions.filter(
     (failure) => failure.reason === "not-found"
   ).length;
-  const failedOtherCount = result.failedSuggestions.length - notFoundCount;
 
-  if (result.successCount > 0 && result.failedSuggestions.length === 0) {
-    return `${result.successCount} sugerencia(s) insertada(s) como Track Changes${scopeSuffix}.`;
-  }
-
-  if (result.successCount > 0) {
-    const fragments = [`${result.successCount} aplicada(s)`];
-    if (notFoundCount > 0) {
-      fragments.push(`${notFoundCount} no encontrada(s)`);
-    }
-    if (failedOtherCount > 0) {
-      fragments.push(`${failedOtherCount} fallida(s)`);
-    }
-    return `${fragments.join(", ")}${scopeSuffix}.`;
-  }
-
-  return "Ninguna sugerencia pudo aplicarse al documento actual.";
+  return buildStatusMessage(
+    {
+      success: result.successCount,
+      notFound,
+      failedOther: result.failedSuggestions.length - notFound,
+    },
+    isSelection
+  );
 }
 
 /**

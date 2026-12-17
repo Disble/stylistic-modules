@@ -11,6 +11,7 @@
  * @module ReadTextHandler
  */
 
+import { EMPTY_DOCUMENT_MESSAGE } from "@stylistic/design";
 import type { PipelineContext } from "../../PipelineContext";
 import type { PipelineHandler } from "./ReadTextHandler.types";
 
@@ -30,7 +31,7 @@ export class ReadTextHandler implements PipelineHandler {
     if (!text || text.trim().length === 0) {
       console.warn("⚠️ [ReadTextHandler] Texto vacío — abortando pipeline");
       ctx.aborted = true;
-      ctx.abortReason = "El documento está vacío. Escribe algo primero.";
+      ctx.abortReason = EMPTY_DOCUMENT_MESSAGE;
       ctx.emitter.emitAbort(ctx.abortReason);
       return;
     }

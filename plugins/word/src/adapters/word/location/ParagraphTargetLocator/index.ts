@@ -1,2 +1,2 @@
-export { PARAGRAPH_CHANGED_MESSAGE } from "./ParagraphTargetLocator.constants";
+export { PARAGRAPH_CHANGED_MESSAGE } from "@stylistic/design";
 export { ParagraphTargetLocator } from "./ParagraphTargetLocator";
