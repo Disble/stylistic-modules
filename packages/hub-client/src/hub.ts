@@ -2,7 +2,7 @@
 // default is XMLHttpRequest, because Internet Explorer 11 has no fetch. This package must stay ES5: the plugin for
 // old Word bundles it.
 import type { HubOptions, Hub, HttpRequest, HubError, Readiness, HubStatus, HubAnalysis, HubAnalysisRequestBody, UserPreferences } from './hub.types'
-import { RETRY_WAITS, TITLE_MIN_VERSION, TITLE_MAX_LENGTH, TOKEN_META_NAME } from './hub.constants'
+import { RETRY_WAITS, TITLE_MIN_VERSION, TITLE_MAX_LENGTH, TOKEN_META_NAME, UNREACHABLE } from './hub.constants'
 import { xhrRequest, sleep, hubError, problemDetail, isVersionAtLeast } from './hub.helpers'
 
 /** Hub API v1 client. Every method returns a Promise. */
@@ -43,12 +43,14 @@ export function createHub(options: HubOptions): Hub {
   function status(): Promise<Readiness> {
     return call<HubStatus>('GET', '/status').then(
       function (found): Readiness {
+        // A proxy or another program on the port can answer 200 with something that is not a status.
+        if (!found || !found.analysis) return { ready: false, reason: UNREACHABLE + 'respuesta no reconocida' }
         return found.analysis.ready
           ? { ready: true, version: found.version }
           : { ready: false, reason: found.analysis.reason, version: found.version }
       },
       function (error: Error): Readiness {
-        return { ready: false, reason: 'No se pudo conectar con el hub: ' + error.message }
+        return { ready: false, reason: UNREACHABLE + error.message }
       }
     )
   }

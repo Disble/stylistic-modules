@@ -137,6 +137,15 @@ describe('hub client', () => {
     )
   })
 
+  it('reports not ready when the status answer is not a status', () => {
+    const t = hubWith(function () {
+      return reply(200, { hello: 'proxy' })
+    })
+    return t.hub.status().then(function (status) {
+      expect(status).toEqual({ ready: false, reason: 'No se pudo conectar con el hub: respuesta no reconocida' })
+    })
+  })
+
   it('reports not ready with the reason when the status request fails', () => {
     const t = hubWith(function () {
       return new Error('network down')

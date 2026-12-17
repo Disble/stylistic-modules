@@ -15,3 +15,6 @@ export const TOKEN_META_NAME = 'stylistic-hub-token'
 
 /** Counts the requests sent, so each GET gets an address of its own. */
 export const REQUEST_COUNTER = { count: 0 }
+
+/** How a status reason starts when the hub could not be read. */
+export const UNREACHABLE = 'No se pudo conectar con el hub: '
