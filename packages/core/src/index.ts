@@ -2,7 +2,6 @@ export { MAX_CHUNK_SIZE } from './chunk/chunk.constants'
 export { splitIntoChunks } from './chunk/chunk'
 export type { ChunkPiece } from './chunk/chunk.types'
 
-export { PARAGRAPH_SEPARATOR, INDENT_MARK } from './analysisText/analysisText.constants'
 export { buildAnalysisText } from './analysisText/analysisText'
 export type { SourceParagraph, AnalysisText, Span } from './analysisText/analysisText.types'
 
@@ -22,7 +21,7 @@ export {
   APPLY_FAILURE_APPLIED_BEFORE_MAX_COUNT,
   APPLY_FAILURE_UNKNOWN_LABEL
 } from './diagnostics/diagnostics.constants'
-export { toReportedReason, reportedStage, applyFailureLabel, buildApplyFailureBody } from './diagnostics/diagnostics'
+export { toReportedReason, reportedStage, buildApplyFailureBody } from './diagnostics/diagnostics'
 export type { ApplyFailureBody, ApplyFailureHost, ApplyFailureReport, ReportedApplyFailureReason, ReportedApplyFailureStage } from './diagnostics/diagnostics.types'
 
 export {
