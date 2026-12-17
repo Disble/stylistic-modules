@@ -136,6 +136,15 @@ describe("HubAnalysisAdapter", () => {
     });
   });
 
+  it("asks for readiness once, without retrying a busy hub", async () => {
+    arrange(problemReply(503, "unavailable", "Busy"));
+
+    await expect(adapter.getReadiness()).resolves.toMatchObject({ ready: false });
+
+    expect(fake.requests).toHaveLength(1);
+    expect(fake.waits).toEqual([]);
+  });
+
   describe("startAnalysis", () => {
     it("posts every chunk with its index as id and maps the hub analysis", async () => {
       arrange(jsonReply(202, hubAnalysis({ status: "partial" })));
@@ -394,6 +403,16 @@ describe("HubAnalysisAdapter", () => {
   });
 
   describe("cancelAnalysis", () => {
+    it("does not retry a cancel the hub could not serve", async () => {
+      arrange(problemReply(503, "unavailable", "Busy"));
+
+      const error = await adapter.cancelAnalysis("a1").catch((caught: unknown) => caught);
+
+      expect((error as AnalysisRequestError).status).toBe(503);
+      expect(fake.requests).toHaveLength(1);
+      expect(fake.waits).toEqual([]);
+    });
+
     it("cancels the whole analysis", async () => {
       arrange(jsonReply(200, hubAnalysis({ status: "canceled" })));
 

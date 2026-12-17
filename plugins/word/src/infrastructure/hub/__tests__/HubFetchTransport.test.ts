@@ -64,6 +64,28 @@ describe("createFetchRequest", () => {
     expect(errorLog).not.toHaveBeenCalled();
   });
 
+  it("never logs the request headers, so the bearer token stays out of the console", async () => {
+    fetchImpl
+      .mockResolvedValueOnce(new Response("{}", { status: 200, statusText: "OK" }))
+      .mockResolvedValueOnce(new Response('{"detail":"No"}', { status: 409 }))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const request = createFetchRequest(fetchImpl);
+    const signed = {
+      method: "GET" as const,
+      url: "https://h/status",
+      headers: { Authorization: "Bearer SECRET" },
+    };
+
+    await request(signed);
+    await request(signed);
+    await request(signed).catch(() => undefined);
+
+    const logged = JSON.stringify(
+      [...log.mock.calls, ...errorLog.mock.calls].map((call) => call.map(String))
+    );
+    expect(logged).not.toContain("SECRET");
+  });
+
   it("hands a refusal to the caller and logs its status and body", async () => {
     fetchImpl.mockResolvedValueOnce(
       new Response('{"detail":"No model"}', { status: 409, statusText: "Conflict" })

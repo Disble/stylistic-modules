@@ -54,8 +54,8 @@ export function createTaskpaneComposition(): TaskpaneComposition {
   const userPreferencesPort: IUserPreferencesPort = new OfficeUserPreferencesAdapter();
   const hubToken = readHubToken(globalThis.document);
   // A pane the hub did not serve has no token: `handleAnalyze` refuses to start before any request is
-  // sent, and the requests the pane makes on its own (preferences) go out with an empty bearer token
-  // and come back 401, as they did without a token before.
+  // sent, and the requests the pane makes on its own (preferences) go out with no Authorization header
+  // and come back 401.
   const hub = createHub({
     baseUrl: buildHubApiBaseUrl(globalThis.location?.origin ?? ""),
     token: hubToken ?? "",
