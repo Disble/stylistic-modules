@@ -1,0 +1,47 @@
+export { MAX_CHUNK_SIZE } from './chunk/chunk.constants'
+export { splitIntoChunks } from './chunk/chunk'
+export type { ChunkPiece } from './chunk/chunk.types'
+
+export { PARAGRAPH_SEPARATOR, INDENT_MARK } from './analysisText/analysisText.constants'
+export { buildAnalysisText } from './analysisText/analysisText'
+export type { SourceParagraph, AnalysisText, Span } from './analysisText/analysisText.types'
+
+export {
+  EMPTY_ANCHOR_MESSAGE,
+  NOT_FOUND_MESSAGE,
+  AMBIGUOUS_MESSAGE,
+  CONFLICT_MESSAGE,
+  UNSUPPORTED_PARAGRAPH_EDIT_MESSAGE
+} from './address/address.constants'
+export { addressText } from './address/address'
+export type { AddressableSuggestion, AddressFailureReason, AddressFailureStage, AddressOutcome, Placed, Refused } from './address/address.types'
+
+export {
+  APPLY_FAILURE_MESSAGE_MAX_LENGTH,
+  APPLY_FAILURE_LABEL_MAX_LENGTH,
+  APPLY_FAILURE_APPLIED_BEFORE_MAX_COUNT,
+  APPLY_FAILURE_UNKNOWN_LABEL
+} from './diagnostics/diagnostics.constants'
+export { toReportedReason, reportedStage, applyFailureLabel, buildApplyFailureBody } from './diagnostics/diagnostics'
+export type { ApplyFailureBody, ApplyFailureHost, ApplyFailureReport, ReportedApplyFailureReason, ReportedApplyFailureStage } from './diagnostics/diagnostics.types'
+
+export {
+  PROFILES,
+  DEFAULT_PROFILE,
+  CORRECTION_INSTRUCTIONS_MAX_LENGTH,
+  ANALYSIS_PROFILE_STORAGE_KEY,
+  APPLY_FAILURE_REPORTING_STORAGE_KEY,
+  WORD_COMMENTS_STORAGE_KEY,
+  SWITCH_ON,
+  SWITCH_OFF,
+  SWITCH_DEFAULT
+} from './preferences/preferences.constants'
+export type { AnalysisProfileId } from './preferences/preferences.constants'
+
+export { KNOWN_CATEGORIES } from './categories/categories.constants'
+
+export { markdownFormatting } from './formatting/formatting'
+export type { MarkdownFormatting } from './formatting/formatting'
+
+export { DOCUMENT_UUID_SETTINGS_KEY, UUID_PATTERN, STYLISTIC_TAG_PREFIX } from './identity/identity.constants'
+export { suggestionTag } from './identity/identity'
