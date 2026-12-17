@@ -12,13 +12,24 @@
 
 import { createPrivateKey } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { packComponent } from "./packComponent.mjs";
 
 /** The origin the hub serves every module from. */
 const HUB_ORIGIN = "https://localhost:41730";
+
+/** The folder every plugin lives in. */
+const PLUGINS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../plugins");
+
+/** The folder of the plugin `--plugin` names; refuses anything that is not a folder under plugins/. */
+export function pluginRoot(plugin) {
+  const root = resolve(PLUGINS_DIR, "..", plugin);
+  if (!root.startsWith(PLUGINS_DIR + sep))
+    throw new Error(`--plugin must name a folder under plugins/, got "${plugin}"`);
+  return root;
+}
 
 /** What a built module fails in the hub module contract; empty when it meets it. */
 export function moduleContractProblems(dist, { id, officeId, files = [] }) {
@@ -51,7 +62,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       "release-notes": { type: "string" },
     },
   });
-  const root = resolve(values.plugin ?? "");
+  const root = pluginRoot(values.plugin ?? "");
   const { version, stylisticModule } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   if (!stylisticModule) throw new Error(`${root}/package.json has no "stylisticModule"`);
 
@@ -62,7 +73,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!pem)
     throw new Error("STYLISTIC_COMPONENT_KEY is not set: it holds the signing key's PKCS#8 PEM");
 
-  const { zip, component } = await packComponent(
+  await packComponent(
     {
       root,
       dir: "dist",
@@ -77,5 +88,4 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     },
     createPrivateKey(pem)
   );
-  console.log(`${zip}: ${component.size} bytes, sha256 ${component.sha256}`);
 }
