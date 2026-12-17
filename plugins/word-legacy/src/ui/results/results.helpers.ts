@@ -1,3 +1,4 @@
+import { DISCARD_ALL_LABEL, GROUP_TITLES, WORD_BUSY_NOTE } from '@stylistic/design'
 import { el } from '../kit/dom/dom'
 import { createButton } from '../kit/button/button'
 import { createChip } from '../kit/chip/chip'
@@ -7,7 +8,7 @@ import { createSpinner } from '../kit/spinner/spinner'
 import type { Item } from '../../domain/item/item.types'
 import { renderCard } from '../card/card'
 import type { CardView } from '../card/card.types'
-import { GROUP_ORDER, GROUP_LABELS } from '../../domain/results/results.constants'
+import { GROUP_ORDER } from '../../domain/results/results.constants'
 import { buildChips, countBuckets, effectiveFilter, groupOfCard, progressOf, stripCopy, summaryText } from '../../domain/results/results'
 import type { Filter } from '../../domain/results/results.types'
 import type { ResultsModel, ResultsHandlers } from './results.types'
@@ -19,7 +20,7 @@ export function appendBanners(root: HTMLElement, model: ResultsModel): void {
   if (model.wordSlow) {
     const slow = el('div', 'queue-note')
     slow.appendChild(createSpinner({ size: 'small' }))
-    slow.appendChild(document.createTextNode('Word sigue trabajando; las siguientes acciones esperan su turno.'))
+    slow.appendChild(document.createTextNode(WORD_BUSY_NOTE))
     root.appendChild(slow)
   }
 }
@@ -44,10 +45,10 @@ export function appendGroup(root: HTMLElement, group: (typeof GROUP_ORDER)[numbe
   for (let i = 0; i < shown.length; i++) if (groupOfCard(shown[i] as Item, model.resolving) === group) cards.push(shown[i] as Item)
   if (cards.length === 0) return
   const head = el('div', 'section-head')
-  const title = el('h3', 'section-title', GROUP_LABELS[group])
+  const title = el('h3', 'section-title', GROUP_TITLES[group])
   title.appendChild(el('span', 'section-count', String(cards.length)))
   head.appendChild(title)
-  if (group === 'failed') head.appendChild(createButton({ label: 'Descartar todas', variant: 'subtle', size: 'small', onClick: handlers.onDiscardAll }))
+  if (group === 'failed') head.appendChild(createButton({ label: DISCARD_ALL_LABEL, variant: 'subtle', size: 'small', onClick: handlers.onDiscardAll }))
   root.appendChild(head)
   const list = el('ul', 'cards')
   for (let i = 0; i < cards.length; i++) list.appendChild(renderCard(cardViewOf(model, cards[i] as Item), handlers))

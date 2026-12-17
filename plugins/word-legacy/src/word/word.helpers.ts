@@ -1,3 +1,4 @@
+import { IDENTITY_NO_CRYPTO_MESSAGE } from '@stylistic/design'
 import type { Change } from '../domain/target/target.types'
 import { replaceTracked, commentOn, formatTracked, commentAt } from '../../lib/revise/revise'
 import type { Meta } from '../../lib/revise/revise.types'
@@ -31,7 +32,7 @@ export function newUuid(): string {
   const w = window as unknown as { crypto?: Crypto; msCrypto?: Crypto }
   const source = w.crypto || w.msCrypto
   if (!source || typeof source.getRandomValues !== 'function') {
-    throw new Error('No hay una API criptográfica disponible para generar documentUuid.')
+    throw new Error(IDENTITY_NO_CRYPTO_MESSAGE)
   }
   const bytes = source.getRandomValues(new Uint8Array(16))
   bytes[6] = ((bytes[6] as number) & 0x0f) | 0x40

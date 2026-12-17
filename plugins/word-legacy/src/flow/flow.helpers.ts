@@ -2,7 +2,7 @@ import type { LedgerEntry } from '../domain/ledger/ledger.types'
 import type { Item } from '../domain/item/item.types'
 import type { Suggestion } from '../domain/suggestion/suggestion.types'
 import { suggestionTag } from '@stylistic/core'
-import { RESOLVED_OUTSIDE_NOTE } from './flow.constants'
+import { RESOLVED_OUTSIDE_NOTE } from '@stylistic/design'
 import type { FlowState, PublishContext } from './flow.types'
 
 /** Whether the entry still waits for the author. */

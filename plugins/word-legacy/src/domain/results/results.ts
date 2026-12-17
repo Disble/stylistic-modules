@@ -2,8 +2,15 @@
 // writes about them (ResultsPanelStore, ResultsSummaryChips, SuggestionProgressSummary, ResultsSummaryStrip).
 import type { Item } from '../item/item.types'
 import type { CardGroup, Filter, Chip, ChipSpec, ReviewProgress } from './results.types'
-import { GROUP_ORDER, CHIP_SPECS, STRIP_PROFILE_PENDING, STRIP_PROFILE_DONE, STRIP_REVIEW_NOTE } from './results.constants'
-import { severityBucket, plural } from './results.helpers'
+import {
+  buildApplyStatusMessage,
+  buildDiscardToastMessage,
+  buildResultsStripCopy,
+  buildReviewProgressProblems,
+  buildReviewProgressSummary
+} from '@stylistic/design'
+import { GROUP_ORDER, CHIP_SPECS } from './results.constants'
+import { severityBucket } from './results.helpers'
 
 /** The group a card belongs to. */
 export function groupOf(item: Item): CardGroup {
@@ -89,23 +96,10 @@ export function progressOf(items: Item[], resolving: { [id: string]: boolean }, 
 
 /** The sentence under the chips: how much review work remains (buildSuggestionProgressSummaryText). */
 export function summaryText(progress: ReviewProgress, isSelection: boolean): string {
-  const scope = isSelection ? 'Sobre selección — ' : ''
-  let text: string
-  if (progress.applied === 0) {
-    text = scope + 'No hay sugerencias aplicadas para revisar.'
-  } else if (progress.remaining === 0) {
-    text = scope + 'Ya no te quedan sugerencias aplicadas por revisar.'
-    if (progress.resolved > 0) text += ' ' + progress.resolved + ' ' + plural(progress.resolved, 'ya resuelta.', 'ya resueltas.')
-  } else {
-    const resolved =
-      progress.resolved === 0 ? 'Todavía no resolviste ninguna.' : progress.resolved + ' ' + plural(progress.resolved, 'ya resuelta.', 'ya resueltas.')
-    text =
-      scope + 'Te faltan ' + progress.remaining + ' de ' + progress.applied + ' ' + plural(progress.applied, 'sugerencia aplicada', 'sugerencias aplicadas') + ' por revisar. ' + resolved
-  }
-  if (progress.notFound > 0) text += ' ' + progress.notFound + ' no encontrada(s) en el texto.'
-  if (progress.failedOther > 0) text += ' ' + progress.failedOther + ' no pudo/pudieron aplicarse.'
-  if (progress.chunkErrors > 0) text += ' ' + progress.chunkErrors + ' fragmento(s) con error.'
-  return text
+  return (
+    buildReviewProgressSummary(isSelection, progress.applied, progress.resolved, progress.remaining) +
+    buildReviewProgressProblems({ notFound: progress.notFound, failedOther: progress.failedOther, chunkErrors: progress.chunkErrors })
+  )
 }
 
 /** Whether every card is settled: the review can be closed. */
@@ -121,36 +115,22 @@ export function isReviewFinished(items: Item[], resolving: { [id: string]: boole
 
 /** The green strip's two lines: how many changes were marked and how the style profile stands. */
 export function stripCopy(markedCount: number, profile: string | undefined): { title: string; note: string } {
-  const profileNote = profile === 'pending' ? STRIP_PROFILE_PENDING : profile === 'updated' || profile === 'unchanged' ? STRIP_PROFILE_DONE : ''
-  return {
-    title: markedCount + ' ' + (markedCount === 1 ? 'cambio marcado' : 'cambios marcados') + ' en tu documento',
-    note: profileNote ? STRIP_REVIEW_NOTE + ' ' + profileNote : STRIP_REVIEW_NOTE
-  }
+  return buildResultsStripCopy(markedCount, profile)
 }
 
 /** The status bar's message for an analysis that has just been marked (buildApplyStatusMessage). */
 export function applyStatusMessage(items: Item[], isSelection: boolean): string {
-  const suffix = isSelection ? ' (selección)' : ''
-  let success = 0
-  let notFound = 0
-  let failedOther = 0
+  const counts = { success: 0, notFound: 0, failedOther: 0 }
   for (let i = 0; i < items.length; i++) {
     const item = items[i] as Item
-    if (item.status !== 'failed') success++
-    else if (item.reason === 'not-found') notFound++
-    else failedOther++
+    if (item.status !== 'failed') counts.success++
+    else if (item.reason === 'not-found') counts.notFound++
+    else counts.failedOther++
   }
-  if (success > 0 && notFound + failedOther === 0) return success + ' sugerencia(s) insertada(s) como Track Changes' + suffix + '.'
-  if (success > 0) {
-    const parts = [success + ' aplicada(s)']
-    if (notFound > 0) parts.push(notFound + ' no encontrada(s)')
-    if (failedOther > 0) parts.push(failedOther + ' fallida(s)')
-    return parts.join(', ') + suffix + '.'
-  }
-  return 'Ninguna sugerencia pudo aplicarse al documento actual.'
+  return buildApplyStatusMessage(counts, isSelection)
 }
 
 /** The toast text after cards were discarded. */
 export function discardToastMessage(count: number): string {
-  return count === 1 ? '1 sugerencia descartada' : count + ' sugerencias descartadas'
+  return buildDiscardToastMessage(count)
 }

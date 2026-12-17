@@ -1,7 +1,7 @@
 import type { AnalysisProfileId } from '../hubWire/hubWire.types'
 import type { SettingsValues, KeyValue, LocalPreferences } from './preferences.types'
 import { PROFILES, DEFAULT_PROFILE, ANALYSIS_PROFILE_STORAGE_KEY, APPLY_FAILURE_REPORTING_STORAGE_KEY, WORD_COMMENTS_STORAGE_KEY, SWITCH_ON, SWITCH_OFF } from '@stylistic/core'
-import { SAVE_UNAUTHENTICATED, SAVE_INVALID, SAVE_NETWORK, SAVE_FAILED } from './preferences.constants'
+import { SAVE_UNAUTHENTICATED_MESSAGE, SAVE_INVALID_MESSAGE, SAVE_NETWORK_MESSAGE, SAVE_FAILED_MESSAGE } from '@stylistic/design'
 import { readSwitch } from './preferences.helpers'
 
 /** Trims the instructions; a blank text becomes null, which clears them (SettingsView.helpers). */
@@ -23,10 +23,10 @@ export function isSettingsDirty(draft: SettingsValues, saved: SettingsValues): b
 /** The inline text for a failed save: by what the hub answered, or that it did not answer. */
 export function saveFailureMessage(error: unknown): string {
   const status = error ? (error as { status?: number }).status : undefined
-  if (status === 401) return SAVE_UNAUTHENTICATED
-  if (status === 400) return SAVE_INVALID
-  if (status === undefined && error) return SAVE_NETWORK
-  return SAVE_FAILED
+  if (status === 401) return SAVE_UNAUTHENTICATED_MESSAGE
+  if (status === 400) return SAVE_INVALID_MESSAGE
+  if (status === undefined && error) return SAVE_NETWORK_MESSAGE
+  return SAVE_FAILED_MESSAGE
 }
 
 /** The preferences the main add-in keeps in OfficeRuntime.storage, under the same keys and values. */

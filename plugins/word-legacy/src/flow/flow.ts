@@ -8,9 +8,16 @@ import { buildAnalysisText } from '@stylistic/core'
 import type { HubAnalysis } from '@stylistic/hub-client'
 import { buildApplyFailureBody } from '../domain/diagnostics/diagnostics'
 import { collectSuggestions, describeFailures, describeNoSuggestionsReason, userMessage } from '../domain/analysis/analysis'
-import { HUB_NOT_READY_MESSAGE } from '../domain/analysis/analysis.constants'
+import {
+  buildPollFailedMessage,
+  buildRetryFailedMessage,
+  buildStartFailedMessage,
+  EMPTY_DOCUMENT_MESSAGE,
+  HUB_NOT_READY_MESSAGE,
+  UNKNOWN_ERROR_TEXT
+} from '@stylistic/design'
 import { addressSuggestions } from '../domain/address/address'
-import { PARAGRAPH_CHANGED_MESSAGE } from '../domain/failure/failure.constants'
+import { PARAGRAPH_CHANGED_MESSAGE } from '@stylistic/design'
 import { describeApplyError } from '../domain/failure/failure'
 import { resolveSubtype } from '../domain/subtype/subtype'
 import type { Change, Target } from '../domain/target/target.types'
@@ -20,7 +27,7 @@ import type { AnalysisProfileId } from '../domain/hubWire/hubWire.types'
 import { splitText } from '../domain/chunker/chunker'
 import type { FlowState, Ports, Flow } from './flow.types'
 import { snapshotOf, tagOf, itemOf, isOpen } from './flow.helpers'
-import { POLL_INTERVAL_MS, AUTHOR, EMPTY_DOCUMENT_MESSAGE, POLL_FAILED_MESSAGE, RETRY_FAILED_MESSAGE, TRACKED_MESSAGE } from './flow.constants'
+import { POLL_INTERVAL_MS, AUTHOR, TRACKED_MESSAGE } from './flow.constants'
 
 /** Whether the pane may accept or reject this item itself. */
 export function canResolve(state: FlowState, item: Item): boolean {
@@ -228,7 +235,7 @@ export function createFlow(ports: Ports): Flow {
   }
 
   /** Polls the run to its end, then marks it. A failing poll keeps the run so its query can be retried. */
-  function conclude(kept: NonNullable<typeof retained>, snapshot: HubAnalysis, failedMessage: string): Promise<void> {
+  function conclude(kept: NonNullable<typeof retained>, snapshot: HubAnalysis, failedMessage: (detail: string) => string): Promise<void> {
     return settle(snapshot).then(
       function (result) {
         if (result.status === 'canceled') {
@@ -244,7 +251,7 @@ export function createFlow(ports: Ports): Flow {
         return mark(kept.paragraphs, kept.analysis, kept.offset, kept.documentId, result)
       },
       function (error: unknown) {
-        publish({ phase: 'error', message: failedMessage.replace('{message}', userMessage(error)), retry: 'query', items: [] })
+        publish({ phase: 'error', message: failedMessage(userMessage(error)), retry: 'query', items: [] })
       }
     )
   }
@@ -281,12 +288,12 @@ export function createFlow(ports: Ports): Flow {
       return ports.hub
         .start(documentId, body)
         .then(undefined, function (error: unknown) {
-          throw new Error('No se pudo iniciar el análisis: ' + (userMessage(error).replace(/^\s+|\s+$/g, '') || 'error desconocido'))
+          throw new Error(buildStartFailedMessage(userMessage(error).replace(/^\s+|\s+$/g, '') || UNKNOWN_ERROR_TEXT))
         })
         .then(function (started) {
           analysisId = started.id
           retained = { id: started.id, paragraphs: paragraphs, analysis: analysis, offset: offset, documentId: documentId }
-          return conclude(retained, started, POLL_FAILED_MESSAGE)
+          return conclude(retained, started, buildPollFailedMessage)
         })
     })
   }
@@ -372,9 +379,9 @@ export function createFlow(ports: Ports): Flow {
       return ports.hub
         .poll(kept.id)
         .then(function (snapshot) {
-          return conclude(kept, snapshot, RETRY_FAILED_MESSAGE)
+          return conclude(kept, snapshot, buildRetryFailedMessage)
         }, function (error: unknown) {
-          publish({ phase: 'error', message: RETRY_FAILED_MESSAGE.replace('{message}', userMessage(error)), retry: 'query', items: [] })
+          publish({ phase: 'error', message: buildRetryFailedMessage(userMessage(error)), retry: 'query', items: [] })
         })
         .then(undefined, function (error: unknown) {
           publish({ phase: 'error', message: userMessage(error) || 'Error desconocido', items: [] })

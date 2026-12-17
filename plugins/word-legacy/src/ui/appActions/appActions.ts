@@ -3,7 +3,7 @@ import type { Flow } from '../../flow/flow.types'
 import { failedIds, isWaiting } from '../flowState/flowState.helpers'
 import { fail, showToast, showStatus } from '../appFeedback/appFeedback'
 import { discardToastMessage } from '../../domain/results/results'
-import { REVIEW_CLOSED_MESSAGE } from '../app/app.constants'
+import { ANALYSIS_CANCELLED_MESSAGE, buildCancelFailedMessage, REVIEW_CLOSED_MESSAGE, UNDO_DISCARD_LABEL, UNKNOWN_ERROR_TEXT } from '@stylistic/design'
 import { onState, beginResolution, noteResolutionFailure, endResolution } from './appActions.helpers'
 
 /** The flow, built on first use: a pane without a token fails here, not when it opens. */
@@ -63,7 +63,7 @@ export function discard(ctx: AppContext, ids: string[]): void {
   if (ids.length === 0) return
   const undo = getFlow(ctx).discardFailed(ids)
   showToast(ctx, discardToastMessage(ids.length), {
-    label: 'Deshacer',
+    label: UNDO_DISCARD_LABEL,
     run: function () {
       undo()
       ctx.s.toast = undefined
@@ -97,12 +97,12 @@ export function confirmCancel(ctx: AppContext): void {
   getFlow(ctx).cancel().then(function () {
     s.cancelling = false
     s.askingCancel = false
-    showStatus(ctx, 'Análisis cancelado en backend.', 'success')
+    showStatus(ctx, ANALYSIS_CANCELLED_MESSAGE, 'success')
     ctx.render()
   }, function (error: unknown) {
     s.cancelling = false
     s.askingCancel = false
-    showStatus(ctx, 'No se pudo cancelar el análisis: ' + ((error ? (error as Error).message : '') || 'error desconocido'), 'error')
+    showStatus(ctx, buildCancelFailedMessage((error ? (error as Error).message : '') || UNKNOWN_ERROR_TEXT), 'error')
     ctx.render()
   })
 }

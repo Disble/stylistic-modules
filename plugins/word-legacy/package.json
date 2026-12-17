@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@stylistic/core": "workspace:*",
+    "@stylistic/design": "workspace:*",
     "@stylistic/hub-client": "workspace:*",
     "@stylistic/hub-contract": "workspace:*",
     "promise-polyfill": "^8.3.0"

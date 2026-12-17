@@ -1,7 +1,8 @@
 // What the waiting screen draws, derived from the progress the flow reports and the local clock (AnalysisWaitingState
 // and AnalysisWaitingView in the main add-in). Pure: the same state and time always give the same view.
 import type { Suggestion } from '../suggestion/suggestion.types'
-import { MARKING_COPY, NODE_BY_PASS } from './waiting.constants'
+import { MARKING_COPY } from '@stylistic/design'
+import { NODE_BY_PASS } from './waiting.constants'
 import type { WaitingState, Progress, WaitingView } from './waiting.types'
 import { journeyOf, correctionTiming, copyOf, markingCard, sectionsOf, categoriesOf } from './waiting.helpers'
 

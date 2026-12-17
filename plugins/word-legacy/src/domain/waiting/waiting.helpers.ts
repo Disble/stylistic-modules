@@ -1,4 +1,18 @@
-import { DIACRITICS, CATEGORY_LABELS, FOCUS_ORDER, BEAT_TIMES_MS, BEAT_PERIOD_MS, NODE_BY_PASS, JOURNEY_NODES, NODE_SR_PREFIX, FOCUS_ROTATION_MS, BEAT_SEQUENCE, TOAST_VISIBLE_MS, STATIC_CHECK_COPY, INSTRUCTIONS_COPY, FOCUS_LINES, CORRECTION_DETAIL, MARKING_HEADLINE, MARKING_COPY, LOCATING_COPY, PREPARING_COPY, SECTION_PILLS, SECTION_SR_PREFIX } from './waiting.constants'
+import {
+  CORRECTION_COPY,
+  FOCUS_LINES,
+  INSTRUCTIONS_COPY,
+  JOURNEY_NODES,
+  LOCATING_COPY,
+  MARKING_COPY,
+  MARKING_HEADLINE,
+  NODE_SR_PREFIX,
+  PREPARING_COPY,
+  SECTION_PILLS,
+  SECTION_SR_PREFIX,
+  STATIC_CHECK_COPY
+} from '@stylistic/design'
+import { DIACRITICS, CATEGORY_LABELS, FOCUS_ORDER, BEAT_TIMES_MS, BEAT_PERIOD_MS, NODE_BY_PASS, FOCUS_ROTATION_MS, BEAT_SEQUENCE, TOAST_VISIBLE_MS } from './waiting.constants'
 import type { WaitingState, NodeId, WaitingView, NodeStatus, CorrectionTiming, Progress } from './waiting.types'
 
 /** A category reduced to its identity: trimmed, lowercase, without accents (String.normalize is not in IE11). */
@@ -68,7 +82,7 @@ export function journeyOf(state: WaitingState): { nodes: WaitingView['nodes']; a
   for (let i = 0; i < JOURNEY_NODES.length; i++) if ((JOURNEY_NODES[i] as { id: NodeId }).id === activeId) activeIndex = i
   const nodes = JOURNEY_NODES.map(function (node, index) {
     const status: NodeStatus = index === activeIndex ? 'active' : index > activeIndex ? 'pending' : node.id === 'instructions' && !state.sawInstructions ? 'skipped' : 'done'
-    return { id: node.id, label: node.label, status: status, srPrefix: NODE_SR_PREFIX[status] as string }
+    return { id: node.id, label: node.label, status: status, srPrefix: (NODE_SR_PREFIX as { [status: string]: string })[status] as string }
   })
   return { nodes: nodes, activeIndex: activeIndex }
 }
@@ -111,11 +125,11 @@ export function correctionTiming(state: WaitingState, nowMs: number): Correction
 /** The headline and detail of a pass in progress. */
 function passCopy(progress: Progress, focus: string | null): { headline: string; detail: string } {
   if (progress.pass === 'static-check') return { headline: STATIC_CHECK_COPY.headline, detail: STATIC_CHECK_COPY.detail }
-  if (progress.pass === 'instructions') return { headline: 'Aplicando tus instrucciones', detail: INSTRUCTIONS_COPY[progress.section] || '' }
+  if (progress.pass === 'instructions') return { headline: INSTRUCTIONS_COPY.headline, detail: (INSTRUCTIONS_COPY.detail as { [section: string]: string })[progress.section] || '' }
   const reading = progress.section === 'reading'
   return {
-    headline: 'Corrigiendo tu estilo',
-    detail: reading && focus ? (FOCUS_LINES[focus] as string) : CORRECTION_DETAIL[reading ? 'writing' : progress.section] || ''
+    headline: CORRECTION_COPY.headline,
+    detail: reading && focus ? ((FOCUS_LINES as { [key: string]: string })[focus] as string) : (CORRECTION_COPY.detail as { [section: string]: string })[reading ? 'writing' : progress.section] || ''
   }
 }
 
@@ -137,7 +151,7 @@ export function sectionsOf(state: WaitingState): WaitingView['sections'] {
   for (let i = 0; i < SECTION_PILLS.length; i++) if ((SECTION_PILLS[i] as { section: string }).section === progress.section) current = i
   return SECTION_PILLS.map(function (pill, index) {
     const status: 'done' | 'active' | 'pending' = index < current ? 'done' : index === current ? 'active' : 'pending'
-    return { section: pill.section, label: pill.label, status: status, srPrefix: SECTION_SR_PREFIX[status] as string }
+    return { section: pill.section, label: pill.label, status: status, srPrefix: (SECTION_SR_PREFIX as { [status: string]: string })[status] as string }
   })
 }
 

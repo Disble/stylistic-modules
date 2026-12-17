@@ -1,3 +1,4 @@
+import { CANCEL_COPY, CANCEL_HINTS, INSTRUCTIONS_EXCERPT_TITLE, WAITING_TITLE } from '@stylistic/design'
 import type { WaitingView } from '../../domain/waiting/waiting.types'
 import { el } from '../kit/dom/dom'
 import { createButton } from '../kit/button/button'
@@ -26,7 +27,7 @@ function buildSectionPills(container: HTMLElement): ScreenParts['sectionPills'] 
 /** The quoted instructions block. */
 function buildExcerpt(): { excerpt: HTMLElement; quote: HTMLElement } {
   const excerpt = el('figure', 'excerpt')
-  excerpt.appendChild(el('figcaption', 'excerpt-title', 'Tus instrucciones de corrección'))
+  excerpt.appendChild(el('figcaption', 'excerpt-title', INSTRUCTIONS_EXCERPT_TITLE))
   const quote = el('blockquote', 'excerpt-quote')
   excerpt.appendChild(quote)
   return { excerpt: excerpt, quote: quote }
@@ -35,7 +36,7 @@ function buildExcerpt(): { excerpt: HTMLElement; quote: HTMLElement } {
 /** The title and the document's name, at the top of the screen. */
 function buildHeader(): { header: HTMLElement; doc: HTMLElement } {
   const header = el('div', 'wait-header')
-  const title = el('h2', 'wait-title', 'Analizando tu texto')
+  const title = el('h2', 'wait-title', WAITING_TITLE)
   title.id = 'wait-title'
   const doc = el('p', 'wait-doc')
   header.appendChild(title)
@@ -133,13 +134,13 @@ function drawActions(parts: ScreenParts, p: WaitingProps): void {
     return parts.props as WaitingProps
   }
   if (p.askingCancel) {
-    actions.appendChild(createButton({ label: 'Seguir esperando', variant: 'primary', block: true, size: 'large', disabled: p.cancelling, onClick: function () { latest().onKeepWaiting() } }))
-    actions.appendChild(createButton({ label: 'Sí, cancelar', block: true, size: 'large', disabled: p.cancelling, onClick: function () { latest().onConfirmCancel() } }))
-    actions.appendChild(el('p', 'cancel-hint', isMarking ? 'Se conservan los cambios ya marcados.' : 'Se pierde lo que ya llevamos corregido.'))
+    actions.appendChild(createButton({ label: CANCEL_COPY.keepWaiting, variant: 'primary', block: true, size: 'large', disabled: p.cancelling, onClick: function () { latest().onKeepWaiting() } }))
+    actions.appendChild(createButton({ label: CANCEL_COPY.confirm, block: true, size: 'large', disabled: p.cancelling, onClick: function () { latest().onConfirmCancel() } }))
+    actions.appendChild(el('p', 'cancel-hint', isMarking ? CANCEL_HINTS.marking.confirm : CANCEL_HINTS.beforeMarking.confirm))
     return
   }
-  actions.appendChild(createButton({ label: 'Cancelar', block: true, size: 'large', onClick: function () { latest().onAskCancel() } }))
-  if (isMarking) actions.appendChild(el('p', 'cancel-hint', 'Si cancelas ahora, se conservan los cambios ya marcados.'))
+  actions.appendChild(createButton({ label: CANCEL_COPY.ask, block: true, size: 'large', onClick: function () { latest().onAskCancel() } }))
+  if (isMarking) actions.appendChild(el('p', 'cancel-hint', CANCEL_HINTS.marking.ask))
 }
 
 /** The card of the suggestion being marked: its category, what is done to it and why. */

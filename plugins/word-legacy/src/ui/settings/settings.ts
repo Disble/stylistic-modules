@@ -1,4 +1,14 @@
 // The settings view: profile, correction instructions, the two switches, review memory and the save bar.
+import {
+  ANALYSIS_PROFILE_LABEL,
+  APPLY_FAILURE_REPORTING_COPY,
+  CORRECTION_INSTRUCTIONS_COPY,
+  REVIEW_MEMORY_COPY as MEMORY_COPY,
+  SAVE_BUTTON_COPY,
+  SETTINGS_BACK_LABEL,
+  SETTINGS_LABEL,
+  WORD_COMMENTS_COPY
+} from '@stylistic/design'
 import { el } from '../kit/dom/dom'
 import { createButton } from '../kit/button/button'
 import { createIcon } from '../kit/icon/icon'
@@ -10,22 +20,21 @@ import { isSettingsDirty } from '../../domain/preferences/preferences'
 import type { AnalysisProfileId } from '../../domain/hubWire/hubWire.types'
 import type { SettingsProps } from './settings.types'
 import { fieldWithLabel, switchField } from './settings.helpers'
-import { MEMORY_COPY } from './settings.constants'
 
 /** The settings screen. */
 export function renderSettings(props: SettingsProps): HTMLElement {
   const root = el('section', 'settings')
   const head = el('div', 'settings-head')
-  head.appendChild(createButton({ ariaLabel: 'Volver', variant: 'subtle', iconOnly: true, icon: createIcon({ name: 'back', size: 20 }), onClick: props.onBack }))
-  head.appendChild(el('h2', 'settings-title', 'Settings'))
+  head.appendChild(createButton({ ariaLabel: SETTINGS_BACK_LABEL, variant: 'subtle', iconOnly: true, icon: createIcon({ name: 'back', size: 20 }), onClick: props.onBack }))
+  head.appendChild(el('h2', 'settings-title', SETTINGS_LABEL))
   root.appendChild(head)
   const body = el('div', 'settings-body')
   root.appendChild(body)
 
-  const profile = fieldWithLabel('Perfil de análisis', 'profile-select', false)
+  const profile = fieldWithLabel(ANALYSIS_PROFILE_LABEL, 'profile-select', false)
   const select = createSelect({
     id: 'profile-select',
-    ariaLabel: 'Perfil de análisis',
+    ariaLabel: ANALYSIS_PROFILE_LABEL,
     choices: PROFILES.map(function (p) { return { value: p.id, label: p.label } }),
     value: props.draft.profile,
     onChange: function (value) {
@@ -36,11 +45,11 @@ export function renderSettings(props: SettingsProps): HTMLElement {
   profile.appendChild(select)
   body.appendChild(profile)
 
-  const instructions = fieldWithLabel('Instrucciones globales de corrección', 'instructions-box', true)
+  const instructions = fieldWithLabel(CORRECTION_INSTRUCTIONS_COPY.title, 'instructions-box', true)
   const box = createTextArea({
     id: 'instructions-box',
-    ariaLabel: 'Instrucciones globales de corrección',
-    placeholder: 'Vigila subordinadas demasiado largas, muletillas y adverbios -mente cuando no aporten precisión.',
+    ariaLabel: CORRECTION_INSTRUCTIONS_COPY.title,
+    placeholder: CORRECTION_INSTRUCTIONS_COPY.placeholder,
     rows: 5,
     maxLength: props.maxLength,
     value: props.draft.correctionInstructions || '',
@@ -50,15 +59,15 @@ export function renderSettings(props: SettingsProps): HTMLElement {
     }
   })
   const counter = el('div', 'counter')
-  instructions.appendChild(el('p', 'field-hint', 'Reglas que quieres que el corrector vigile en todos tus documentos. Por ejemplo: subordinadas demasiado largas, muletillas o adverbios en -mente.'))
+  instructions.appendChild(el('p', 'field-hint', CORRECTION_INSTRUCTIONS_COPY.description))
   instructions.appendChild(box)
   instructions.appendChild(counter)
   body.appendChild(instructions)
 
   body.appendChild(
     switchField(
-      'Enviar al hub las sugerencias que no se pudieron aplicar',
-      'Cuando Word no puede aplicar una sugerencia, Stylistic envía al hub de este equipo la sugerencia y fragmentos de tu documento cercanos a donde falló, y el hub los guarda en su registro para poder corregir el fallo. El registro se queda en este equipo y solo sale de él si lo exportas desde el hub.',
+      APPLY_FAILURE_REPORTING_COPY.label,
+      APPLY_FAILURE_REPORTING_COPY.description,
       props.draft.reportApplyFailures,
       function (on) {
         props.draft.reportApplyFailures = on
@@ -68,7 +77,7 @@ export function renderSettings(props: SettingsProps): HTMLElement {
   )
 
   body.appendChild(
-    switchField('Insertar comentarios en Word', 'Si lo desactivas, las sugerencias no añaden comentarios en Word.', props.draft.insertWordComments, function (on) {
+    switchField(WORD_COMMENTS_COPY.label, WORD_COMMENTS_COPY.hint, props.draft.insertWordComments, function (on) {
       props.draft.insertWordComments = on
       refresh()
     })
@@ -98,7 +107,7 @@ export function renderSettings(props: SettingsProps): HTMLElement {
   const bar = el('div', 'save-bar')
   const error = el('p', 'save-error')
   error.setAttribute('role', 'alert')
-  const save = createButton({ label: props.saving ? 'Guardando...' : 'Guardar', ariaLabel: 'Guardar configuración', variant: 'primary', onClick: props.onSave })
+  const save = createButton({ label: props.saving ? SAVE_BUTTON_COPY.saving : SAVE_BUTTON_COPY.label, ariaLabel: SAVE_BUTTON_COPY.ariaLabel, variant: 'primary', onClick: props.onSave })
   if (props.saving) save.insertBefore(createSpinner({ size: 'small' }), save.firstChild)
   bar.appendChild(error)
   bar.appendChild(save)

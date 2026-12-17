@@ -1,3 +1,4 @@
+import { CLOSE_REVIEW_COPY, REVIEW_FINISHED_LABEL, SETTINGS_LABEL } from '@stylistic/design'
 import type { AppState, AppContext } from '../app/app.types'
 import { el } from '../kit/dom/dom'
 import { createButton } from '../kit/button/button'
@@ -26,12 +27,12 @@ export function footer(ctx: AppContext): HTMLElement | undefined {
   const bar = el('div', 'footer')
   const left = el('div', 'footer-left')
   if (s.current.phase === 'done' && isReviewFinished(s.current.items, s.resolving)) {
-    left.appendChild(el('span', 'footer-finished', 'Revisión terminada'))
-    left.appendChild(createButton({ label: 'Cerrar revisión', size: 'small', onClick: function () { s.dialog = true; ctx.render() } }))
+    left.appendChild(el('span', 'footer-finished', REVIEW_FINISHED_LABEL))
+    left.appendChild(createButton({ label: CLOSE_REVIEW_COPY.label, size: 'small', onClick: function () { s.dialog = true; ctx.render() } }))
   }
   bar.appendChild(left)
-  const gear = createButton({ ariaLabel: 'Settings', variant: 'subtle', iconOnly: true, icon: createIcon({ name: 'settings', size: 20 }), onClick: function () { openSettings(ctx) } })
-  gear.setAttribute('title', 'Settings')
+  const gear = createButton({ ariaLabel: SETTINGS_LABEL, variant: 'subtle', iconOnly: true, icon: createIcon({ name: 'settings', size: 20 }), onClick: function () { openSettings(ctx) } })
+  gear.setAttribute('title', SETTINGS_LABEL)
   bar.appendChild(gear)
   return bar
 }

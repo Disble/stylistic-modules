@@ -16,6 +16,14 @@
         "vitest": "^5.1.2",
       },
     },
+    "packages/design": {
+      "name": "@stylistic/design",
+      "version": "0.0.0",
+      "devDependencies": {
+        "typescript": "~5.9",
+        "vitest": "^5.1.2",
+      },
+    },
     "packages/hub-client": {
       "name": "@stylistic/hub-client",
       "version": "0.0.0",
@@ -42,6 +50,7 @@
         "@fluentui/react-components": "^9.55.1",
         "@fluentui/react-icons": "^2.0.264",
         "@stylistic/core": "workspace:*",
+        "@stylistic/design": "workspace:*",
         "@stylistic/hub-client": "workspace:*",
         "@stylistic/hub-contract": "workspace:*",
         "core-js": "^3.36.0",
@@ -105,6 +114,7 @@
       "version": "0.1.1",
       "dependencies": {
         "@stylistic/core": "workspace:*",
+        "@stylistic/design": "workspace:*",
         "@stylistic/hub-client": "workspace:*",
         "@stylistic/hub-contract": "workspace:*",
         "promise-polyfill": "^8.3.0",
@@ -956,6 +966,8 @@
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
     "@stylistic/core": ["@stylistic/core@workspace:packages/core"],
+
+    "@stylistic/design": ["@stylistic/design@workspace:packages/design"],
 
     "@stylistic/hub-client": ["@stylistic/hub-client@workspace:packages/hub-client"],
 

@@ -1,7 +1,7 @@
 import type { AppContext } from '../app/app.types'
 import type { Hub } from '@stylistic/hub-client'
 import { CORRECTION_INSTRUCTIONS_MAX_LENGTH } from '@stylistic/core'
-import { SETTINGS_SAVED_MESSAGE } from '../../domain/preferences/preferences.constants'
+import { SETTINGS_SAVED_MESSAGE } from '@stylistic/design'
 import { normalizeInstructions, saveFailureMessage } from '../../domain/preferences/preferences'
 import { settingsFrom, copyValues } from '../appState/appState.helpers'
 import { showStatus } from '../appFeedback/appFeedback'

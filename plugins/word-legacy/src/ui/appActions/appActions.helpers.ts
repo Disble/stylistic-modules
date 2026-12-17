@@ -4,7 +4,8 @@ import { advanceWaiting, countMarked, isWaiting } from '../flowState/flowState.h
 import { beginWaiting } from '../../domain/waiting/waiting'
 import { showStrip, showStatus, showToast } from '../appFeedback/appFeedback'
 import { applyStatusMessage } from '../../domain/results/results'
-import { NEW_REVIEW_MESSAGE, WORD_SLOW_MS } from '../app/app.constants'
+import { NEW_REVIEW_MESSAGE, RESOLUTION_NOTES, UNKNOWN_RESOLVE_MESSAGE } from '@stylistic/design'
+import { WORD_SLOW_MS } from '../app/app.constants'
 
 /** What the pane does when a review has just been marked: the strip, the status and the notice of a new review. */
 function announceFresh(ctx: AppContext, next: FlowState): void {
@@ -40,8 +41,8 @@ export function beginResolution(ctx: AppContext, id: string): string {
 /** Notes why a resolution did not go through. */
 export function noteResolutionFailure(ctx: AppContext, id: string, error: unknown): void {
   const name = error ? (error as Error).name : ''
-  ctx.s.resolutionNotes[id] = name === 'TargetNotFound' ? '(aplicación falló)' : '(no se pudo resolver; reintentá)'
-  if (name !== 'TargetNotFound') showStatus(ctx, (error ? (error as Error).message : '') || 'Error desconocido al resolver sugerencia', 'error')
+  ctx.s.resolutionNotes[id] = name === 'TargetNotFound' ? RESOLUTION_NOTES.applyFailed : RESOLUTION_NOTES.resolveFailed
+  if (name !== 'TargetNotFound') showStatus(ctx, (error ? (error as Error).message : '') || UNKNOWN_RESOLVE_MESSAGE, 'error')
 }
 
 /** Clears the card's resolving mark and, with the last one, the slow-Word timer. */

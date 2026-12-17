@@ -1,3 +1,4 @@
+import { CLOSE_REVIEW_COPY } from '@stylistic/design'
 import type { AppContext } from '../app/app.types'
 import { createButton } from '../kit/button/button'
 import { createBackdrop, createDialog } from '../kit/dialog/dialog'
@@ -11,11 +12,11 @@ export function appendDialog(ctx: AppContext, app: HTMLElement): void {
   }
   app.appendChild(createBackdrop({ onClick: dismiss }))
   const box = createDialog({
-    title: '¿Cerrar la revisión?',
-    paragraphs: ['Se borra el historial de tarjetas de este documento y el panel vuelve a empezar.', 'Tu texto, los cambios marcados y los comentarios de Word no se tocan.'],
+    title: CLOSE_REVIEW_COPY.title,
+    paragraphs: [CLOSE_REVIEW_COPY.erases, CLOSE_REVIEW_COPY.keeps],
     actions: [
-      createButton({ label: 'Cancelar', onClick: dismiss }),
-      createButton({ label: 'Cerrar revisión', variant: 'primary', onClick: function () { closeReview(ctx) } })
+      createButton({ label: CLOSE_REVIEW_COPY.cancel, onClick: dismiss }),
+      createButton({ label: CLOSE_REVIEW_COPY.label, variant: 'primary', onClick: function () { closeReview(ctx) } })
     ]
   })
   app.appendChild(box)

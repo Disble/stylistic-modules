@@ -35,6 +35,7 @@
   },
   "dependencies": {
     "@stylistic/core": "workspace:*",
+    "@stylistic/design": "workspace:*",
     "@stylistic/hub-client": "workspace:*",
     "@stylistic/hub-contract": "workspace:*",
     "@fluentui/react-components": "^9.55.1",

@@ -1,11 +1,12 @@
 import type { Suggestion } from '../suggestion/suggestion.types'
 import { AMBIGUOUS_MESSAGE } from '@stylistic/core'
-import { REASON_TEXT, UNKNOWN_APPLY_MESSAGE } from './failure.constants'
+import { buildFailureHeadline, UNKNOWN_APPLY_MESSAGE } from '@stylistic/design'
+import { REASON_TEXT } from './failure.constants'
 import type { FailureCause } from './failure.types'
 
 /** The bold line of a failed card: not found, or could not be applied. */
 export function failureHeadline(suggestion: Pick<Suggestion, 'anchor'>, reason: string | undefined): string {
-  return (reason === 'not-found' ? 'No encontrado: "' : 'No se pudo aplicar: "') + suggestion.anchor + '"'
+  return buildFailureHeadline(reason === 'not-found', suggestion.anchor)
 }
 
 /** The grey line under it: nothing for not-found, the fixed text of the reason, else the adapter's own message. */

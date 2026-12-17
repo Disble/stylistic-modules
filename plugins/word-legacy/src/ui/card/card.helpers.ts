@@ -7,7 +7,19 @@ import { createTextArea } from '../kit/textarea/textarea'
 import { categoryKey } from '../../domain/waiting/waiting.helpers'
 import { failureHeadline, failureDetail } from '../../domain/failure/failure'
 import { canResolve } from '../../flow/flow'
-import { SEVERITY_LABEL } from './card.constants'
+import {
+  buildSeverityAriaLabel,
+  COMMENT_ACTION_COPY,
+  COMMENT_BADGE_LABEL,
+  CONFIRMING_LABEL,
+  DISCARD_COPY,
+  FEEDBACK_COPY,
+  FEEDBACK_TOGGLE_ARIA_LABELS,
+  NAVIGATE_ARIA_LABEL,
+  SEVERITY_LABELS,
+  STATUS_ICON_LABELS,
+  SUGGESTION_ACTION_COPY
+} from '@stylistic/design'
 import type { CardHandlers, CardView } from './card.types'
 
 /** Whether `text` begins with `prefix`. */
@@ -27,10 +39,10 @@ export function visualState(item: Item): string {
 function statusIcon(item: Item): HTMLElement | undefined {
   const state = visualState(item)
   const table: { [state: string]: { name: 'checkCircle' | 'dismissCircle' | 'errorCircle' | 'searchInfo'; label: string } } = {
-    accepted: { name: 'checkCircle', label: 'Sugerencia aceptada' },
-    rejected: { name: 'dismissCircle', label: 'Sugerencia rechazada' },
-    failed: { name: 'errorCircle', label: 'Sugerencia fallida' },
-    'not-found': { name: 'searchInfo', label: 'Sugerencia no encontrada en el documento' }
+    accepted: { name: 'checkCircle', label: STATUS_ICON_LABELS.accepted },
+    rejected: { name: 'dismissCircle', label: STATUS_ICON_LABELS.rejected },
+    failed: { name: 'errorCircle', label: STATUS_ICON_LABELS.failed },
+    'not-found': { name: 'searchInfo', label: STATUS_ICON_LABELS.notFound }
   }
   const entry = table[state]
   if (!entry) return undefined
@@ -48,9 +60,9 @@ export function renderBadges(item: Item): HTMLElement {
   const badges = el('div', 'badges')
   badges.appendChild(el('span', 'pill pill-' + categoryAccent(suggestion.category), suggestion.category))
   if (item.status !== 'failed') {
-    const label = SEVERITY_LABEL[suggestion.severity] || suggestion.severity
+    const label = (SEVERITY_LABELS as { [severity: string]: string })[suggestion.severity] || suggestion.severity
     const severity = el('span', 'severity severity-' + suggestion.severity)
-    severity.setAttribute('aria-label', 'Severidad ' + label)
+    severity.setAttribute('aria-label', buildSeverityAriaLabel(label))
     severity.appendChild(el('span', 'severity-dot'))
     severity.appendChild(document.createTextNode(label))
     badges.appendChild(severity)
@@ -58,7 +70,7 @@ export function renderBadges(item: Item): HTMLElement {
   if (suggestion.type === 'comment-only') {
     const badge = el('span', 'badge-comment')
     badge.appendChild(createIcon({ name: 'comment', size: 14 }))
-    badge.appendChild(document.createTextNode('comentario'))
+    badge.appendChild(document.createTextNode(COMMENT_BADGE_LABEL))
     badges.appendChild(badge)
   }
   const status = statusIcon(item)
@@ -71,7 +83,7 @@ function cardArea(onActivate: () => void): HTMLElement {
   const area = el('div', 'card-area')
   area.setAttribute('role', 'button')
   area.setAttribute('tabindex', '0')
-  area.setAttribute('aria-label', 'Ir a la sugerencia en el documento')
+  area.setAttribute('aria-label', NAVIGATE_ARIA_LABEL)
   area.addEventListener('click', function (event) {
     event.stopPropagation()
     onActivate()
@@ -117,7 +129,7 @@ function discardFooter(id: string, handlers: CardHandlers): HTMLElement {
   const footer = el('div', 'card-footer')
   const actions = el('div', 'card-actions')
   actions.appendChild(
-    createButton({ label: 'Descartar', ariaLabel: 'Descartar sugerencia no aplicada', variant: 'subtle', icon: createIcon({ name: 'delete', size: 20 }), onClick: function () { handlers.onDiscard(id) } })
+    createButton({ label: DISCARD_COPY.label, ariaLabel: DISCARD_COPY.ariaLabel, variant: 'subtle', icon: createIcon({ name: 'delete', size: 20 }), onClick: function () { handlers.onDiscard(id) } })
   )
   footer.appendChild(actions)
   return footer
@@ -126,8 +138,8 @@ function discardFooter(id: string, handlers: CardHandlers): HTMLElement {
 /** The optional feedback the author can leave with a resolution. */
 function feedbackBox(id: string, comment: string, handlers: CardHandlers): HTMLTextAreaElement {
   return createTextArea({
-    ariaLabel: 'Comentario de feedback',
-    placeholder: 'Comentario opcional...',
+    ariaLabel: FEEDBACK_COPY.ariaLabel,
+    placeholder: FEEDBACK_COPY.placeholder,
     rows: 3,
     value: comment,
     compact: true,
@@ -139,12 +151,13 @@ function feedbackBox(id: string, comment: string, handlers: CardHandlers): HTMLT
 function resolveFooter(view: CardView, handlers: CardHandlers): HTMLElement {
   const id = view.item.suggestion.id
   const commentOnly = view.item.suggestion.type === 'comment-only'
+  const copy = commentOnly ? COMMENT_ACTION_COPY : SUGGESTION_ACTION_COPY
   const footer = el('div', 'card-footer')
   const actions = el('div', 'card-actions')
   actions.appendChild(
     createButton({
-      label: commentOnly ? 'Entendido' : 'Aceptar',
-      ariaLabel: commentOnly ? 'Marcar comentario como entendido' : 'Aceptar sugerencia',
+      label: copy.accept,
+      ariaLabel: copy.acceptAriaLabel,
       variant: 'primary',
       icon: createIcon({ name: 'check', size: 20 }),
       onClick: function () { handlers.onResolve(id, 'accept') }
@@ -152,14 +165,14 @@ function resolveFooter(view: CardView, handlers: CardHandlers): HTMLElement {
   )
   actions.appendChild(
     createButton({
-      label: commentOnly ? 'Ignorar' : 'Rechazar',
-      ariaLabel: commentOnly ? 'Ignorar comentario' : 'Rechazar sugerencia',
+      label: copy.reject,
+      ariaLabel: copy.rejectAriaLabel,
       icon: createIcon({ name: 'dismiss', size: 20 }),
       onClick: function () { handlers.onResolve(id, 'reject') }
     })
   )
   const toggle = createButton({
-    ariaLabel: view.feedbackOpen ? 'Cerrar feedback' : 'Dejar feedback',
+    ariaLabel: view.feedbackOpen ? FEEDBACK_TOGGLE_ARIA_LABELS.open : FEEDBACK_TOGGLE_ARIA_LABELS.closed,
     variant: 'subtle',
     iconOnly: true,
     icon: createIcon({ name: 'comment', size: 20 }),
@@ -176,7 +189,7 @@ function resolveFooter(view: CardView, handlers: CardHandlers): HTMLElement {
 function confirmingNote(): HTMLElement {
   const confirming = el('div', 'card-confirming')
   confirming.appendChild(createSpinner({ size: 'small' }))
-  confirming.appendChild(document.createTextNode('Confirmando en Word…'))
+  confirming.appendChild(document.createTextNode(CONFIRMING_LABEL))
   return confirming
 }
 

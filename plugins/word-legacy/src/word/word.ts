@@ -5,6 +5,7 @@ import type { Target, Change } from '../domain/target/target.types'
 import type { Meta } from '../../lib/revise/revise.types'
 import { occurrencesMatch } from '../domain/occurrences/occurrences'
 import { AMBIGUOUS_MESSAGE, DOCUMENT_UUID_SETTINGS_KEY, UUID_PATTERN } from '@stylistic/core'
+import { IDENTITY_NOT_PERSISTED_MESSAGE, IDENTITY_UNSUPPORTED_MESSAGE } from '@stylistic/design'
 import { resolve } from '../../lib/resolve/resolve'
 import { byWord, rewrite, newUuid } from './word.helpers'
 import { HEADING_STYLE, URL_WITH_SCHEME, WORD_EXTENSION, LEDGER_KEY } from './word.constants'
@@ -234,7 +235,7 @@ export function documentId(): Promise<string> {
   return new Promise<string>(function (resolve, reject) {
     const settings = Office.context.document.settings
     if (!settings) {
-      reject(new Error('Tu versión de Office no soporta la identidad persistida de documento para Stylistic.'))
+      reject(new Error(IDENTITY_UNSUPPORTED_MESSAGE))
       return
     }
     const saved = settings.get(DOCUMENT_UUID_SETTINGS_KEY)
@@ -253,7 +254,7 @@ export function documentId(): Promise<string> {
     settings.set(DOCUMENT_UUID_SETTINGS_KEY, id)
     settings.saveAsync(function (result) {
       if (result.status === Office.AsyncResultStatus.Succeeded) resolve(id)
-      else reject(new Error((result.error && result.error.message) || 'No se pudo persistir el documentUuid en la configuración del documento.'))
+      else reject(new Error((result.error && result.error.message) || IDENTITY_NOT_PERSISTED_MESSAGE))
     })
   })
 }

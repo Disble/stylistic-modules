@@ -1,7 +1,9 @@
 import type { HubChunk } from '../hubWire/hubWire.types'
 import type { Suggestion } from '../suggestion/suggestion.types'
 import { byIndex } from './analysis.helpers'
-import { UNKNOWN_CAUSE, NO_SUGGESTIONS_MESSAGE } from './analysis.constants'
+import { describeChunkFailure, UNKNOWN_CAUSE, UNSERIALIZABLE_ERROR_MESSAGE, WORD_ERROR_MESSAGES } from '@stylistic/design'
+
+export { describeNoSuggestionsReason } from '@stylistic/design'
 
 /** Every suggestion of an analysis, in chunk order (collectAnalysisSuggestions). */
 export function collectSuggestions(chunks: HubChunk[]): Suggestion[] {
@@ -22,14 +24,9 @@ export function describeFailures(chunks: HubChunk[]): string[] {
     const chunk = sorted[c] as HubChunk
     if (chunk.status !== 'failed') continue
     const cause = chunk.error !== undefined && chunk.error !== null ? chunk.error : UNKNOWN_CAUSE
-    out.push(chunks.length > 1 ? 'Fragmento ' + (parseInt(chunk.id, 10) + 1) + ': ' + cause : cause)
+    out.push(describeChunkFailure(parseInt(chunk.id, 10) + 1, cause, chunks.length))
   }
   return out
-}
-
-/** Explains why an analysis produced no suggestions (describeNoSuggestionsReason). */
-export function describeNoSuggestionsReason(failures: string[]): string {
-  return failures.length > 0 ? 'El análisis falló: ' + failures.join(' · ') : NO_SUGGESTIONS_MESSAGE
 }
 
 /** What the pane shows for an error thrown by Word or the hub client (toTaskpaneUserMessage). */
@@ -39,16 +36,16 @@ export function userMessage(error: unknown): string {
     try {
       return JSON.stringify(error)
     } catch {
-      return 'Error no serializable'
+      return UNSERIALIZABLE_ERROR_MESSAGE
     }
   }
   switch ((error as Error & { code?: string }).code) {
     case 'AccessDenied':
-      return 'El documento está protegido o es de solo lectura.'
+      return WORD_ERROR_MESSAGES.AccessDenied
     case 'InvalidArgument':
-      return 'Argumento inválido al comunicarse con Word.'
+      return WORD_ERROR_MESSAGES.InvalidArgument
     case 'ItemNotFound':
-      return 'No se encontró el elemento solicitado en el documento.'
+      return WORD_ERROR_MESSAGES.ItemNotFound
     default:
       return error.message
   }
