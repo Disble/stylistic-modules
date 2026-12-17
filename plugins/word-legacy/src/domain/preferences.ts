@@ -1,6 +1,7 @@
 import type { AnalysisProfileId } from './hubWire.types'
 import type { SettingsValues, KeyValue, LocalPreferences } from './preferences.types'
-import { SAVE_UNAUTHENTICATED, SAVE_INVALID, SAVE_NETWORK, SAVE_FAILED, PROFILE_KEY, PROFILES, DEFAULT_PROFILE, APPLY_FAILURE_KEY, WORD_COMMENTS_KEY } from './preferences.constants'
+import { PROFILES, DEFAULT_PROFILE, ANALYSIS_PROFILE_STORAGE_KEY, APPLY_FAILURE_REPORTING_STORAGE_KEY, WORD_COMMENTS_STORAGE_KEY, SWITCH_ON, SWITCH_OFF } from '@stylistic/core'
+import { SAVE_UNAUTHENTICATED, SAVE_INVALID, SAVE_NETWORK, SAVE_FAILED } from './preferences.constants'
 import { readSwitch } from './preferences.helpers'
 
 /** Trims the instructions; a blank text becomes null, which clears them (SettingsView.helpers). */
@@ -34,7 +35,7 @@ export function createLocalPreferences(store: KeyValue): LocalPreferences {
     profile: function () {
       let stored: string | undefined
       try {
-        stored = store.get(PROFILE_KEY)
+        stored = store.get(ANALYSIS_PROFILE_STORAGE_KEY)
       } catch {
         stored = undefined
       }
@@ -44,15 +45,15 @@ export function createLocalPreferences(store: KeyValue): LocalPreferences {
       return DEFAULT_PROFILE
     },
     reportApplyFailures: function () {
-      return readSwitch(store, APPLY_FAILURE_KEY)
+      return readSwitch(store, APPLY_FAILURE_REPORTING_STORAGE_KEY)
     },
     insertWordComments: function () {
-      return readSwitch(store, WORD_COMMENTS_KEY)
+      return readSwitch(store, WORD_COMMENTS_STORAGE_KEY)
     },
     save: function (values) {
-      store.set(PROFILE_KEY, values.profile)
-      store.set(APPLY_FAILURE_KEY, values.reportApplyFailures ? 'on' : 'off')
-      store.set(WORD_COMMENTS_KEY, values.insertWordComments ? 'on' : 'off')
+      store.set(ANALYSIS_PROFILE_STORAGE_KEY, values.profile)
+      store.set(APPLY_FAILURE_REPORTING_STORAGE_KEY, values.reportApplyFailures ? SWITCH_ON : SWITCH_OFF)
+      store.set(WORD_COMMENTS_STORAGE_KEY, values.insertWordComments ? SWITCH_ON : SWITCH_OFF)
     }
   }
 }

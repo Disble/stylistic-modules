@@ -1,37 +1,32 @@
-import type { AnalysisText } from './analysisText.types'
+import { addressText } from '@stylistic/core'
+import type { AnalysisText } from '@stylistic/core'
 import type { Suggestion } from './suggestion.types'
-import type { AddressingResult, Placement, Failure, Span } from './address.types'
-import { findAnchorSpan, failureOf, paragraphIndexOf, conflictsWith, placementOf } from './address.helpers'
-import { UNSUPPORTED_PARAGRAPH_EDIT_MESSAGE, CONFLICT_MESSAGE } from './address.constants'
+import type { AddressingResult, Placement, Failure } from './address.types'
+import { placementOf } from './address.helpers'
 
 /**
- * Places each suggestion at one exact span of one paragraph's own text, or refuses it. Suggestions
- * are judged in the order received; a conflict is decided only against suggestions already placed.
+ * Places each suggestion at one exact span of one paragraph's own text, or refuses it (the rules are the
+ * shared ones), and counts where the target sits among its paragraph's hits of the same text.
  */
 export function addressSuggestions(analysis: AnalysisText, suggestions: Suggestion[]): AddressingResult {
+  const outcomes = addressText(analysis, suggestions)
   const placed: Placement[] = []
   const failures: Failure[] = []
-  const taken: Span[] = []
-
   for (let i = 0; i < suggestions.length; i++) {
     const suggestion = suggestions[i] as Suggestion
-    const found = findAnchorSpan(suggestion, analysis.text)
-    if ('reason' in found) {
-      failures.push(failureOf(suggestion, found))
+    const outcome = outcomes[i]
+    if (!outcome) {
       continue
     }
-    const paragraph = paragraphIndexOf(analysis, found)
-    if (paragraph < 0) {
-      failures.push({ suggestionId: suggestion.id, reason: 'unsupported-paragraph-edit', message: UNSUPPORTED_PARAGRAPH_EDIT_MESSAGE })
+    if (outcome.placed) {
+      placed.push(placementOf(analysis, suggestion, outcome.span, outcome.paragraph))
       continue
     }
-    if (conflictsWith(taken, found)) {
-      failures.push({ suggestionId: suggestion.id, reason: 'conflict', message: CONFLICT_MESSAGE })
-      continue
+    const failure: Failure = { suggestionId: suggestion.id, reason: outcome.reason, message: outcome.message }
+    if (outcome.stage) {
+      failure.stage = outcome.stage
     }
-    taken.push(found)
-    placed.push(placementOf(analysis, suggestion, found, paragraph))
+    failures.push(failure)
   }
-
   return { placed: placed, failures: failures }
 }

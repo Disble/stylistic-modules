@@ -1,4 +1,4 @@
-import { CONFLICT_MESSAGE, AMBIGUOUS_MESSAGE, UNSUPPORTED_PARAGRAPH_EDIT_MESSAGE } from './address.constants'
+import { CONFLICT_MESSAGE, AMBIGUOUS_MESSAGE, UNSUPPORTED_PARAGRAPH_EDIT_MESSAGE } from '@stylistic/core'
 
 /** Said when the paragraph changed between the analysis and the marking. */
 export const PARAGRAPH_CHANGED_MESSAGE = 'El párrafo cambió. Vuelve a analizarlo.'

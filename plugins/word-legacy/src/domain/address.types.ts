@@ -1,3 +1,5 @@
+import type { AddressFailureReason } from '@stylistic/core'
+
 /** Where a suggestion applies: a span of one paragraph's own text. */
 export interface Placement {
   suggestionId: string
@@ -13,13 +15,10 @@ export interface Placement {
   occurrences: number
 }
 
-/** Why a suggestion could not be placed. */
-type FailureReason = 'command-error' | 'not-found' | 'ambiguous' | 'unsupported-paragraph-edit' | 'conflict'
-
 /** A suggestion that could not be placed, and why. */
 export interface Failure {
   suggestionId: string
-  reason: FailureReason
+  reason: AddressFailureReason
   message: string
   /** For not-found: whether the context or the anchor was missing. */
   stage?: 'context' | 'anchor'
@@ -29,17 +28,4 @@ export interface Failure {
 export interface AddressingResult {
   placed: Placement[]
   failures: Failure[]
-}
-
-/** A half-open span `[start, end)` of a text. */
-export interface Span {
-  start: number
-  end: number
-}
-
-/** Why a span could not be found. */
-export interface Refusal {
-  reason: FailureReason
-  message: string
-  stage?: 'context' | 'anchor'
 }

@@ -1,3 +1,4 @@
+import { KNOWN_CATEGORIES } from '@stylistic/core'
 import type { NodeId } from './waiting.types'
 
 /** The six steps of the journey. */
@@ -58,7 +59,9 @@ export const MARKING_COPY = {
 }
 
 /** The categories in the order they take the focus. */
-export const FOCUS_ORDER = ['estilo', 'puntuacion', 'lexico', 'gramatica', 'tipografia', 'ortografia']
+export const FOCUS_ORDER: string[] = KNOWN_CATEGORIES.map(function (category) {
+  return category.key
+})
 
 /** The line shown while each category has the focus. */
 export const FOCUS_LINES: { [key: string]: string } = {
@@ -71,14 +74,10 @@ export const FOCUS_LINES: { [key: string]: string } = {
 }
 
 /** The display name of each known category. */
-export const CATEGORY_LABELS: { [key: string]: string } = {
-  estilo: 'Estilo',
-  puntuacion: 'Puntuación',
-  lexico: 'Léxico',
-  gramatica: 'Gramática',
-  tipografia: 'Tipografía',
-  ortografia: 'Ortografía'
-}
+export const CATEGORY_LABELS: { [key: string]: string } = {}
+KNOWN_CATEGORIES.forEach(function (category) {
+  CATEGORY_LABELS[category.key] = category.label
+})
 
 /** How long a category keeps the focus. */
 export const FOCUS_ROTATION_MS = 2600

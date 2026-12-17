@@ -1,6 +1,7 @@
 import type { LedgerEntry } from './domain/ledger.types'
 import type { Item } from './domain/item.types'
 import type { Suggestion } from './domain/suggestion.types'
+import { suggestionTag } from '@stylistic/core'
 import { RESOLVED_OUTSIDE_NOTE } from './flow.constants'
 import type { FlowState, PublishContext } from './flow.types'
 
@@ -36,7 +37,7 @@ export function itemOf(entry: LedgerEntry): Item {
 
 /** The tag of the control that holds a suggestion's change. */
 export function tagOf(suggestion: Suggestion): string {
-  return 'stylistic:' + (suggestion.type === 'comment-only' ? 'comment-only' : 'track-change') + ':' + suggestion.id
+  return suggestionTag(suggestion.type === 'comment-only' ? 'comment-only' : 'track-change', suggestion.id)
 }
 
 /** A copy of the item the screen can keep: later changes to the flow's own item never reach it. */

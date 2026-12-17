@@ -1,4 +1,4 @@
-import { CORRECTION_INSTRUCTIONS_MAX_LENGTH } from '../domain/preferences.constants'
+import { CORRECTION_INSTRUCTIONS_MAX_LENGTH } from '@stylistic/core'
 import { beginWaiting } from '../domain/waiting'
 import type { AppEnv, AppState } from './app.types'
 import { copyValues, settingsFrom } from './appState.helpers'

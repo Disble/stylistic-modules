@@ -1,5 +1,5 @@
 import type { Suggestion } from './suggestion.types'
-import { AMBIGUOUS_MESSAGE } from './address.constants'
+import { AMBIGUOUS_MESSAGE } from '@stylistic/core'
 import { REASON_TEXT, UNKNOWN_APPLY_MESSAGE } from './failure.constants'
 import type { FailureCause } from './failure.types'
 

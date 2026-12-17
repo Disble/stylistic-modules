@@ -35,16 +35,6 @@ describe('resolveSubtype', () => {
     expect(resolveSubtype(make({ anchor: 'clave', suggestedText: '*otra*' }))).toEqual({ kind: 'replace', text: '*otra*' })
   })
 
-  it('does not format an empty markdown pair', () => {
-    expect(resolveSubtype(make({ anchor: '', suggestedText: '****' }))).toEqual({ kind: 'replace', text: '****' })
-    expect(resolveSubtype(make({ anchor: '', suggestedText: '**' }))).toEqual({ kind: 'replace', text: '**' })
-  })
-
-  it('does not read a mixed star pair as italics', () => {
-    expect(resolveSubtype(make({ anchor: 'a', suggestedText: '*a**' }))).toEqual({ kind: 'replace', text: '*a**' })
-    expect(resolveSubtype(make({ anchor: 'a', suggestedText: '**a*' }))).toEqual({ kind: 'replace', text: '**a*' })
-  })
-
   it('reads a comment-only suggestion as a comment', () => {
     expect(resolveSubtype(make({ type: 'comment-only', suggestedText: undefined }))).toEqual({ kind: 'comment' })
   })

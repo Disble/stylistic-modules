@@ -4,10 +4,10 @@ import { paragraphs } from '../lib/read'
 import type { Target, Change } from './domain/target.types'
 import type { Meta } from '../lib/revise.types'
 import { occurrencesMatch } from './domain/occurrences'
-import { AMBIGUOUS_MESSAGE } from './domain/address.constants'
+import { AMBIGUOUS_MESSAGE, DOCUMENT_UUID_SETTINGS_KEY, UUID_PATTERN } from '@stylistic/core'
 import { resolve } from '../lib/resolve'
 import { byWord, rewrite, newUuid } from './word.helpers'
-import { HEADING_STYLE, DOCUMENT_UUID_KEY, UUID_PATTERN, URL_WITH_SCHEME, WORD_EXTENSION, LEDGER_KEY } from './word.constants'
+import { HEADING_STYLE, URL_WITH_SCHEME, WORD_EXTENSION, LEDGER_KEY } from './word.constants'
 
 /** The target is not in the document. */
 export class TargetNotFound extends Error {
@@ -237,7 +237,7 @@ export function documentId(): Promise<string> {
       reject(new Error('Tu versión de Office no soporta la identidad persistida de documento para Stylistic.'))
       return
     }
-    const saved = settings.get(DOCUMENT_UUID_KEY)
+    const saved = settings.get(DOCUMENT_UUID_SETTINGS_KEY)
     const trimmed = typeof saved === 'string' ? saved.replace(/^\s+|\s+$/g, '') : ''
     if (UUID_PATTERN.test(trimmed)) {
       resolve(trimmed)
@@ -250,7 +250,7 @@ export function documentId(): Promise<string> {
       reject(error)
       return
     }
-    settings.set(DOCUMENT_UUID_KEY, id)
+    settings.set(DOCUMENT_UUID_SETTINGS_KEY, id)
     settings.saveAsync(function (result) {
       if (result.status === Office.AsyncResultStatus.Succeeded) resolve(id)
       else reject(new Error((result.error && result.error.message) || 'No se pudo persistir el documentUuid en la configuración del documento.'))
