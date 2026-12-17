@@ -34,6 +34,7 @@
     "verify": "bun run validate && bun run test && bun run build:module && bun run smoke:bundle"
   },
   "dependencies": {
+    "@stylistic/hub-contract": "workspace:*",
     "@fluentui/react-components": "^9.55.1",
     "@fluentui/react-icons": "^2.0.264",
     "core-js": "^3.36.0",

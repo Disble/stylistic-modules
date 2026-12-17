@@ -18,6 +18,8 @@
  */
 
 import type {
+  AnalysisPass,
+  AnalysisProgress,
   AnalysisReadiness,
   AnalysisRequest,
   AnalysisSnapshot,
@@ -116,9 +118,18 @@ export class HubAnalysisAdapter implements IAnalysisPort {
       analysisId: analysis.id,
       status: analysis.status,
       chunks: analysis.chunks.map((chunk) => this.toChunkResult(chunk)),
-      progress: analysis.progress,
+      progress: this.toProgress(analysis.progress),
       profile: analysis.profile,
     };
+  }
+
+  /**
+   * Maps the hub's progress to the domain's. The contract leaves `progress` out when
+   * nothing is running and types `pass` as a string: the waiting state ignores a pass
+   * it does not know (`isAnalysisPass`).
+   */
+  private toProgress(progress: HubAnalysis["progress"]): AnalysisProgress | null {
+    return progress ? { pass: progress.pass as AnalysisPass, section: progress.section } : null;
   }
 
   /** Maps one hub chunk back to the add-in chunk whose index is its id. */

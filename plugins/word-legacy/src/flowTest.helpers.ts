@@ -6,22 +6,14 @@ import type { Setup } from './flowTest.types'
 
 /** Builds a suggestion for the tests. */
 export function suggestion(id: string, context: string, anchor: string, suggestedText?: string): HubSuggestion {
-  const base: HubSuggestion = {
-    id: id,
-    context: context,
-    anchor: anchor,
-    justification: 'Porque sí',
-    category: 'estilo',
-    severity: 'low',
-    type: suggestedText === undefined ? 'comment-only' : 'track-change'
-  }
-  if (suggestedText !== undefined) base.suggestedText = suggestedText
-  return base
+  const base = { id: id, context: context, anchor: anchor, justification: 'Porque sí', category: 'estilo' as const, severity: 'low' as const }
+  if (suggestedText === undefined) return { ...base, type: 'comment-only' }
+  return { ...base, type: 'track-change', suggestedText: suggestedText }
 }
 
 /** Builds a hub analysis with a status. */
 export function analysis(status: HubAnalysis['status'], chunks: HubChunk[], progress: HubAnalysis['progress'] = null): HubAnalysis {
-  return { id: 'a1', documentId: 'd', status: status, chunks: chunks, progress: progress, profile: 'pending' }
+  return { id: 'a1', documentId: 'd', status: status, chunks: chunks, progress: progress, profile: 'pending', createdAt: '2026-01-01T00:00:00.000Z' }
 }
 
 /** A completed analysis with the suggestions. */
