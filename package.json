@@ -1,0 +1,8 @@
+{
+  "name": "stylistic-modules",
+  "private": true,
+  "workspaces": [
+    "plugins/*",
+    "packages/*"
+  ]
+}
