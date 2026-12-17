@@ -9,11 +9,16 @@ function viewOf(view: MarkdownView): EditorView {
 }
 
 /** The session's handle on the note shown in `view`. */
-export function handleOf(view: MarkdownView, path: string): NoteHandle {
+export function handleOf(view: MarkdownView, path: string, title: string): NoteHandle {
   const editor = view.editor
   return {
     path,
+    title,
     text: () => editor.getValue(),
+    selection: () => {
+      const text = editor.getSelection()
+      return text ? { from: editor.posToOffset(editor.getCursor('from')), text } : undefined
+    },
     replace: (from, to, text) => editor.replaceRange(text, editor.offsetToPos(from), editor.offsetToPos(to)),
     markRange: (id) => markRangeOf(viewOf(view).state, id),
     setMarks: (marks) => putMarks(viewOf(view), marks),

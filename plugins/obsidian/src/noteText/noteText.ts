@@ -13,7 +13,7 @@ export function analysisTextOf(text: string): NoteAnalysisText {
 export function locateInNote(text: string, suggestions: ReadonlyArray<AddressableSuggestion>): NoteOutcome[] {
   const { analysis, starts } = analysisTextOf(text)
   return addressText(analysis, suggestions).map((outcome): NoteOutcome => {
-    if (!outcome.placed) return { placed: false, reason: outcome.reason, message: outcome.message }
+    if (!outcome.placed) return { placed: false, reason: outcome.reason, message: outcome.message, ...(outcome.stage ? { stage: outcome.stage } : {}) }
     const paragraph = analysis.paragraphs[outcome.paragraph]
     const lineStart = starts[outcome.paragraph]
     if (!paragraph || lineStart === undefined) throw new Error('paragraph index out of range')

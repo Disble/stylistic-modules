@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import { NOT_FOUND_MESSAGE } from '@stylistic/core'
 import { PARAGRAPH_CHANGED_MESSAGE } from '@stylistic/design'
-import { acceptCard, discardCard, rejectCard, restoreReview, startReview } from './review'
+import { acceptCard, discardCards, keptOutside, rejectCard, restoreCards, restoreReview, startReview, startSelectionReview } from './review'
 
 /** A note of two paragraphs. */
 const NOTE = 'El viaje fue largo y cansado.\n\nLlegamos tarde a la estación.\n'
@@ -23,11 +23,16 @@ describe('startReview', () => {
   it('keeps a located suggestion pending with its mark and shows one that cannot be located as not applied with the existing reason', () => {
     const { review, marks } = startReview('doc-1', SUGGESTIONS, NOTE)
     expect(review.cards.map((card) => card.status)).toEqual(['pending', 'pending', 'not-applied'])
-    expect(review.cards[2]?.failure).toEqual({ reason: 'not-found', message: NOT_FOUND_MESSAGE })
+    expect(review.cards[2]?.failure).toEqual({ reason: 'not-found', message: NOT_FOUND_MESSAGE, stage: 'context' })
     expect(marks).toEqual([
       { id: 'a', from: NOTE.indexOf('largo'), to: NOTE.indexOf('largo') + 5 },
       { id: 'b', from: NOTE.indexOf('tarde'), to: NOTE.indexOf('tarde') + 5 }
     ])
+  })
+
+  it('keeps the severity the hub gave each suggestion', () => {
+    const { review } = startReview('doc-1', [{ ...change('a', 'El viaje fue largo', 'largo', 'extenso'), severity: 'high' }], NOTE)
+    expect(review.cards[0]?.severity).toBe('high')
   })
 })
 
@@ -42,6 +47,16 @@ describe('acceptCard', () => {
     expect(stale.replacement).toBeUndefined()
     expect(stale.review.cards[0]?.status).toBe('not-applied')
     expect(stale.review.cards[0]?.failure?.message).toBe(PARAGRAPH_CHANGED_MESSAGE)
+  })
+})
+
+describe('acceptCard on a comment', () => {
+  it('marks a comment-only card as understood without touching the text', () => {
+    const comment: HubSuggestion = { id: 'k', context: 'El viaje fue largo', anchor: 'largo', justification: 'Ojo.', category: 'estilo', severity: 'low', type: 'comment-only' }
+    const { review } = startReview('doc-1', [comment], NOTE)
+    const understood = acceptCard(review, 'k', 'largo')
+    expect(understood.replacement).toBeUndefined()
+    expect(understood.review.cards[0]?.status).toBe('accepted')
   })
 })
 
@@ -72,16 +87,62 @@ describe('restoreReview', () => {
   })
 })
 
-describe('discardCard', () => {
-  it('removes a not-applied card from the review and leaves every other card, pending ones included', () => {
+describe('discardCards', () => {
+  it('removes the not-applied cards asked for and says where each one was, leaving every other card, pending ones included', () => {
     const { review } = startReview('doc-1', SUGGESTIONS, NOTE)
-    const discarded = discardCard(review, 'c')
-    expect(discarded.cards.map((card) => card.id)).toEqual(['a', 'b'])
-    expect(discarded.documentId).toBe('doc-1')
+    const { review: after, removed } = discardCards(review, ['c', 'a'])
+    expect(after.cards.map((card) => card.id)).toEqual(['a', 'b'])
+    expect(after.documentId).toBe('doc-1')
+    expect(removed.map((found) => [found.card.id, found.index])).toEqual([['c', 2]])
   })
 
-  it('does not remove a card that is not not-applied', () => {
+  it('removes nothing from a review whose cards are not not-applied', () => {
     const { review } = startReview('doc-1', SUGGESTIONS, NOTE)
-    expect(discardCard(review, 'a')).toEqual(review)
+    expect(discardCards(review, ['a'])).toEqual({ review, removed: [] })
+  })
+})
+
+describe('restoreCards', () => {
+  it('puts the discarded cards back where they were and does not repeat a card that is already there', () => {
+    const { review } = startReview('doc-1', [SUGGESTIONS[2] as HubSuggestion, SUGGESTIONS[0] as HubSuggestion, change('d', 'El tren no llegó', 'llegó', 'vino')], NOTE)
+    const { review: after, removed } = discardCards(review, ['c', 'd'])
+    expect(after.cards.map((card) => card.id)).toEqual(['a'])
+    expect(restoreCards(after, removed).cards.map((card) => card.id)).toEqual(['c', 'a', 'd'])
+    expect(restoreCards(review, removed).cards.map((card) => card.id)).toEqual(['c', 'a', 'd'])
+  })
+})
+
+describe('startSelectionReview', () => {
+  const start = NOTE.indexOf('Llegamos')
+  const selection = { from: start, text: 'Llegamos tarde a la estación.' }
+
+  it('places the suggestions in the selected text at the note offsets and keeps the given cards with their marks first', () => {
+    const earlier = startReview('doc-1', [SUGGESTIONS[0] as HubSuggestion], NOTE)
+    const kept = earlier.review.cards.map((card) => ({ card, range: { from: NOTE.indexOf('largo'), to: NOTE.indexOf('largo') + 5 } }))
+    const { review, marks } = startSelectionReview('doc-1', [SUGGESTIONS[1] as HubSuggestion, SUGGESTIONS[2] as HubSuggestion], selection, kept)
+    expect(review.documentId).toBe('doc-1')
+    expect(review.cards.map((card) => [card.id, card.status])).toEqual([['a', 'pending'], ['b', 'pending'], ['c', 'not-applied']])
+    expect(review.cards[1]?.original).toBe('tarde')
+    expect(marks).toEqual([
+      { id: 'a', from: NOTE.indexOf('largo'), to: NOTE.indexOf('largo') + 5 },
+      { id: 'b', from: NOTE.indexOf('tarde'), to: NOTE.indexOf('tarde') + 5 }
+    ])
+  })
+})
+
+describe('keptOutside', () => {
+  it('keeps the pending cards whose mark lies outside the selection and drops every other card', () => {
+    const { review } = startReview('doc-1', SUGGESTIONS, NOTE)
+    const settled = rejectCard(review, 'b')
+    const ranges: Record<string, { from: number; to: number }> = {
+      a: { from: NOTE.indexOf('largo'), to: NOTE.indexOf('largo') + 5 },
+      b: { from: NOTE.indexOf('tarde'), to: NOTE.indexOf('tarde') + 5 }
+    }
+    const selection = { from: NOTE.indexOf('Llegamos'), text: 'Llegamos tarde a la estación.' }
+    const kept = keptOutside(settled, (id) => ranges[id], selection)
+    expect(kept.map((found) => found.card.id)).toEqual(['a'])
+    expect(kept[0]?.range).toEqual(ranges['a'])
+    expect(keptOutside(undefined, () => undefined, selection)).toEqual([])
+    expect(keptOutside(review, (id) => ranges[id], { from: 0, text: NOTE }).map((found) => found.card.id)).toEqual([])
   })
 })

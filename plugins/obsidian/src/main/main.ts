@@ -1,12 +1,16 @@
-import { MarkdownView, Plugin } from 'obsidian'
+import { MarkdownView, Plugin, TFile, apiVersion } from 'obsidian'
 import { DEFAULT_PROFILE } from '@stylistic/core'
 import type { AnalysisProfileId } from '@stylistic/core'
 import type { Hub } from '@stylistic/hub-client'
-import { analyseNote } from '../analysis/analysis'
+import { analyseNote, resumeAnalysis } from '../analysis/analysis'
+import type { AnalysisDeps } from '../analysis/analysis.types'
+import { createFailureReporter } from '../diagnostics/diagnostics'
 import { marksField } from '../editorMarks/editorMarks.constants'
+import { selectionWatcher } from '../editorSelection/editorSelection'
 import { MISSING_TOKEN_MESSAGE } from '../hubAccess/hubAccess.constants'
 import { hubFor, sendWithObsidian } from '../hubAccess/hubAccess'
 import type { RequestFn } from '../hubAccess/hubAccess.types'
+import { createFeedback } from '../feedback/feedback'
 import { createNotes } from '../notes/notes'
 import { COMMAND_NAME, PANE_VIEW_TYPE, RIBBON_TITLE, PANE_ICON } from '../pane/pane.constants'
 import { StylisticPane } from '../pane/pane'
@@ -42,16 +46,31 @@ export default class StylisticPlugin extends Plugin {
     this.session = createSession({
       note: () => notes.current(),
       store: this.store,
-      analyse: async (input) => {
-        const hub = this.hub()
-        return hub ? analyseNote({ hub, wait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)) }, input) : { ok: false, message: MISSING_TOKEN_MESSAGE }
+      analyse: async (input, cancelled) => {
+        const deps = this.analysisDeps(cancelled)
+        return deps ? analyseNote(deps, input) : { ok: false, message: MISSING_TOKEN_MESSAGE }
       },
+      resume: async (analysisId, cancelled) => {
+        const deps = this.analysisDeps(cancelled)
+        return deps ? resumeAnalysis(deps, analysisId) : { ok: false, message: MISSING_TOKEN_MESSAGE }
+      },
+      reportFailures: createFailureReporter({
+        hub: () => this.hub(),
+        enabled: () => this.store.loadReportFailures(),
+        host: { addinVersion: this.manifest.version, platform: 'Obsidian', version: apiVersion }
+      }),
       profile: () => this.profile,
       newId: () => crypto.randomUUID(),
+      later: (run, ms) => {
+        const timer = window.setTimeout(run, ms)
+        return () => window.clearTimeout(timer)
+      },
+      feedback: createFeedback(() => this.hub(), (message) => console.error(message)),
       hasToken: () => this.token !== ''
     })
 
     this.registerEditorExtension(marksField)
+    this.registerEditorExtension(selectionWatcher(() => this.session.selectionChanged()))
     this.registerView(PANE_VIEW_TYPE, (leaf) => new StylisticPane(leaf, this.session))
     this.addRibbonIcon(PANE_ICON, RIBBON_TITLE, () => void this.openPane())
     this.addCommand({ id: OPEN_PANE_COMMAND_ID, name: COMMAND_NAME, callback: () => void this.openPane() })
@@ -64,6 +83,7 @@ export default class StylisticPlugin extends Plugin {
     }
     this.registerEvent(this.app.workspace.on('file-open', show))
     this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.app.workspace.getActiveViewOfType(MarkdownView) && show()))
+    this.registerEvent(this.app.vault.on('rename', (file, oldPath) => file instanceof TFile && void this.session.renamed(oldPath, file.path)))
     this.app.workspace.onLayoutReady(show)
   }
 
@@ -82,6 +102,11 @@ export default class StylisticPlugin extends Plugin {
 
   private hub(): Hub | undefined {
     return this.token ? hubFor(this.token, (request) => this.request(request)) : undefined
+  }
+
+  private analysisDeps(cancelled: () => boolean): AnalysisDeps | undefined {
+    const hub = this.hub()
+    return hub ? { hub, cancelled, wait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)) } : undefined
   }
 
   private async openPane(): Promise<void> {

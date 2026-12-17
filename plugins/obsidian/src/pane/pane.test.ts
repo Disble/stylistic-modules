@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MISSING_TOKEN_MESSAGE } from '../hubAccess/hubAccess.constants'
 import type { Card } from '../review/review.types'
-import { categoryLabel, groupCards, noticeOf } from './pane.helpers'
+import { categoryLabel, groupCards, isFinished, noticeOf } from './pane.helpers'
 
 /** A card in the given status. */
 function card(id: string, status: Card['status']): Card {
@@ -28,5 +28,13 @@ describe('groupCards', () => {
 describe('categoryLabel', () => {
   it('gives the key back when the category is not a known one', () => {
     expect(categoryLabel('desconocida')).toBe('desconocida')
+  })
+})
+
+describe('isFinished', () => {
+  it('is true once there are cards and none waits for the author, even if some were not applied', () => {
+    expect(isFinished([card('a', 'accepted'), card('b', 'rejected'), card('c', 'not-applied')])).toBe(true)
+    expect(isFinished([card('a', 'accepted'), card('b', 'pending')])).toBe(false)
+    expect(isFinished([])).toBe(false)
   })
 })

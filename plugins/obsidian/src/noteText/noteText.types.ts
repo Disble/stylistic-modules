@@ -25,6 +25,8 @@ interface NoteRefused {
   placed: false
   reason: string
   message: string
+  /** Which search failed to find the text, when the addressing says. */
+  stage?: 'context' | 'anchor'
 }
 
 /** The outcome of locating one suggestion in a note: placed with its range, or refused with a reason. */

@@ -11,14 +11,18 @@ export function toCard(suggestion: HubSuggestion): Card {
     context: suggestion.context,
     anchor: suggestion.anchor,
     justification: suggestion.justification,
+    severity: suggestion.severity,
     status: 'pending'
   }
   if (suggestion.type === 'track-change') card.proposed = suggestion.suggestedText
   return card
 }
 
-/** Locates the cards in `text`: the located ones stay as they are with their mark, the rest become not applied. */
-export function place(cards: Card[], text: string): { cards: Card[]; marks: Mark[] } {
+/**
+ * Locates the cards in `text`: the located ones stay as they are with their mark, the rest become not applied.
+ * `offset` is where `text` starts in the note, so the marks are in the note's offsets.
+ */
+export function place(cards: Card[], text: string, offset = 0): { cards: Card[]; marks: Mark[] } {
   const outcomes = locateInNote(text, cards.map((card) => ({ context: card.context, anchor: card.anchor, type: card.type, suggestedText: card.proposed })))
   const marks: Mark[] = []
   const placed = cards.map((card, index): Card => {
@@ -26,9 +30,9 @@ export function place(cards: Card[], text: string): { cards: Card[]; marks: Mark
     if (!outcome || !outcome.placed) {
       const rest = { ...card }
       delete rest.original
-      return { ...rest, status: 'not-applied', failure: { reason: outcome?.reason ?? 'not-found', message: outcome?.message ?? '' } }
+      return { ...rest, status: 'not-applied', failure: { reason: outcome?.reason ?? 'not-found', message: outcome?.message ?? '', ...(outcome?.stage ? { stage: outcome.stage } : {}) } }
     }
-    marks.push({ id: card.id, from: outcome.from, to: outcome.to })
+    marks.push({ id: card.id, from: offset + outcome.from, to: offset + outcome.to })
     return { ...card, original: text.slice(outcome.from, outcome.to) }
   })
   return { cards: placed, marks }

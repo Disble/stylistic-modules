@@ -1,0 +1,44 @@
+# Stylistic for Obsidian
+
+Reviews the note open in the editor against Stylistic Hub and lets the author accept or reject each suggestion. One note at
+a time: the plugin never reads folders or other notes. A suggestion is a highlight in the editor and a card in the side
+pane; the note's file changes only when the author accepts one. Every text the author sees is Spanish and comes from
+`@stylistic/design` where the Word add-in already shows the same thing.
+
+## What the author can do
+
+| In the pane | Word add-in equivalent |
+| --- | --- |
+| **Analizar y sugerir** analyses the whole note, or only the text selected in the editor. The pane shows "Selección activa · N caracteres" while something is selected. A selection analysis replaces the cards inside the selection and keeps the pending cards outside it. | Analyse the document or the selection |
+| **Cancelar** during an analysis, with a confirmation; the hub is told to cancel it. | Cancel on the waiting screen |
+| Cards with category, severity, original and proposed text, and the hub's justification. Click a pending card to scroll to its highlight. | Result cards |
+| **Aceptar** / **Rechazar** (**Entendido** / **Ignorar** for a comment-only suggestion). | Same buttons |
+| The speech-bubble button of a pending card opens an optional comment. It is sent to the hub with the accept or reject (`POST /feedback`), only when the accept applied or the reject happened. | Feedback on a suggestion |
+| Chips filter the cards by severity (Alta, Media, Baja) or outcome (Aceptadas, Rechazadas, No aplicadas); a chip shows only while it has cards. A new analysis goes back to **Todas**. | Summary chips |
+| **Descartar** on a card that could not be placed, and **Descartar todas** on the "No aplicadas" group. Both offer **Deshacer** for six seconds. | Discard and discard all |
+| When an analysis fails the pane shows the title, the cause and a retry button: **Reintentar análisis** sends the note again, **Reintentar consulta** only reads again the analysis the hub already holds. | Analysis error screen |
+| Suggestions that could not be placed in the note are reported to the hub's diagnostics log (`POST /diagnostics/apply-failures`) unless the author turns the switch off in the plugin settings. On by default, as in Word. | Apply-failure reporting |
+| Renaming a note keeps its saved review. The note's name is sent to the hub with the analysis. | Document title |
+| **Revisión terminada** and **Cerrar revisión** once no card is pending: closing erases the cards of the note. | Close review |
+| Settings: analysis profile, correction instructions (kept by the hub) and the failure-reporting switch. | Settings |
+
+## Left out on purpose
+
+These belong to Word and have no meaning in a note: the Office ribbon and task-pane registration, the document custom XML
+that keeps the review, tracked changes and Word comments (and their switch), the clean-up of Stylistic comments, the
+"disable Track Changes" call to action, the green "changes marked in your document" strip and the review-progress summary
+(both talk about changes applied as tracked changes), and the animated waiting screen.
+
+## Where things live
+
+Each mini module is a folder (`x/x.ts`, `x/x.constants.ts`, `x/x.helpers.ts`, `x/x.types.ts`, `x/x.test.ts`). Plain modules
+carry the behaviour and are tested directly: `review` (card state changes), `filters`, `analysis`, `diagnostics`,
+`feedback`, `session` (ties the review of the open note to its editor), `store` and `reviewsFile` (the plugin's own files,
+`reviews.json` and `preferences.json`), `noteText`. Obsidian-facing adapters stay thin and untested: `pane`, `notes`,
+`editorMarks`, `editorSelection`, `closeReviewModal`, `settingsTab`, `main`. Every hub call goes through `hubAccess`
+(Obsidian's `requestUrl`, the only transport that reaches the hub). The scopes the module asks for are in
+`stylisticModule.requires.scopes` of `package.json`: status, analyses, diagnostics, feedback, preferences.
+
+## Checks
+
+`bun run verify` (type check, tests, build), `bun run lint`, and `dharness check` with the files staged.

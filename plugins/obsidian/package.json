@@ -38,6 +38,8 @@
       "scopes": [
         "status",
         "analyses",
+        "diagnostics",
+        "feedback",
         "preferences"
       ]
     },

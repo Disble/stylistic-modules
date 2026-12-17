@@ -27,3 +27,11 @@ export function getReview(file: ReviewsFile, path: string): Review | undefined {
 export function putReview(file: ReviewsFile, path: string, review: Review): ReviewsFile {
   return { notes: { ...file.notes, [path]: review } }
 }
+
+/** Moves the saved review of the note at `from` to `to`; without a review at `from` nothing changes. */
+export function moveReview(file: ReviewsFile, from: string, to: string): ReviewsFile {
+  const review = file.notes[from]
+  if (!review) return file
+  const rest = Object.fromEntries(Object.entries(file.notes).filter(([path]) => path !== from))
+  return { notes: { ...rest, [to]: review } }
+}

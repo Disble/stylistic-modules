@@ -17,7 +17,7 @@ export function createNotes(app: App) {
     current(): NoteHandle | undefined {
       const open = app.workspace.getLeavesOfType('markdown').map((leaf) => leaf.view as MarkdownView)
       const view = pickView(last, open)
-      return view?.file ? handleOf(view, view.file.path) : undefined
+      return view?.file ? handleOf(view, view.file.path, view.file.basename) : undefined
     }
   }
 }

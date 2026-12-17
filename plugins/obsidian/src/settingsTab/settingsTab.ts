@@ -9,6 +9,7 @@ import {
   SETTINGS_SAVED_MESSAGE
 } from '@stylistic/design'
 import { MISSING_TOKEN_MESSAGE } from '../hubAccess/hubAccess.constants'
+import { REPORT_FAILURES_COPY } from './settingsTab.constants'
 import { normalizeInstructions, saveFailureMessage } from './settingsTab.helpers'
 import type { SettingsHost } from './settingsTab.types'
 
@@ -28,6 +29,11 @@ export class StylisticSettingTab extends PluginSettingTab {
         this.host.setProfile(value as AnalysisProfileId)
         await this.host.store.saveProfile(this.host.profile())
       })
+    })
+
+    new Setting(containerEl).setName(REPORT_FAILURES_COPY.label).setDesc(REPORT_FAILURES_COPY.description).addToggle((toggle) => {
+      void this.host.store.loadReportFailures().then((enabled) => toggle.setValue(enabled))
+      toggle.onChange((enabled) => this.host.store.saveReportFailures(enabled))
     })
 
     let draft = ''

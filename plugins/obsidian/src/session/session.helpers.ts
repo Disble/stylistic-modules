@@ -1,0 +1,31 @@
+import { startReview, startSelectionReview } from '../review/review'
+import type { Placement, Review, Selection } from '../review/review.types'
+import type { HubSuggestion } from '@stylistic/hub-contract'
+import type { NoteHandle } from './session.types'
+
+/** Whether card `id` of the review still waits for the author. */
+export function isPending(review: Review, id: string): boolean {
+  return review.cards.some((card) => card.id === id && card.status === 'pending')
+}
+
+/** Whether card `id` of the review was accepted. */
+export function isAccepted(review: Review, id: string): boolean {
+  return review.cards.some((card) => card.id === id && card.status === 'accepted')
+}
+
+/** What the editor reads where the mark of card `id` sits now; undefined when the note is not shown or the mark is gone. */
+export function markedText(note: NoteHandle | undefined, id: string): { range: { from: number; to: number }; text: string } | undefined {
+  const range = note?.markRange(id)
+  return note && range ? { range, text: note.text().slice(range.from, range.to) } : undefined
+}
+
+/** Writes the replacement over the marked range, when there is one, and takes the mark off the editor. */
+export function settleMark(note: NoteHandle | undefined, marked: ReturnType<typeof markedText>, id: string, replacement: string | undefined): void {
+  if (note && marked && replacement !== undefined) note.replace(marked.range.from, marked.range.to, replacement)
+  note?.removeMark(id)
+}
+
+/** The review of the note's text, or of the selection when the analysis covered one, with the cards outside it kept. */
+export function placeSuggestions(documentId: string, suggestions: ReadonlyArray<HubSuggestion>, note: NoteHandle, selection: Selection | undefined, kept: Parameters<typeof startSelectionReview>[3]): Placement {
+  return selection ? startSelectionReview(documentId, suggestions, selection, kept) : startReview(documentId, suggestions, note.text())
+}

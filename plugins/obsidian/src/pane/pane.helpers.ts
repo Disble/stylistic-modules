@@ -20,3 +20,8 @@ export function groupCards(cards: Card[]): { active: Card[]; processed: Card[]; 
 export function noticeOf(message: string | undefined, tokenMissing: boolean): string | undefined {
   return message ?? (tokenMissing ? MISSING_TOKEN_MESSAGE : undefined)
 }
+
+/** Whether the author has nothing left to review: there are cards and none is pending. Cards that were not applied do not count. */
+export function isFinished(cards: Card[]): boolean {
+  return cards.length > 0 && cards.every((card) => card.status !== 'pending')
+}
