@@ -4,10 +4,4 @@
  * @module HubAnalysisAdapter.types
  */
 
-export type {
-  HubAnalysis,
-  HubAnalysisRequestBody,
-  HubChunk,
-  HubStatus,
-  HubSuggestion,
-} from "@stylistic/hub-contract";
+export type { HubAnalysis, HubChunk, HubSuggestion } from "@stylistic/hub-contract";

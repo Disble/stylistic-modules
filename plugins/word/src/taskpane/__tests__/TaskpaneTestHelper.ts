@@ -29,7 +29,6 @@ const hoistedTaskpaneMocks = vi.hoisted(() => ({
   disableTrackChanges: vi.fn<() => Promise<void>>(),
   navigateToText: vi.fn<(target: Suggestion | string) => Promise<SuggestionNavigationResult>>(),
   hubAnalysisAdapterConstructor: vi.fn(),
-  retryDecoratorConstructor: vi.fn(),
   feedbackSendFeedback: vi.fn<(payload: any) => Promise<void>>(),
   reportApplyFailure: vi.fn<(report: any) => Promise<void>>(),
   getDocumentUuid: vi.fn<() => Promise<string>>(),
@@ -176,21 +175,8 @@ vi.mock("../../adapters/word/ledger/WordPendingSuggestionArtifactsAdapter", () =
 
 vi.mock("../../adapters/hub/HubAnalysisAdapter", () => ({
   HubAnalysisAdapter: class {
-    constructor() {
-      hoistedTaskpaneMocks.hubAnalysisAdapterConstructor();
-    }
-
-    /** Keeps mock shape explicit and avoids constructor-only class lint issues. */
-    ping(): number {
-      return 0;
-    }
-  },
-}));
-
-vi.mock("../../adapters/RetryAnalysisDecorator", () => ({
-  RetryAnalysisDecorator: class {
     constructor(...args: unknown[]) {
-      hoistedTaskpaneMocks.retryDecoratorConstructor(...args);
+      hoistedTaskpaneMocks.hubAnalysisAdapterConstructor(...args);
     }
 
     cancelAnalysis(analysisId: string) {

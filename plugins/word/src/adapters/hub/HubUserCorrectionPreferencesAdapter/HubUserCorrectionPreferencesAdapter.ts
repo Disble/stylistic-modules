@@ -1,28 +1,26 @@
 /* global console */
 
+import type { Hub } from "@stylistic/hub-client";
 import type { IUserCorrectionPreferencesPort } from "../../../domain/ports";
 import type { UserCorrectionPreferences } from "../../../domain/user-preferences/UserCorrectionPreferences.types";
 import { UserCorrectionPreferencesError } from "../../../domain/user-preferences/UserCorrectionPreferencesError";
-import type { HttpClient } from "../../../infrastructure/http/HttpClient";
-import { HttpError } from "../../../infrastructure/http/HttpError";
-import { HUB_PREFERENCES_PATH } from "./HubUserCorrectionPreferencesAdapter.constants";
-import { readHubErrorDetail } from "../HubProblemParser.helpers";
+import { readHubErrorDetail, readHubErrorStatus } from "../HubErrorParser.helpers";
 
 /**
  * Hub-backed implementation of {@link IUserCorrectionPreferencesPort}
  * (`GET`/`PUT /preferences` on Stylistic Hub API v1).
  *
- * Owns the translation between transport-level signals (HTTP status, fetch
- * rejections) and domain-meaningful failure reasons. The presentation layer
- * never sees raw `HttpError` instances — only typed
+ * Owns the translation between transport-level signals (the status a hub
+ * refusal carries, fetch rejections) and domain-meaningful failure reasons.
+ * The presentation layer never sees raw hub errors — only typed
  * {@link UserCorrectionPreferencesError} values.
  */
 export class HubUserCorrectionPreferencesAdapter implements IUserCorrectionPreferencesPort {
-  constructor(private readonly httpClient: HttpClient) {}
+  constructor(private readonly hub: Hub) {}
 
   async load(): Promise<UserCorrectionPreferences> {
     try {
-      return await this.httpClient.get<UserCorrectionPreferences>(HUB_PREFERENCES_PATH);
+      return await this.hub.preferences();
     } catch (error) {
       throw this.toDomainError(error);
     }
@@ -30,28 +28,21 @@ export class HubUserCorrectionPreferencesAdapter implements IUserCorrectionPrefe
 
   async save(correctionInstructions: string | null): Promise<UserCorrectionPreferences> {
     try {
-      return await this.httpClient.put<UserCorrectionPreferences>(HUB_PREFERENCES_PATH, {
-        correctionInstructions,
-      });
+      return await this.hub.savePreferences(correctionInstructions);
     } catch (error) {
       throw this.toDomainError(error);
     }
   }
 
   private toDomainError(error: unknown): UserCorrectionPreferencesError {
-    if (error instanceof UserCorrectionPreferencesError) {
-      return error;
-    }
-    if (error instanceof HttpError) {
-      console.error(
-        `🔴 [UserCorrectionPreferencesAdapter] HTTP ${error.status} ${error.statusText} — body:`,
-        error.body
-      );
+    const status = readHubErrorStatus(error);
+    if (status !== undefined) {
+      console.error(`🔴 [UserCorrectionPreferencesAdapter] HTTP ${status}:`, error);
       const detail = readHubErrorDetail(error);
-      if (error.status === 401) {
+      if (status === 401) {
         return new UserCorrectionPreferencesError("unauthenticated", detail);
       }
-      if (error.status === 400) {
+      if (status === 400) {
         return new UserCorrectionPreferencesError("invalid-request", detail);
       }
       return new UserCorrectionPreferencesError("unknown", detail);

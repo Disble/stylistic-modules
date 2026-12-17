@@ -33,6 +33,7 @@
       "dependencies": {
         "@fluentui/react-components": "^9.55.1",
         "@fluentui/react-icons": "^2.0.264",
+        "@stylistic/hub-client": "workspace:*",
         "@stylistic/hub-contract": "workspace:*",
         "core-js": "^3.36.0",
         "es6-promise": "^4.2.8",

@@ -1,5 +1,3 @@
-/* global console */
-
 /**
  * Hub Apply Failure Diagnostics Adapter — implements
  * `IApplyFailureDiagnosticsPort` against Stylistic Hub API v1.
@@ -8,44 +6,36 @@
  * `POST /diagnostics/apply-failures`. The hub answers `202` whether its log
  * is switched on or off, and joins the suggestion it already stored.
  * Fire-and-forget: every failure, including a `404` from a hub without the
- * route, is logged and swallowed.
+ * route, is swallowed by the hub client.
  *
  * @module HubApplyFailureDiagnosticsAdapter
  */
 
+import type { Hub } from "@stylistic/hub-client";
 import type { ApplyFailureReport } from "../../../domain/DocumentApplication.types";
 import type { IApplyFailureDiagnosticsPort } from "../../../domain/ports";
-import type { HttpClient } from "../../../infrastructure/http/HttpClient";
 import {
   APPLY_FAILURE_APPLIED_BEFORE_MAX_COUNT,
   APPLY_FAILURE_LABEL_MAX_LENGTH,
   APPLY_FAILURE_MESSAGE_MAX_LENGTH,
   APPLY_FAILURE_UNKNOWN_LABEL,
-  APPLY_FAILURES_ROUTE,
 } from "./HubApplyFailureDiagnosticsAdapter.constants";
 import type {
   ApplyFailureHostInfo,
   ApplyFailureRequestBody,
   ApplyFailureRuntimeInfo,
 } from "./HubApplyFailureDiagnosticsAdapter.types";
-import { readHubErrorDetail } from "../HubProblemParser.helpers";
 
 /** Sends non-blocking apply-failure reports to the hub's diagnostics log. */
 export class HubApplyFailureDiagnosticsAdapter implements IApplyFailureDiagnosticsPort {
   constructor(
-    private readonly http: HttpClient,
+    private readonly hub: Hub,
     private readonly runtimeInfo: ApplyFailureRuntimeInfo
   ) {}
 
   /** Reports one not-found suggestion. Never throws. */
   async reportApplyFailure(report: ApplyFailureReport): Promise<void> {
-    try {
-      await this.http.post(APPLY_FAILURES_ROUTE, this.buildBody(report));
-    } catch (error) {
-      console.error(
-        `[HubApplyFailureDiagnosticsAdapter] Apply failure not reported: ${readHubErrorDetail(error)}`
-      );
-    }
+    await this.hub.reportApplyFailure(this.buildBody(report));
   }
 
   /** Maps a domain report to the hub body, within the contract's limits. */

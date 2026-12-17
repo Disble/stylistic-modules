@@ -1,33 +1,18 @@
-/* global RequestInit */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { AnalysisRequestError } from "../../../../domain/analysis/AnalysisRequestError";
 import type { AnalysisRequest } from "../../../../domain/analysis/Analysis.types";
-import { HttpClient } from "../../../../infrastructure/http/HttpClient";
 import { HubAnalysisAdapter } from "../HubAnalysisAdapter";
+import {
+  BASE_URL,
+  TOKEN,
+  createFakeHub,
+  jsonReply,
+  problemReply,
+} from "../../__tests__/HubTransportTestHelper";
+import type { FakeHub, Reply } from "../../__tests__/HubTransportTestHelper";
 
-/** Fetch stub shape that records each request the adapter makes. */
-type FetchMock = ReturnType<typeof vi.fn> & typeof fetch;
-
-/** Hub API v1 base URL the adapter under test targets. */
-const BASE_URL = "https://localhost:3000/api/v1";
 /** Document identifier used in every request and route. */
 const DOCUMENT_UUID = "11111111-1111-4111-8111-111111111111";
-
-/** Builds a JSON hub response with the given status and body. */
-function jsonResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-}
-
-/** Builds an RFC 9457 problem response like the hub's refusals. */
-function problemResponse(status: number, code: string, detail: string): Response {
-  return new Response(JSON.stringify({ type: "about:blank", title: code, status, detail, code }), {
-    status,
-    headers: { "content-type": "application/problem+json" },
-  });
-}
 
 /** Builds a hub analysis resource, with fields overridable per test. */
 function hubAnalysis(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -90,46 +75,37 @@ function makeRequest(): AnalysisRequest {
 }
 
 describe("HubAnalysisAdapter", () => {
-  let fetchImpl: FetchMock;
+  let fake: FakeHub;
   let adapter: HubAnalysisAdapter;
 
-  beforeEach(() => {
-    fetchImpl = vi.fn() as unknown as FetchMock;
-    adapter = new HubAnalysisAdapter(
-      new HttpClient({ baseUrl: BASE_URL, fetchImpl, getAuthToken: () => "hub-token" })
-    );
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    vi.spyOn(console, "error").mockImplementation(() => {});
-  });
+  /** Builds the adapter over a hub whose transport answers `replies` in order. */
+  function arrange(...replies: Reply[]): void {
+    fake = createFakeHub(replies);
+    adapter = new HubAnalysisAdapter(fake.hub);
+  }
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  function lastCall(): { url: string; init: RequestInit } {
-    const [url, init] = fetchImpl.mock.calls[fetchImpl.mock.calls.length - 1] as [
-      string,
-      RequestInit,
-    ];
-    return { url, init };
+  function lastCall(): { url: string; method: string; body: unknown } {
+    const request = fake.requests[fake.requests.length - 1];
+    return {
+      url: request.url,
+      method: request.method,
+      body: request.body === undefined ? undefined : JSON.parse(request.body),
+    };
   }
 
   describe("getReadiness", () => {
     it("reports ready when the hub can analyze", async () => {
-      fetchImpl.mockResolvedValueOnce(
-        jsonResponse(200, { version: "0.0.1", analysis: { ready: true } })
-      );
+      arrange(jsonReply(200, { version: "0.0.1", analysis: { ready: true } }));
 
       await expect(adapter.getReadiness()).resolves.toEqual({ ready: true });
-      const { url, init } = lastCall();
-      expect(url).toBe(`${BASE_URL}/status`);
-      expect(init.method).toBe("GET");
-      expect(new Headers(init.headers).get("Authorization")).toBe("Bearer hub-token");
+      expect(lastCall().url).toBe(`${BASE_URL}/status`);
+      expect(lastCall().method).toBe("GET");
+      expect(fake.requests[0].headers.Authorization).toBe(`Bearer ${TOKEN}`);
     });
 
     it("passes on the hub's reason when it cannot analyze", async () => {
-      fetchImpl.mockResolvedValueOnce(
-        jsonResponse(200, {
+      arrange(
+        jsonReply(200, {
           version: "0.0.1",
           analysis: { ready: false, reason: "Choose a provider and a model in the hub." },
         })
@@ -142,7 +118,7 @@ describe("HubAnalysisAdapter", () => {
     });
 
     it("reports not ready with the problem detail when the hub refuses", async () => {
-      fetchImpl.mockResolvedValueOnce(problemResponse(401, "unauthorized", "Missing token"));
+      arrange(problemReply(401, "unauthorized", "Missing token"));
 
       await expect(adapter.getReadiness()).resolves.toEqual({
         ready: false,
@@ -151,7 +127,7 @@ describe("HubAnalysisAdapter", () => {
     });
 
     it("reports not ready when the hub is unreachable", async () => {
-      fetchImpl.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      arrange(new TypeError("Failed to fetch"));
 
       await expect(adapter.getReadiness()).resolves.toEqual({
         ready: false,
@@ -162,14 +138,13 @@ describe("HubAnalysisAdapter", () => {
 
   describe("startAnalysis", () => {
     it("posts every chunk with its index as id and maps the hub analysis", async () => {
-      fetchImpl.mockResolvedValueOnce(jsonResponse(202, hubAnalysis({ status: "partial" })));
+      arrange(jsonReply(202, hubAnalysis({ status: "partial" })));
 
       const snapshot = await adapter.startAnalysis(makeRequest());
 
-      const { url, init } = lastCall();
-      expect(url).toBe(`${BASE_URL}/documents/${DOCUMENT_UUID}/analyses`);
-      expect(init.method).toBe("POST");
-      expect(JSON.parse(init.body as string)).toEqual({
+      expect(lastCall().url).toBe(`${BASE_URL}/documents/${DOCUMENT_UUID}/analyses`);
+      expect(lastCall().method).toBe("POST");
+      expect(lastCall().body).toEqual({
         genre: "narrativa-literaria",
         chunks: [
           { id: "0", text: "Era una vez un texto." },
@@ -220,18 +195,17 @@ describe("HubAnalysisAdapter", () => {
     });
 
     it("sends the document title to a hub that accepts it, after reading the hub's version", async () => {
-      fetchImpl
-        .mockResolvedValueOnce(jsonResponse(200, { version: "1.3.0", analysis: { ready: true } }))
-        .mockResolvedValueOnce(jsonResponse(202, hubAnalysis()));
+      arrange(
+        jsonReply(200, { version: "1.3.0", analysis: { ready: true } }),
+        jsonReply(202, hubAnalysis())
+      );
 
       await adapter.startAnalysis({ ...makeRequest(), documentTitle: "Chapter 3" });
 
-      const [statusUrl, statusInit] = fetchImpl.mock.calls[0] as [string, RequestInit];
-      expect(statusUrl).toBe(`${BASE_URL}/status`);
-      expect(statusInit.method).toBe("GET");
-      const { url, init } = lastCall();
-      expect(url).toBe(`${BASE_URL}/documents/${DOCUMENT_UUID}/analyses`);
-      expect(JSON.parse(init.body as string)).toEqual({
+      expect(fake.requests[0].url).toBe(`${BASE_URL}/status`);
+      expect(fake.requests[0].method).toBe("GET");
+      expect(lastCall().url).toBe(`${BASE_URL}/documents/${DOCUMENT_UUID}/analyses`);
+      expect(lastCall().body).toEqual({
         genre: "narrativa-literaria",
         title: "Chapter 3",
         chunks: [
@@ -251,34 +225,46 @@ describe("HubAnalysisAdapter", () => {
       ["0.9.9", false],
       ["dev", false],
     ])("with a %s hub sends the title: %s", async (version, sendsTitle) => {
-      fetchImpl
-        .mockResolvedValueOnce(jsonResponse(200, { version, analysis: { ready: true } }))
-        .mockResolvedValueOnce(jsonResponse(202, hubAnalysis()));
+      arrange(
+        jsonReply(200, { version, analysis: { ready: true } }),
+        jsonReply(202, hubAnalysis())
+      );
 
       await adapter.startAnalysis({ ...makeRequest(), documentTitle: "Chapter 3" });
 
-      const body = JSON.parse(lastCall().init.body as string) as Record<string, unknown>;
-      expect("title" in body).toBe(sendsTitle);
+      expect(lastCall().body).toSatisfy((body: object) => "title" in body === sendsTitle);
     });
 
     it("leaves the title out and still starts the analysis when the hub's version cannot be read", async () => {
-      fetchImpl
-        .mockResolvedValueOnce(problemResponse(500, "internal", "Status unavailable"))
-        .mockResolvedValueOnce(jsonResponse(202, hubAnalysis({ status: "running" })));
+      arrange(
+        problemReply(500, "internal", "Status unavailable"),
+        jsonReply(202, hubAnalysis({ status: "running" }))
+      );
 
       const snapshot = await adapter.startAnalysis({
         ...makeRequest(),
         documentTitle: "Chapter 3",
       });
 
-      const body = JSON.parse(lastCall().init.body as string) as Record<string, unknown>;
-      expect(body).not.toHaveProperty("title");
+      expect(lastCall().body).not.toHaveProperty("title");
       expect(snapshot.status).toBe("running");
     });
 
+    it("reads the hub's version once, without retrying it, when it cannot be read", async () => {
+      arrange(
+        problemReply(500, "internal", "Status unavailable"),
+        jsonReply(202, hubAnalysis({ status: "running" }))
+      );
+
+      await adapter.startAnalysis({ ...makeRequest(), documentTitle: "Chapter 3" });
+
+      expect(fake.requests.filter((request) => request.url.endsWith("/status"))).toHaveLength(1);
+      expect(fake.waits).toEqual([]);
+    });
+
     it("maps the live progress and the profile status the hub reports", async () => {
-      fetchImpl.mockResolvedValueOnce(
-        jsonResponse(
+      arrange(
+        jsonReply(
           200,
           hubAnalysis({
             status: "running",
@@ -295,7 +281,17 @@ describe("HubAnalysisAdapter", () => {
     });
 
     it("keeps a null progress as null, since no part is running", async () => {
-      fetchImpl.mockResolvedValueOnce(jsonResponse(200, hubAnalysis({ progress: null })));
+      arrange(jsonReply(200, hubAnalysis({ progress: null })));
+
+      const snapshot = await adapter.getAnalysis("a1");
+
+      expect(snapshot.progress).toBeNull();
+    });
+
+    it("turns a progress the hub leaves out into null", async () => {
+      const analysis = hubAnalysis();
+      delete analysis.progress;
+      arrange(jsonReply(200, analysis));
 
       const snapshot = await adapter.getAnalysis("a1");
 
@@ -303,29 +299,27 @@ describe("HubAnalysisAdapter", () => {
     });
 
     it("cuts a title longer than the hub accepts to its first 255 characters", async () => {
-      fetchImpl
-        .mockResolvedValueOnce(jsonResponse(200, { version: "1.3.0", analysis: { ready: true } }))
-        .mockResolvedValueOnce(jsonResponse(202, hubAnalysis()));
+      arrange(
+        jsonReply(200, { version: "1.3.0", analysis: { ready: true } }),
+        jsonReply(202, hubAnalysis())
+      );
 
       await adapter.startAnalysis({ ...makeRequest(), documentTitle: "a".repeat(300) });
 
-      const body = JSON.parse(lastCall().init.body as string) as Record<string, unknown>;
-      expect(body.title).toBe("a".repeat(255));
+      expect((lastCall().body as { title: string }).title).toBe("a".repeat(255));
     });
 
     it("does not read the hub's version when the document has no title", async () => {
-      fetchImpl.mockResolvedValueOnce(jsonResponse(202, hubAnalysis()));
+      arrange(jsonReply(202, hubAnalysis()));
 
       await adapter.startAnalysis(makeRequest());
 
-      expect(fetchImpl).toHaveBeenCalledOnce();
-      expect(JSON.parse(lastCall().init.body as string)).not.toHaveProperty("title");
+      expect(fake.requests).toHaveLength(1);
+      expect(lastCall().body).not.toHaveProperty("title");
     });
 
     it("throws the problem detail and status when the hub refuses", async () => {
-      fetchImpl.mockResolvedValueOnce(
-        problemResponse(409, "no_model", "Choose a model in the hub before analyzing.")
-      );
+      arrange(problemReply(409, "no_model", "Choose a model in the hub before analyzing."));
 
       const error = await adapter.startAnalysis(makeRequest()).catch((caught: unknown) => caught);
 
@@ -334,46 +328,101 @@ describe("HubAnalysisAdapter", () => {
         "Choose a model in the hub before analyzing."
       );
       expect((error as AnalysisRequestError).status).toBe(409);
+      expect(fake.requests).toHaveLength(1);
+    });
+
+    it("tries again after 1, 2 and 4 seconds when the hub fails, then gives its last refusal", async () => {
+      arrange(
+        problemReply(503, "unavailable", "Busy 1"),
+        problemReply(503, "unavailable", "Busy 2"),
+        problemReply(503, "unavailable", "Busy 3"),
+        problemReply(503, "unavailable", "Busy 4")
+      );
+
+      const error = await adapter.startAnalysis(makeRequest()).catch((caught: unknown) => caught);
+
+      expect(fake.requests).toHaveLength(4);
+      expect(fake.waits).toEqual([1000, 2000, 4000]);
+      expect(error).toBeInstanceOf(AnalysisRequestError);
+      expect((error as AnalysisRequestError).message).toBe("Busy 4");
+      expect((error as AnalysisRequestError).status).toBe(503);
+    });
+
+    it("starts the analysis after a transient failure", async () => {
+      arrange(new TypeError("Failed to fetch"), jsonReply(202, hubAnalysis()));
+
+      const snapshot = await adapter.startAnalysis(makeRequest());
+
+      expect(snapshot.analysisId).toBe("8e0f8a52-6c1f-4a7e-9d43-1b6b1f1d2c3a");
+      expect(fake.waits).toEqual([1000]);
     });
   });
 
   describe("getAnalysis", () => {
     it("reads the analysis by id", async () => {
-      fetchImpl.mockResolvedValueOnce(jsonResponse(200, hubAnalysis({ status: "running" })));
+      arrange(jsonReply(200, hubAnalysis({ status: "running" })));
 
       const snapshot = await adapter.getAnalysis("8e0f8a52-6c1f-4a7e-9d43-1b6b1f1d2c3a");
 
       expect(lastCall().url).toBe(`${BASE_URL}/analyses/8e0f8a52-6c1f-4a7e-9d43-1b6b1f1d2c3a`);
-      expect(lastCall().init.method).toBe("GET");
+      expect(lastCall().method).toBe("GET");
       expect(snapshot.status).toBe("running");
     });
 
-    it("throws a status-less error carrying the cause when the hub is unreachable", async () => {
-      fetchImpl.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    it("throws a status-less error carrying the cause when the hub stays unreachable", async () => {
+      const failure = new TypeError("Failed to fetch");
+      arrange(failure, failure, failure, failure);
 
       const error = await adapter.getAnalysis("a1").catch((caught: unknown) => caught);
 
       expect(error).toBeInstanceOf(AnalysisRequestError);
       expect((error as AnalysisRequestError).message).toBe("Failed to fetch");
       expect((error as AnalysisRequestError).status).toBeUndefined();
+      expect(fake.requests).toHaveLength(4);
+    });
+
+    it("retries a 429 and gives a 404 at once", async () => {
+      arrange(problemReply(429, "rate", "Slow down"), jsonReply(200, hubAnalysis()));
+      await expect(adapter.getAnalysis("a1")).resolves.toMatchObject({ status: "completed" });
+      expect(fake.requests).toHaveLength(2);
+
+      arrange(problemReply(404, "not_found", "No such analysis"));
+      const error = await adapter.getAnalysis("a1").catch((caught: unknown) => caught);
+      expect((error as AnalysisRequestError).status).toBe(404);
+      expect(fake.requests).toHaveLength(1);
     });
   });
 
   describe("cancelAnalysis", () => {
     it("cancels the whole analysis", async () => {
-      fetchImpl.mockResolvedValueOnce(jsonResponse(200, hubAnalysis({ status: "canceled" })));
+      arrange(jsonReply(200, hubAnalysis({ status: "canceled" })));
 
       await adapter.cancelAnalysis("a1");
 
       expect(lastCall().url).toBe(`${BASE_URL}/analyses/a1/cancel`);
-      expect(lastCall().init.method).toBe("POST");
-      expect(lastCall().init.body).toBeUndefined();
+      expect(lastCall().method).toBe("POST");
+      expect(fake.requests[0].body).toBeUndefined();
     });
 
-    it("throws the problem detail when the hub refuses", async () => {
-      fetchImpl.mockResolvedValueOnce(problemResponse(404, "not_found", "No such analysis"));
+    it("throws the problem detail and status when the hub refuses, without trying again", async () => {
+      arrange(problemReply(404, "not_found", "No such analysis"));
 
-      await expect(adapter.cancelAnalysis("a1")).rejects.toThrow("No such analysis");
+      const error = await adapter.cancelAnalysis("a1").catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(AnalysisRequestError);
+      expect((error as AnalysisRequestError).message).toBe("No such analysis");
+      expect((error as AnalysisRequestError).status).toBe(404);
+      expect(fake.requests).toHaveLength(1);
+    });
+
+    it("throws a status-less error when the hub is unreachable", async () => {
+      arrange(new TypeError("Failed to fetch"));
+
+      const error = await adapter.cancelAnalysis("a1").catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(AnalysisRequestError);
+      expect((error as AnalysisRequestError).status).toBeUndefined();
+      expect(fake.requests).toHaveLength(1);
     });
   });
 });

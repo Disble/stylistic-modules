@@ -7,9 +7,10 @@
  * hub's per-chunk results map back to the add-in's chunks. Suggestion ids are
  * issued by the hub and stay unique for good.
  *
- * The document's title goes with the analysis only to a hub that accepts it:
- * an older hub refuses a request that carries `title`, so the hub's version is
- * read first, and the title is left out when that version cannot be read.
+ * The document's title goes with the analysis only to a hub that accepts it;
+ * the shared hub client (`@stylistic/hub-client`) reads the hub's version
+ * first and leaves the title out when that version cannot be read. The same
+ * client retries starting and reading an analysis after 1, 2 and 4 seconds.
  *
  * Every refusal is translated into `AnalysisRequestError` carrying the hub's
  * problem `detail`, so the taskpane can show the real cause.
@@ -17,6 +18,7 @@
  * @module HubAnalysisAdapter
  */
 
+import type { Hub } from "@stylistic/hub-client";
 import type {
   AnalysisPass,
   AnalysisProgress,
@@ -28,79 +30,41 @@ import type {
 import { AnalysisRequestError } from "../../../domain/analysis/AnalysisRequestError";
 import type { IAnalysisPort } from "../../../domain/ports";
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
-import type { HttpClient } from "../../../infrastructure/http/HttpClient";
-import {
-  HUB_ANALYSIS_TITLE_MAX_LENGTH,
-  HUB_ANALYSIS_TITLE_MIN_VERSION,
-} from "./HubAnalysisAdapter.constants";
-import { isHubVersionAtLeast } from "./HubAnalysisAdapter.helpers";
-import type {
-  HubAnalysis,
-  HubAnalysisRequestBody,
-  HubChunk,
-  HubStatus,
-  HubSuggestion,
-} from "./HubAnalysisAdapter.types";
-import { readHubErrorDetail, readHubErrorStatus } from "../HubProblemParser.helpers";
+import type { HubAnalysis, HubChunk, HubSuggestion } from "./HubAnalysisAdapter.types";
+import { readHubErrorDetail, readHubErrorStatus } from "../HubErrorParser.helpers";
 
 /** Talks to the hub's analysis resources on behalf of the pipeline. */
 export class HubAnalysisAdapter implements IAnalysisPort {
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly hub: Hub) {}
 
   /** Asks the hub whether it can analyze; an unreachable hub is not ready. */
   async getReadiness(): Promise<AnalysisReadiness> {
-    try {
-      const status = await this.http.get<HubStatus>("/status");
-      return status.analysis.ready
-        ? { ready: true }
-        : { ready: false, reason: status.analysis.reason };
-    } catch (error) {
-      return {
-        ready: false,
-        reason: `No se pudo conectar con el hub: ${readHubErrorDetail(error)}`,
-      };
-    }
+    const readiness = await this.hub.status();
+    return readiness.ready ? { ready: true } : { ready: false, reason: readiness.reason };
   }
 
-  /** Starts one analysis for every chunk of the request. */
+  /**
+   * Starts one analysis for every chunk of the request. The hub client reads the hub's version and
+   * keeps the title (cut to the hub's limit) only for a hub that accepts it.
+   */
   async startAnalysis(request: AnalysisRequest): Promise<AnalysisSnapshot> {
-    const title = await this.titleTheHubAccepts(request.documentTitle);
-    const body: HubAnalysisRequestBody = {
+    const body = {
       genre: request.genre,
-      ...(title === undefined ? {} : { title }),
+      ...(request.documentTitle ? { title: request.documentTitle } : {}),
       chunks: request.chunks.map((chunk) => ({ id: String(chunk.index), text: chunk.text })),
     };
-    const path = `/documents/${encodeURIComponent(request.documentUuid)}/analyses`;
 
-    return this.toSnapshot(await this.call(() => this.http.post<HubAnalysis>(path, body)));
+    return this.toSnapshot(await this.call(() => this.hub.start(request.documentUuid, body)));
   }
 
   /** Reads the current state of an analysis. */
   async getAnalysis(analysisId: string): Promise<AnalysisSnapshot> {
-    const path = `/analyses/${encodeURIComponent(analysisId)}`;
-    return this.toSnapshot(await this.call(() => this.http.get<HubAnalysis>(path)));
+    return this.toSnapshot(await this.call(() => this.hub.poll(analysisId)));
   }
 
   /** Cancels an analysis and every chunk still running in it. */
   async cancelAnalysis(analysisId: string): Promise<void> {
-    const path = `/analyses/${encodeURIComponent(analysisId)}/cancel`;
-    await this.call(() => this.http.post<HubAnalysis>(path, undefined));
-  }
-
-  /** Returns the title to send, or undefined when there is none or the hub would refuse it. */
-  private async titleTheHubAccepts(documentTitle: string | undefined): Promise<string | undefined> {
-    if (!documentTitle) {
-      return undefined;
-    }
-
-    try {
-      const status = await this.http.get<HubStatus>("/status");
-      return isHubVersionAtLeast(status.version, HUB_ANALYSIS_TITLE_MIN_VERSION)
-        ? documentTitle.slice(0, HUB_ANALYSIS_TITLE_MAX_LENGTH)
-        : undefined;
-    } catch {
-      return undefined;
-    }
+    await this.call(() => this.hub.cancel(analysisId));
   }
 
   /** Runs a hub request, translating any failure into `AnalysisRequestError`. */

@@ -62,6 +62,16 @@ describe('hub client', () => {
     })
   })
 
+  it('sends no Authorization header when the pane has no token', () => {
+    const transport = fake(function () {
+      return reply(200, { correctionInstructions: null, correctionInstructionsMaxLength: 2000 })
+    })
+    const hub = createHub({ baseUrl: 'https://hub/api/v1', token: '', request: transport.request })
+    return hub.preferences().then(function () {
+      expect(transport.seen[0]?.headers).toEqual({ Accept: 'application/json' })
+    })
+  })
+
   it('sends the title to a hub 1.3.0 or later, cut to 255 characters', () => {
     const t = hubWith(function (req) {
       return req.url.indexOf('/status') >= 0 ? reply(200, { version: '1.3.0', analysis: { ready: true } }) : reply(200, analysis)

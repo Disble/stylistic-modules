@@ -122,7 +122,7 @@ module.exports = async function createWebpackConfig(env, options) {
         chunks: ["polyfill", "commands"],
       }),
       new webpack.ProvidePlugin({
-        Promise: ["es6-promise", "Promise"],
+        Promise: [require.resolve("es6-promise"), "Promise"],
       }),
       new webpack.DefinePlugin({
         __ADDIN_VERSION__: JSON.stringify(version),

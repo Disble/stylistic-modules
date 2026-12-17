@@ -12,13 +12,16 @@ This page only describes the add-in's side of it.
 - **Authentication:** there are no accounts. The hub injects its API token into
   the task pane as `<meta name="stylistic-hub-token" content="...">`; the add-in
   sends it as `Authorization: Bearer <token>` on every request
-  (`src/infrastructure/hub/HubConnection.helpers.ts`).
+  (`src/infrastructure/hub/HubConnection.helpers.ts` reads the token; the hub
+  client sends it).
 - **No token:** when the task pane was not served by the hub, analysis refuses to
   start and tells the user to open the pane from the hub. There is no fallback
   backend.
 - **Errors:** every refusal is `application/problem+json`
   `{ type, title, status, detail, code }`. The add-in shows `detail` (falling
-  back to `title`) as the cause (`src/adapters/hub/HubProblemParser.helpers.ts`).
+  back to `title`) as the cause; the shared hub client (`@stylistic/hub-client`)
+  reads it, and `src/adapters/hub/HubErrorParser.helpers.ts` hands it to the
+  domain.
 
 | Code                | Status   | Meaning for the add-in                       |
 | ------------------- | -------- | -------------------------------------------- |
@@ -132,8 +135,9 @@ Analyses persist across hub restarts.
 
 ### Retries
 
-`RetryAnalysisDecorator` retries `startAnalysis` and `getAnalysis` up to 3 times
-with exponential backoff (1 s base) on transport errors, 5xx, 408 and 429. Any
+The shared hub client (`@stylistic/hub-client`) retries starting and reading an
+analysis up to 3 times, after 1, 2 and 4 seconds, on transport errors, 5xx, 408
+and 429. Any
 other 4xx is a deterministic refusal and surfaces at once. Retrying
 `startAnalysis` after a transport failure can create a duplicate analysis on the
 hub if the first request did arrive; this is accepted.

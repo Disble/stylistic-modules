@@ -1,6 +1,3 @@
-/** Hub route that logs suggestions the add-in could not locate. */
-export const APPLY_FAILURES_ROUTE = "/diagnostics/apply-failures";
-
 /** Hub contract limit (characters) for the failure message. */
 export const APPLY_FAILURE_MESSAGE_MAX_LENGTH = 500;
 /** Hub contract limit (characters) for each label field. */

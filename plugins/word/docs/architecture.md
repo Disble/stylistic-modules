@@ -108,7 +108,8 @@ real responsibilities.
 
 There are no user accounts. Stylistic Hub serves the task pane and injects its
 API token as `<meta name="stylistic-hub-token">`. The composition root reads it
-once with `readHubToken()` and builds one `HttpClient` against the task pane's
+once with `readHubToken()` and builds one hub client (`createHub` from
+`@stylistic/hub-client`, sending requests through `fetch`) against the task pane's
 own origin plus `/api/v1` (`src/infrastructure/hub/`). Every hub adapter
 (analysis, feedback, preferences) shares that client and sends the token as a
 bearer token. Without the token, analysis refuses to start and tells the user to
@@ -248,8 +249,7 @@ flowchart LR
 
   subgraph BACKEND["Adapters / Stylistic Hub"]
     MA["HubAnalysisAdapter"]
-    MCF["HttpClient\nHub token bearer header"]
-    RETRY["RetryAnalysisDecorator"]
+    MCF["Hub client (@stylistic/hub-client)\nHub token bearer header, retries"]
     FB["HubFeedbackAdapter"]
     LFD["HubApplyFailureDiagnosticsAdapter"]
     PREF["HubUserCorrectionPreferencesAdapter"]
@@ -271,8 +271,7 @@ flowchart LR
   HANDLERS --> PORTS
   HANDLERS --> ADDR
   ADDR --> WA
-  HANDLERS --> RETRY
-  RETRY --> MA
+  HANDLERS --> MA
   MA --> MCF
   FB --> MCF
   PREF --> MCF
@@ -385,16 +384,14 @@ src/
 │   │   ├── HubApplyFailureDiagnosticsAdapter/
 │   │   └── HubUserCorrectionPreferencesAdapter/
 │   ├── observability/
-│   ├── preferences/
-│   └── RetryAnalysisDecorator.ts
+│   └── preferences/
 ├── infrastructure/
 │   ├── config/
 │   │   └── config.constants.ts
 │   ├── errors/
-│   ├── http/
-│   │   └── HttpClient/
 │   └── hub/
-│       └── HubConnection.helpers.ts
+│       ├── HubConnection.helpers.ts
+│       └── HubFetchTransport.ts
 └── taskpane/
     ├── main.tsx
     ├── taskpane/
@@ -709,7 +706,6 @@ strengthen them instead of replacing them with ad-hoc glue.
 | State                        | `PipelineStateMachine.ts`, `DocumentReviewStateMachine.ts` | Makes workflow and review UI semantics explicit.                                                            |
 | Command                      | `ApplySuggestionCommand.ts`, `ResolveSuggestionCommand.ts` | Gives explicit mutation entry points for apply and resolve.                                                 |
 | Facade                       | `WordAdapter.ts`                                           | Preserves the `IDocumentPort` boundary for the rest of the app.                                             |
-| Decorator                    | `RetryAnalysisDecorator.ts`                                | Keeps retry behavior outside the backend transport adapter.                                                 |
 | Operational Wrapper Identity | `ApplySuggestionCommand.ts` + identity parser docs         | Corrects the false assumption that one inserted-side content control equals every Track Changes suggestion. |
 | Partial Success              | pipeline and Word operations                               | Maximizes user value even when some chunks or suggestions fail.                                             |
 

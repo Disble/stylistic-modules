@@ -11,10 +11,9 @@ export function createHub(options: HubOptions): Hub {
   const wait = options.wait || sleep
 
   function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, payload?: unknown): Promise<T> {
-    const headers: { [name: string]: string } = {
-      Authorization: 'Bearer ' + options.token,
-      Accept: 'application/json'
-    }
+    const headers: { [name: string]: string } = { Accept: 'application/json' }
+    // A pane the hub did not serve has no token: the request goes out unsigned and the hub answers 401.
+    if (options.token) headers['Authorization'] = 'Bearer ' + options.token
     const request: HttpRequest = { method: method, url: options.baseUrl + path, headers: headers }
     if (payload !== undefined) {
       headers['Content-Type'] = 'application/json'

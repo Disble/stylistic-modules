@@ -3,7 +3,7 @@
  *
  * All configurable values live here as named exports. No UI-facing settings —
  * these are internal defaults that control host storage, text chunking,
- * Word API batching, and retry behavior.
+ * and Word API batching.
  *
  * @module config
  */
@@ -39,14 +39,8 @@ export const DOCUMENT_UUID_SETTINGS_KEY = "stylistic.document.uuid.v1";
 export const DEFAULT_MAX_CHUNK_SIZE = 100_000;
 
 // ---------------------------------------------------------------------------
-// Retry Policy
+// Polling
 // ---------------------------------------------------------------------------
-
-/** Maximum number of retry attempts per chunk on transient failures. */
-export const MAX_RETRIES = 3;
-
-/** Base delay (ms) for exponential backoff between retries: base * 2^attempt. */
-export const RETRY_BASE_DELAY_MS = 1_000;
 
 /** Delay (ms) between reads of an analysis that is still running. */
 export const POLL_INTERVAL_MS = 1_000;
