@@ -17,8 +17,7 @@ const doubles = vi.hoisted(() => ({
   navigateToText: vi.fn(),
   rejectSuggestion: vi.fn(),
   diagnosticsOptions: undefined as
-    | { addinVersion: string; readHost: () => { platform: string; version: string } }
-    | undefined,
+    { addinVersion: string; readHost: () => { platform: string; version: string } } | undefined,
 }));
 
 vi.mock("../../../adapters/word/WordAdapter", () => ({

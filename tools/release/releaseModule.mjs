@@ -1,0 +1,81 @@
+/**
+ * Releases one plugin as a signed Stylistic Hub module: checks its build against
+ * the hub module contract (stylistic-hub docs/addin-contract.md, Modules), then
+ * packs and signs it with `packComponent`.
+ *
+ * The plugin's package.json carries what differs between modules:
+ *   "stylisticModule": { "id", "kind", "officeId", "files"?, "requires"?, "provides"? }
+ *
+ * Usage:
+ *   bun tools/release/releaseModule.mjs --plugin <dir> --channel <stable|beta> --release-notes <url>
+ */
+
+import { createPrivateKey } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { packComponent } from "./packComponent.mjs";
+
+/** The origin the hub serves every module from. */
+const HUB_ORIGIN = "https://localhost:41730";
+
+/** What a built module fails in the hub module contract; empty when it meets it. */
+export function moduleContractProblems(dist, { id, officeId, files = [] }) {
+  const manifestPath = join(dist, "manifest.xml");
+  if (!existsSync(manifestPath)) return ["dist/manifest.xml is missing"];
+
+  const manifest = readFileSync(manifestPath, "utf8");
+  const panePath = join(dist, "taskpane.html");
+  const pane = existsSync(panePath) ? readFileSync(panePath, "utf8") : "";
+  const problems = [];
+
+  if (!pane.includes("</head>")) problems.push("dist/taskpane.html has no </head>");
+  if (!manifest.includes(`SourceLocation DefaultValue="${HUB_ORIGIN}/m/${id}/taskpane.html"`))
+    problems.push(`dist/manifest.xml does not point under /m/${id}/`);
+  if (manifest.includes("localhost:3000"))
+    problems.push("dist/manifest.xml still names the development server");
+  if (!manifest.includes(`<Id>${officeId}</Id>`))
+    problems.push(`dist/manifest.xml does not carry the Office id ${officeId}`);
+  for (const file of files)
+    if (!existsSync(join(dist, file))) problems.push(`dist/${file} is missing`);
+
+  return problems;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { values } = parseArgs({
+    options: {
+      plugin: { type: "string" },
+      channel: { type: "string" },
+      "release-notes": { type: "string" },
+    },
+  });
+  const root = resolve(values.plugin ?? "");
+  const { version, stylisticModule } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  if (!stylisticModule) throw new Error(`${root}/package.json has no "stylisticModule"`);
+
+  const problems = moduleContractProblems(join(root, "dist"), stylisticModule);
+  if (problems.length > 0) throw new Error(`Hub module contract:\n${problems.join("\n")}`);
+
+  const pem = process.env.STYLISTIC_COMPONENT_KEY;
+  if (!pem)
+    throw new Error("STYLISTIC_COMPONENT_KEY is not set: it holds the signing key's PKCS#8 PEM");
+
+  const { zip, component } = await packComponent(
+    {
+      root,
+      dir: "dist",
+      out: "release",
+      id: stylisticModule.id,
+      kind: stylisticModule.kind,
+      version,
+      channel: values.channel ?? "",
+      requires: stylisticModule.requires ?? {},
+      provides: stylisticModule.provides ?? {},
+      releaseNotes: values["release-notes"] ?? "",
+    },
+    createPrivateKey(pem)
+  );
+  console.log(`${zip}: ${component.size} bytes, sha256 ${component.sha256}`);
+}

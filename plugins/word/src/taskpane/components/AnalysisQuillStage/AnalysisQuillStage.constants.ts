@@ -105,4 +105,4 @@ export const INK_KEYFRAMES = [
     "94%": { opacity: 1 },
     "100%": { strokeDashoffset: 0, opacity: 0 },
   },
-];
+] as const;

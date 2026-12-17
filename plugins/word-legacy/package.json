@@ -1,5 +1,5 @@
 {
-  "name": "stylistic-addon-legacy",
+  "name": "@stylistic/word-legacy",
   "version": "0.1.1",
   "private": true,
   "type": "module",
@@ -8,7 +8,8 @@
     "build:module": "bun scripts/build.ts --module",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "verify": "bun run typecheck && bun run test && bun run build:module"
   },
   "devDependencies": {
     "@types/office-js": "^1.0.618",
@@ -17,15 +18,43 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "jsdom": "^31.3.0",
-    "lefthook": "^2.3.3",
     "postcss": "^8.5.35",
     "postcss-custom-properties": "^15.0.5",
     "typescript": "~5.9",
-    "typescript-eslint": "^8.76.0",
-    "vitest": "^5.1.2",
-    "yazl": "^3.3.1"
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "promise-polyfill": "^8.3.0"
+  },
+  "stylisticModule": {
+    "id": "stylistic-word-addin-legacy",
+    "kind": "office-addin",
+    "officeId": "e28b042d-57b0-42e3-ae64-17e36da6a4b4",
+    "files": [
+      "commands.html",
+      "assets/icon-16.png",
+      "assets/icon-32.png",
+      "assets/icon-64.png",
+      "assets/icon-80.png"
+    ],
+    "requires": {
+      "api": [
+        "v1"
+      ],
+      "scopes": [
+        "status",
+        "analyses",
+        "feedback",
+        "preferences",
+        "diagnostics"
+      ],
+      "word": {
+        "before": "16.0.16731.20234"
+      }
+    },
+    "provides": {
+      "role": "word-corrector"
+    }
   }
 }

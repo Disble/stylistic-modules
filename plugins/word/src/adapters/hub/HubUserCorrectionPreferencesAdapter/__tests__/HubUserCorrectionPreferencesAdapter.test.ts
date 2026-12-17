@@ -44,7 +44,10 @@ describe("HubUserCorrectionPreferencesAdapter.load", () => {
     const adapter = makeAdapter(fetchImpl);
     await adapter.load();
 
-    const [url, init] = fetchImpl.mock.calls[0] as [string, Parameters<typeof fetch>[1]];
+    const [url, init] = fetchImpl.mock.calls[0] as [
+      string,
+      NonNullable<Parameters<typeof fetch>[1]>,
+    ];
     expect(url).toBe("http://api.example/preferences");
     expect(init.method).toBe("GET");
   });
@@ -101,7 +104,10 @@ describe("HubUserCorrectionPreferencesAdapter.save", () => {
     const adapter = makeAdapter(fetchImpl);
     await adapter.save("Vigilá subordinadas largas.");
 
-    const [url, init] = fetchImpl.mock.calls[0] as [string, Parameters<typeof fetch>[1]];
+    const [url, init] = fetchImpl.mock.calls[0] as [
+      string,
+      NonNullable<Parameters<typeof fetch>[1]>,
+    ];
     expect(url).toBe("http://api.example/preferences");
     expect(init.method).toBe("PUT");
     expect(init.body).toBe(
@@ -120,7 +126,7 @@ describe("HubUserCorrectionPreferencesAdapter.save", () => {
     const adapter = makeAdapter(fetchImpl);
     await adapter.save(null);
 
-    const [, init] = fetchImpl.mock.calls[0] as [string, Parameters<typeof fetch>[1]];
+    const [, init] = fetchImpl.mock.calls[0] as [string, NonNullable<Parameters<typeof fetch>[1]>];
     expect(init.body).toBe(JSON.stringify({ correctionInstructions: null }));
   });
 

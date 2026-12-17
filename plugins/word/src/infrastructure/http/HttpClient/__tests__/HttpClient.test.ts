@@ -50,7 +50,10 @@ describe("HttpClient.get", () => {
 
     expect(body).toEqual({ value: 42 });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    const [input, init] = fetchImpl.mock.calls[0] as [string, Parameters<typeof fetch>[1]];
+    const [input, init] = fetchImpl.mock.calls[0] as [
+      string,
+      NonNullable<Parameters<typeof fetch>[1]>,
+    ];
     expect(input).toBe("http://api.example/api/user/preferences");
     expect(init.method).toBe("GET");
     expect(init.body).toBeUndefined();
@@ -87,7 +90,7 @@ describe("HttpClient.get", () => {
 
     await client.get("/x");
 
-    const [, init] = fetchImpl.mock.calls[0] as [string, Parameters<typeof fetch>[1]];
+    const [, init] = fetchImpl.mock.calls[0] as [string, NonNullable<Parameters<typeof fetch>[1]>];
     const headers = new Headers(init.headers);
     expect(headers.get("authorization")).toBe("Bearer tok-1");
   });
@@ -102,7 +105,7 @@ describe("HttpClient.get", () => {
 
     await client.get("/x");
 
-    const [, init] = fetchImpl.mock.calls[0] as [string, Parameters<typeof fetch>[1]];
+    const [, init] = fetchImpl.mock.calls[0] as [string, NonNullable<Parameters<typeof fetch>[1]>];
     const headers = new Headers(init.headers);
     expect(headers.get("authorization")).toBeNull();
   });
@@ -121,7 +124,7 @@ describe("HttpClient.put", () => {
 
     await client.put("/api/user/preferences", { correctionInstructions: "vigilá X" });
 
-    const [, init] = fetchImpl.mock.calls[0] as [string, Parameters<typeof fetch>[1]];
+    const [, init] = fetchImpl.mock.calls[0] as [string, NonNullable<Parameters<typeof fetch>[1]>];
     expect(init.method).toBe("PUT");
     expect(init.body).toBe(JSON.stringify({ correctionInstructions: "vigilá X" }));
     const headers = new Headers(init.headers);
@@ -134,7 +137,7 @@ describe("HttpClient.put", () => {
 
     await client.put("/api/user/preferences", { correctionInstructions: null });
 
-    const [, init] = fetchImpl.mock.calls[0] as [string, Parameters<typeof fetch>[1]];
+    const [, init] = fetchImpl.mock.calls[0] as [string, NonNullable<Parameters<typeof fetch>[1]>];
     expect(init.body).toBe(JSON.stringify({ correctionInstructions: null }));
   });
 });

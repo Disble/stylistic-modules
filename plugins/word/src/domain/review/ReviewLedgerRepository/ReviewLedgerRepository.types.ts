@@ -2,10 +2,7 @@ import type { ReviewLedger } from "../ReviewLedger";
 
 /** Why the stored ledger cannot be used in this session. */
 type ReviewLedgerUnavailableReason =
-  | "unsupported"
-  | "unreadable"
-  | "load-failed"
-  | "reconcile-failed";
+  "unsupported" | "unreadable" | "load-failed" | "reconcile-failed";
 
 /** Outcome of restoring the ledger when the task pane opens. */
 export type ReviewLedgerRestoreResult =

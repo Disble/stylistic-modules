@@ -82,9 +82,9 @@ describe("ChunkTextHandler", () => {
       await handler.handle(ctx, next);
 
       const chunk = ctx.chunks?.[0];
-      expect(chunk.index).toBe(0);
-      expect(chunk.total).toBe(1);
-      expect(chunk.startOffset).toBe(0);
+      expect(chunk?.index).toBe(0);
+      expect(chunk?.total).toBe(1);
+      expect(chunk?.startOffset).toBe(0);
     });
 
     it("calls next() after chunking", async () => {
@@ -153,8 +153,8 @@ describe("ChunkTextHandler", () => {
 
       await handler.handle(ctx, next);
 
-      for (let i = 0; i < ctx.chunks?.length; i++) {
-        expect(ctx.chunks?.[i].index).toBe(i);
+      for (let i = 0; i < (ctx.chunks?.length ?? 0); i++) {
+        expect(ctx.chunks?.[i]?.index).toBe(i);
       }
     });
 

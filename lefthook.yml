@@ -1,0 +1,41 @@
+# One gate per workspace, run only when the commit touches it. Each plugin keeps the
+# checks it had as a repository of its own; `dharness check` is local only, never CI.
+pre-commit:
+  commands:
+    word-lint:
+      root: plugins/word/
+      glob: '*.{ts,tsx,mjs,cjs,js}'
+      run: bun run lint:fix
+      stage_fixed: true
+    word-rails:
+      root: plugins/word/
+      glob: '*.{ts,tsx}'
+      run: bun run check:architecture-rails && bun run check:filenames && bun run check:react-rails
+    word-typecheck:
+      root: plugins/word/
+      glob: '*.{ts,tsx}'
+      run: bun run typecheck
+    word-dharness:
+      root: plugins/word/
+      glob: '*'
+      run: dharness check
+    word-coverage:
+      root: plugins/word/
+      glob: '*.{ts,tsx}'
+      run: bunx --no-install vitest run --coverage --config .dharness/vitest.coverage.mjs
+    word-legacy-typecheck:
+      root: plugins/word-legacy/
+      glob: '*.{ts,tsx}'
+      run: bun run typecheck
+    word-legacy-test:
+      root: plugins/word-legacy/
+      glob: '*.{ts,tsx}'
+      run: bun run test
+    word-legacy-dharness:
+      root: plugins/word-legacy/
+      glob: '*'
+      run: dharness check
+    release-tools-test:
+      root: tools/release/
+      glob: '*.mjs'
+      run: bun run test

@@ -3,6 +3,14 @@
   "private": true,
   "workspaces": [
     "plugins/*",
-    "packages/*"
-  ]
+    "packages/*",
+    "tools/*"
+  ],
+  "scripts": {
+    "verify": "bun --filter '*' verify",
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "lefthook": "^2.3.3"
+  }
 }

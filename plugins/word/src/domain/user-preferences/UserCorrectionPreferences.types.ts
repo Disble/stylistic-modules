@@ -28,7 +28,4 @@ export type UserCorrectionPreferences = Readonly<{
  * raw HTTP semantics.
  */
 export type UserCorrectionPreferencesErrorReason =
-  | "unauthenticated"
-  | "invalid-request"
-  | "network"
-  | "unknown";
+  "unauthenticated" | "invalid-request" | "network" | "unknown";

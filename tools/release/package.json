@@ -1,0 +1,16 @@
+{
+  "name": "@stylistic/release-tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "verify": "bun run test"
+  },
+  "dependencies": {
+    "yazl": "3.3.1"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

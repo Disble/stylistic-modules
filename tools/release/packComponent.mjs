@@ -1,7 +1,6 @@
-/* eslint-disable no-undef */
 
 /**
- * Packs the add-in build as a signed Stylistic Hub component.
+ * Packs a module build as a signed Stylistic Hub component.
  *
  * Mirrors stylistic-hub `scripts/release/pack-component.ts` and
  * `src/shared/signing/keys.ts` (format: stylistic-hub docs/signed-releases.md):
@@ -10,7 +9,7 @@
  * canonical JSON, signed with the PKCS#8 PEM in STYLISTIC_COMPONENT_KEY.
  *
  * Usage:
- *   node scripts/release/packComponent.mjs --dir <dir> --out <dir> --id <id> --kind <kind>
+ *   bun tools/release/packComponent.mjs --dir <dir> --out <dir> --id <id> --kind <kind>
  *     --version <version> --channel <stable|beta> --release-notes <url> [--requires <json>] [--provides <json>]
  */
 
