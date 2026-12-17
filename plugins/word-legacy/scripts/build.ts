@@ -20,8 +20,8 @@ export async function bundle(entries: Record<string, string>): Promise<void> {
 
 /** Copies the page, its styles, the ribbon function file and the icons next to the bundle. */
 export function copyStatic(moduleOnly: boolean): void {
-  copyFileSync('src/taskpane.html', 'dist/taskpane.html')
-  copyFileSync('src/commands.html', 'dist/commands.html')
+  copyFileSync('src/taskpane/taskpane.html', 'dist/taskpane.html')
+  copyFileSync('src/commands/commands.html', 'dist/commands.html')
   if (!moduleOnly) copyFileSync('e2e/taskpane.html', 'dist/e2e/taskpane.html')
   mkdirSync('dist/assets', { recursive: true })
   for (const size of [16, 32, 64, 80]) copyFileSync(`assets/icon-${size}.png`, `dist/assets/icon-${size}.png`)
@@ -34,8 +34,8 @@ export function copyStatic(moduleOnly: boolean): void {
  */
 export async function writeStyles(): Promise<void> {
   const kit = ['tokens', 'motion', 'button', 'spinner', 'chip', 'notice', 'dialog', 'switch', 'select', 'textarea']
-  const sources = kit.map((name) => readFileSync(`src/ui/kit/${name}.css`, 'utf8'))
-  sources.push(readFileSync('src/taskpane.css', 'utf8'))
+  const sources = kit.map((name) => readFileSync(`src/ui/kit/${name}/${name}.css`, 'utf8'))
+  sources.push(readFileSync('src/taskpane/taskpane.css', 'utf8'))
   const result = await postcss([customProperties({ preserve: false })]).process(sources.join('\n'), { from: undefined })
   result.root.walkDecls(/^--/, (decl) => {
     decl.remove()
@@ -74,7 +74,7 @@ export function writeManifest(moduleOnly: boolean): void {
 /** Builds the pane into `dist/`; `--module` builds only what ships in the signed module, without the in-Word test pages. */
 export async function main(): Promise<void> {
   const moduleOnly = process.argv.includes('--module')
-  const pane = { 'dist/taskpane.js': `${LOWERED}/src/taskpane.js` }
+  const pane = { 'dist/taskpane.js': `${LOWERED}/src/taskpane/taskpane.js` }
   const entries = moduleOnly ? pane : { ...pane, 'dist/e2e/e2e.js': `${LOWERED}/e2e/e2e.js` }
   rmSync('.build', { recursive: true, force: true })
   rmSync('dist', { recursive: true, force: true })

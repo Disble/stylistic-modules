@@ -27,4 +27,4 @@ Imports point one way: `lib` <- `domain` <- `hub`, `word` <- `flow` <- `ui` <- `
 `.fallowrc.json`). Dead code, duplicates, complexity and boundaries are checked with `bunx fallow` and `dharness check`.
 
 The generic widgets are in `src/ui/kit/` (see its README). Their styles and the names of colours, sizes and spacing are CSS files there;
-`bun run build` joins them with `src/taskpane.css` and resolves the names (`postcss-custom-properties`), because Internet Explorer 11 has no CSS variables.
+`bun run build` joins them with `src/taskpane/taskpane.css` and resolves the names (`postcss-custom-properties`), because Internet Explorer 11 has no CSS variables.

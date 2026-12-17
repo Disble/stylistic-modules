@@ -1,6 +1,6 @@
 // Runs the library inside a real Word and posts what happened to the page's own server (`POST log`).
 import 'promise-polyfill/src/polyfill'
-import { apply, isTrackingOn, readParagraphs, resolveChange } from '../src/word'
+import { apply, isTrackingOn, readParagraphs, resolveChange } from '../src/word/word'
 
 /** Runs the manual in-Word check once Office is ready; every step is logged and posted to the page's server. */
 export function runE2e(): void {
