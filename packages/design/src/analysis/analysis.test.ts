@@ -29,6 +29,10 @@ describe('failure messages', () => {
   it('poll', () => {
     expect(buildPollFailedMessage('x')).toBe('La consulta del análisis falló localmente: x. Reintentá la consulta.')
   })
+  it('keeps a hub message as written, even one that looks like a replacement pattern', () => {
+    expect(buildPollFailedMessage('$&')).toBe('La consulta del análisis falló localmente: $&. Reintentá la consulta.')
+    expect(buildRetryFailedMessage('$&')).toBe('La consulta volvió a fallar localmente: $&. Puedes reintentar otra vez.')
+  })
   it('retry', () => {
     expect(buildRetryFailedMessage('x')).toBe('La consulta volvió a fallar localmente: x. Puedes reintentar otra vez.')
   })

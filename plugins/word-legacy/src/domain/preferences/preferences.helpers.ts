@@ -1,4 +1,4 @@
-import { SWITCH_OFF, SWITCH_DEFAULT } from '@stylistic/core'
+import { SWITCH_OFF, SWITCH_ON, SWITCH_DEFAULT } from '@stylistic/core'
 import type { KeyValue } from './preferences.types'
 
 /** A stored on/off switch; it is on unless stored as off. */
@@ -9,6 +9,7 @@ export function readSwitch(store: KeyValue, key: string): boolean {
   } catch {
     stored = undefined
   }
-  // Anything but the two words reads as unset, and both switches have the shared default (on).
-  return stored === SWITCH_OFF ? false : SWITCH_DEFAULT
+  // Anything but the two words reads as unset and takes the shared default.
+  if (stored === SWITCH_OFF) return false
+  return stored === SWITCH_ON ? true : SWITCH_DEFAULT
 }
