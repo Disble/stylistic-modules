@@ -1,0 +1,192 @@
+import { describe, expectTypeOf, it } from "vitest";
+import type { ApplySuggestionsResult } from "../DocumentApplication.types";
+import type { IDocumentPort, IFeedbackPort } from "../ports";
+import type {
+  DocumentReviewState,
+  DocumentReviewUiState,
+} from "../review/DocumentReviewStateMachine";
+import type {
+  ReplaceSuggestionIdentity,
+  Suggestion,
+  SuggestionObservationStatus,
+  SuggestionState,
+  WordArtifactRef,
+} from "../suggestion/Suggestion.types";
+import type {
+  FeedbackPayload,
+  SuggestionActionResult,
+  SuggestionResolutionWorkflowResult,
+} from "../suggestion/SuggestionResolutionWorkflow";
+
+describe("domain types (compile-time checks)", () => {
+  it("accepts the supported suggestion states", () => {
+    expectTypeOf<SuggestionState>().toEqualTypeOf<
+      | "pending"
+      | "resolving"
+      | "accepted"
+      | "rejected"
+      | "unobservable"
+      | "identity-lost"
+      | "ambiguous-location"
+      | "mixed-group"
+      | "error"
+    >();
+  });
+
+  it("accepts the supported observation statuses", () => {
+    expectTypeOf<SuggestionObservationStatus>().toEqualTypeOf<
+      | "confirmed-pending"
+      | "confirmed-resolved"
+      | "unobservable"
+      | "identity-lost"
+      | "ambiguous-location"
+      | "mixed-group"
+    >();
+  });
+
+  it("supports the persisted replace suggestion identity shape", () => {
+    const artifactRef: WordArtifactRef = {
+      kind: "content-control",
+      role: "inserted-side",
+      value: "stylistic:track-change:s1",
+    };
+
+    const replaceIdentity: ReplaceSuggestionIdentity = {
+      suggestionId: "s1",
+      version: "operational-wrapper-v1",
+      insertedSideRef: artifactRef,
+      deletedSideRef: {
+        kind: "anchor",
+        role: "deleted-side",
+        value: "texto original",
+      },
+      anchorRef: {
+        kind: "anchor",
+        role: "operational-anchor",
+        value: "Contexto con texto original.",
+      },
+      groupId: "s1",
+      groupIndex: 0,
+      groupSize: 1,
+    };
+
+    expectTypeOf(artifactRef).toEqualTypeOf<WordArtifactRef>();
+    expectTypeOf(replaceIdentity).toEqualTypeOf<ReplaceSuggestionIdentity>();
+  });
+
+  it("preserves the document result contracts", () => {
+    const reviewState: DocumentReviewState = {
+      pendingStylisticArtifacts: 1,
+      hasPendingStylisticArtifacts: true,
+      trackChangesActive: true,
+    };
+    const documentUiState: DocumentReviewUiState = "ready-to-disable-track-changes";
+    const actionResult: SuggestionActionResult = {
+      status: "accepted",
+      trackedChangesAffected: 2,
+      commentDeleted: true,
+      pendingAfter: reviewState,
+      documentState: "pending-review",
+    };
+    const actionErrorResult: SuggestionActionResult = {
+      status: "error",
+      trackedChangesAffected: 0,
+      commentDeleted: false,
+      pendingAfter: {
+        pendingStylisticArtifacts: 0,
+        hasPendingStylisticArtifacts: false,
+        trackChangesActive: false,
+      },
+      documentState: "idle",
+      error: "something went wrong",
+      errorPhase: "execute",
+    };
+    const applyResult: ApplySuggestionsResult = {
+      successCount: 1,
+      failedSuggestions: [],
+      pendingAfter: reviewState,
+      documentState: "pending-review",
+      trackChangesActivatedForBatch: true,
+      pendingComments: [],
+    };
+    const workflowResult: SuggestionResolutionWorkflowResult = {
+      status: "accepted",
+      trackedChangesAffected: 1,
+      commentDeleted: true,
+      pendingAfter: reviewState,
+      documentState: "pending-review",
+      feedbackStatus: "sent",
+    };
+
+    expectTypeOf(reviewState).toEqualTypeOf<DocumentReviewState>();
+    expectTypeOf(documentUiState).toMatchTypeOf<DocumentReviewUiState>();
+    expectTypeOf(actionResult).toEqualTypeOf<SuggestionActionResult>();
+    expectTypeOf(actionErrorResult).toEqualTypeOf<SuggestionActionResult>();
+    expectTypeOf(applyResult).toEqualTypeOf<ApplySuggestionsResult>();
+    expectTypeOf(workflowResult).toEqualTypeOf<SuggestionResolutionWorkflowResult>();
+  });
+
+  it("keeps suggestion contracts free of originalText", () => {
+    type SuggestionHasOriginalText = "originalText" extends keyof Suggestion ? true : false;
+
+    expectTypeOf<SuggestionHasOriginalText>().toEqualTypeOf<false>();
+  });
+
+  it("preserves the suggestion payload shapes", () => {
+    const suggestion: Suggestion = {
+      id: "s1",
+      context: "El texto original aparece dentro de este contexto.",
+      anchor: "texto original",
+      suggestedText: "texto mejorado",
+      justification: "Mejora la claridad",
+      category: "Claridad",
+      severity: "medium",
+      type: "track-change",
+    };
+
+    expectTypeOf(suggestion).toEqualTypeOf<Suggestion>();
+  });
+
+  it("exposes the expected review methods on IDocumentPort", () => {
+    expectTypeOf<IDocumentPort["acceptSuggestion"]>().toEqualTypeOf<
+      (suggestion: Suggestion) => Promise<SuggestionActionResult>
+    >();
+    expectTypeOf<IDocumentPort["rejectSuggestion"]>().toEqualTypeOf<
+      (suggestion: Suggestion) => Promise<SuggestionActionResult>
+    >();
+    expectTypeOf<IDocumentPort["getDocumentReviewState"]>().toEqualTypeOf<
+      () => Promise<DocumentReviewState>
+    >();
+    expectTypeOf<IDocumentPort["getDocumentUuid"]>().toEqualTypeOf<() => Promise<string>>();
+    expectTypeOf<IDocumentPort["disableTrackChanges"]>().toEqualTypeOf<() => Promise<void>>();
+  });
+});
+
+describe("IFeedbackPort (compile-time checks)", () => {
+  it("preserves the feedback payload shape", () => {
+    const feedbackMinimal: FeedbackPayload = {
+      suggestionId: "0123456789abcdef",
+      action: "accept",
+    };
+    const feedbackWithComment: FeedbackPayload = {
+      suggestionId: "fedcba9876543210",
+      action: "reject",
+      comment: "Estoy de acuerdo",
+    };
+
+    expectTypeOf(feedbackMinimal).toEqualTypeOf<FeedbackPayload>();
+    expectTypeOf(feedbackWithComment).toEqualTypeOf<FeedbackPayload>();
+    expectTypeOf<FeedbackPayload["suggestionId"]>().toEqualTypeOf<string>();
+    expectTypeOf<FeedbackPayload["action"]>().toEqualTypeOf<"accept" | "reject">();
+
+    type HasOptionalComment = {} extends Pick<FeedbackPayload, "comment"> ? true : false;
+
+    expectTypeOf<HasOptionalComment>().toEqualTypeOf<true>();
+  });
+
+  it("declares sendFeedback(payload: FeedbackPayload): Promise<void>", () => {
+    expectTypeOf<IFeedbackPort["sendFeedback"]>().toEqualTypeOf<
+      (payload: FeedbackPayload) => Promise<void>
+    >();
+  });
+});

@@ -1,0 +1,158 @@
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: #fafafa;
+}
+
+#container,
+#container > * {
+  height: 100%;
+}
+
+#app-body {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 20px 16px 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Progress bar */
+.progress-container {
+  margin-bottom: 16px;
+  flex-shrink: 0;
+}
+
+.progress-text {
+  margin: 6px 0 0;
+  color: #605e5c;
+  text-align: center;
+}
+
+/* ─── Results Panel ─────────────────────────────────────────────────────── */
+
+.results-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin-top: 0;
+  padding-bottom: 8px;
+}
+
+.results-summary {
+  margin-bottom: 12px;
+  color: #605e5c;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.results-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ─── Suggestion Cards ──────────────────────────────────────────────────── */
+
+.suggestion-card {
+  background: #fff;
+  border: 1px solid #e1dfdd;
+  border-left: 3px solid #c8c6c4;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  transition:
+    box-shadow 0.15s ease,
+    transform 0.5s ease,
+    opacity 0.5s ease;
+  will-change: transform;
+}
+
+.suggestion-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* Left-border color by severity */
+.suggestion-card[data-severity="high"] {
+  border-left-color: #c50f1f;
+}
+
+.suggestion-card[data-severity="medium"] {
+  border-left-color: #ca5010;
+}
+
+.suggestion-card[data-severity="low"] {
+  border-left-color: #0078d7;
+}
+
+/* Terminal state overrides — declared after severity selectors so they win */
+.suggestion-card.result-accepted {
+  border-left-color: #107c10;
+  opacity: 0.6;
+}
+
+.suggestion-card.result-rejected {
+  border-left-color: #a80000;
+  opacity: 0.6;
+}
+
+.suggestion-card.result-cc-not-found {
+  border-left-color: #ca5010;
+  opacity: 0.5;
+}
+
+.suggestion-card.result-already-resolved {
+  opacity: 0.5;
+  font-style: italic;
+}
+
+/* Card layout */
+
+.card-diff {
+  margin: 4px 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+/* ─── Diff ──────────────────────────────────────────────────────────────── */
+
+.suggestion-card.result-rejected .result-suggested {
+  text-decoration: line-through;
+}
+
+/* ─── Feedback Button + Accordion ──────────────────────────────────────── */
+
+.feedback-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 52px;
+  resize: none;
+  border: 1px solid #d2d0ce;
+  border-radius: 3px;
+  padding: 4px 6px;
+  font-size: 11px;
+  color: #323130;
+  margin-top: 6px;
+}
+
+/* ─── Cleanup Section — sticky bottom ──────────────────────────────────── */
+
+#cleanup-section {
+  flex-shrink: 0;
+  border-top: 1px solid #edebe9;
+  padding: 8px 0 12px;
+  background: #fafafa;
+}
+
+#disable-track-changes-section {
+  flex-shrink: 0;
+  padding-bottom: 12px;
+  background: #fafafa;
+}

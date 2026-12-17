@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "console-ninja": {
+      "command": "cmd.exe",
+      "args": ["/c", "node", "%USERPROFILE%/.console-ninja/mcp/"]
+    },
+    "fallow": {
+      "command": "bunx",
+      "args": [
+        "--package",
+        "fallow@latest",
+        "fallow-mcp"
+      ]
+    }
+  }
+}

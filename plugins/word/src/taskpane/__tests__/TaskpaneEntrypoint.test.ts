@@ -1,0 +1,324 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  DEFAULT_MAX_CHUNK_SIZE,
+  MAX_RETRIES,
+  RETRY_BASE_DELAY_MS,
+} from "../../infrastructure/config";
+import {
+  createOffice,
+  createTaskpaneDocument,
+  deferred,
+  getTaskpaneMocks,
+  getTaskpaneReactMocks,
+  makeSuggestion,
+  resetTaskpaneHarness,
+  teardownTaskpaneHarness,
+} from "./TaskpaneTestHelper";
+import {
+  flushTaskpaneWork,
+  getRenderedAppProps,
+  importTaskpaneRuntime,
+} from "./TaskpaneRuntimeTestHelper";
+
+/** Returns a fake DOM element by id, failing the test when it is missing. */
+function getRequiredElement(doc: ReturnType<typeof createTaskpaneDocument>, id: string) {
+  const el = doc.getElementById(id);
+  if (!el) {
+    throw new Error(`Missing fake DOM element: ${id}`);
+  }
+  return el;
+}
+
+describe("taskpane entrypoint", () => {
+  const taskpaneMocks = getTaskpaneMocks();
+  const reactMocks = getTaskpaneReactMocks();
+  let warnSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    resetTaskpaneHarness();
+    warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warnSpy.mockRestore();
+    teardownTaskpaneHarness();
+  });
+
+  it("boots only for Word and wires top-level handlers plus initial CTA visibility", async () => {
+    const doc = createTaskpaneDocument();
+    const officeHarness = createOffice();
+    (globalThis as any).document = doc;
+    (globalThis as any).Office = officeHarness.office;
+
+    taskpaneMocks.getCleanupPreview.mockResolvedValueOnce({ deletable: 1, kept: 0 });
+    taskpaneMocks.getDocumentReviewState.mockResolvedValueOnce({
+      pendingStylisticArtifacts: 0,
+      hasPendingStylisticArtifacts: false,
+      trackChangesActive: true,
+    });
+
+    const { getTaskpaneShellState } = await importTaskpaneRuntime();
+
+    expect(reactMocks.createRoot).toHaveBeenCalledWith(getRequiredElement(doc, "container"));
+
+    officeHarness.triggerReady({ host: "Excel" });
+    await flushTaskpaneWork();
+
+    expect(reactMocks.render).not.toHaveBeenCalled();
+
+    officeHarness.triggerReady({ host: "Word" });
+    await flushTaskpaneWork();
+
+    const appProps = getRenderedAppProps(reactMocks);
+
+    expect(reactMocks.render).toHaveBeenCalledOnce();
+    expect(taskpaneMocks.orchestratorHandlers).toHaveLength(5);
+    expect(taskpaneMocks.retryDecoratorConstructor).toHaveBeenCalledWith(
+      expect.any(Object),
+      MAX_RETRIES,
+      RETRY_BASE_DELAY_MS
+    );
+    expect(appProps.onAnalyze).toEqual(expect.any(Function));
+    expect(appProps.onRetryAnalysis).toEqual(expect.any(Function));
+    expect(appProps.onCancelAnalysis).toEqual(expect.any(Function));
+    expect(appProps.onRetryAnalysisQuery).toEqual(expect.any(Function));
+    expect(appProps.onCleanup).toEqual(expect.any(Function));
+    expect(appProps.onDisableTrackChanges).toEqual(expect.any(Function));
+    expect(getTaskpaneShellState().cleanupVisible).toBe(true);
+    expect(getTaskpaneShellState().disableTrackChangesCtaVisible).toBe(true);
+  });
+
+  it("runs the pipeline and publishes progress/results/state through the stores", async () => {
+    const doc = createTaskpaneDocument();
+    const officeHarness = createOffice();
+    (globalThis as any).document = doc;
+    (globalThis as any).Office = officeHarness.office;
+
+    taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.emitter.emitPhaseStart("reading", "Leyendo documento...");
+      ctx.emitter.emitProgress(1, 4, "Analizando fragmentos...");
+      ctx.emitter.emitComplete(
+        [makeSuggestion()],
+        {
+          successCount: 1,
+          failedSuggestions: [],
+          pendingAfter: {
+            pendingStylisticArtifacts: 1,
+            hasPendingStylisticArtifacts: true,
+            trackChangesActive: true,
+          },
+          documentState: "pending-review",
+          trackChangesActivatedForBatch: false,
+          pendingComments: [],
+        },
+        [],
+        true
+      );
+    });
+    taskpaneMocks.getCleanupPreview.mockResolvedValueOnce({ deletable: 0, kept: 0 });
+    taskpaneMocks.getCleanupPreview.mockResolvedValueOnce({ deletable: 1, kept: 0 });
+
+    const { getResultsPanelState, getTaskpaneShellState } = await importTaskpaneRuntime();
+    officeHarness.triggerReady({ host: "Word" });
+    await flushTaskpaneWork();
+
+    const appProps = getRenderedAppProps(reactMocks);
+
+    await appProps.onAnalyze();
+    await flushTaskpaneWork();
+    vi.advanceTimersByTime(1000);
+    await flushTaskpaneWork();
+
+    expect(taskpaneMocks.run).toHaveBeenCalledOnce();
+    expect(taskpaneMocks.run.mock.calls[0][0]).toMatchObject({
+      genero: "narrativa-literaria",
+      maxChunkSize: DEFAULT_MAX_CHUNK_SIZE,
+      documentPort: expect.any(Object),
+      analysisPort: expect.any(Object),
+      emitter: expect.any(Object),
+    });
+    expect(getTaskpaneShellState().progress.visible).toBe(false);
+    expect(getResultsPanelState().visible).toBe(true);
+    expect(getResultsPanelState().cards).toHaveLength(1);
+    expect(getTaskpaneShellState().status.message).toBe(
+      "1 sugerencia(s) insertada(s) como Track Changes (selección)."
+    );
+    expect(getTaskpaneShellState().cleanupVisible).toBe(true);
+  });
+
+  it("refuses to analyze when the task pane was not served by the hub", async () => {
+    const doc = createTaskpaneDocument();
+    doc.hubToken = null;
+    const officeHarness = createOffice();
+    (globalThis as any).document = doc;
+    (globalThis as any).Office = officeHarness.office;
+
+    const { getTaskpaneShellState } = await importTaskpaneRuntime();
+    officeHarness.triggerReady({ host: "Word" });
+    await flushTaskpaneWork();
+
+    await getRenderedAppProps(reactMocks).onAnalyze();
+
+    expect(taskpaneMocks.run).not.toHaveBeenCalled();
+    expect(getTaskpaneShellState().status).toMatchObject({
+      message:
+        "Este panel no recibió el token de Stylistic Hub. Ábrelo desde el hub para analizar.",
+      type: "error",
+    });
+  });
+
+  it("ignores analyze clicks while a run is already in progress", async () => {
+    const doc = createTaskpaneDocument();
+    const officeHarness = createOffice();
+    const runDeferred = deferred<void>();
+    (globalThis as any).document = doc;
+    (globalThis as any).Office = officeHarness.office;
+
+    taskpaneMocks.run.mockImplementationOnce(() => runDeferred.promise);
+
+    await importTaskpaneRuntime();
+    officeHarness.triggerReady({ host: "Word" });
+    await flushTaskpaneWork();
+
+    const appProps = getRenderedAppProps(reactMocks);
+
+    const firstRun = appProps.onAnalyze();
+    await Promise.resolve();
+    await appProps.onAnalyze();
+
+    expect(taskpaneMocks.run).toHaveBeenCalledOnce();
+    expect(warnSpy).toHaveBeenCalledWith(
+      "⚠️ [Taskpane] Pipeline ya en ejecución — ignorando click"
+    );
+
+    runDeferred.resolve();
+    await firstRun;
+  });
+
+  it("cancels the active analysis when the progress session exposes active polling", async () => {
+    const doc = createTaskpaneDocument();
+    const officeHarness = createOffice();
+    (globalThis as any).document = doc;
+    (globalThis as any).Office = officeHarness.office;
+
+    const runDeferred = deferred<void>();
+    taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.activeAnalysisId = "a1";
+      ctx.emitter.emitProgress(0, 1, "Analizando 1 fragmento(s)...");
+      await runDeferred.promise;
+    });
+
+    const { getTaskpaneShellState } = await importTaskpaneRuntime();
+    officeHarness.triggerReady({ host: "Word" });
+    await flushTaskpaneWork();
+
+    const appProps = getRenderedAppProps(reactMocks);
+    const analyzePromise = appProps.onAnalyze();
+    await flushTaskpaneWork();
+
+    expect(getTaskpaneShellState().progress.asyncSession.activeAnalysisId).toBe("a1");
+
+    await appProps.onCancelAnalysis();
+    runDeferred.resolve();
+    await analyzePromise;
+
+    expect(taskpaneMocks.cancelAnalysis).toHaveBeenCalledWith("a1");
+    expect(getTaskpaneShellState().status.message).toBe("Análisis cancelado en backend.");
+  });
+
+  it("publishes the active analysis to the progress session before the pipeline finishes", async () => {
+    const doc = createTaskpaneDocument();
+    const officeHarness = createOffice();
+    (globalThis as any).document = doc;
+    (globalThis as any).Office = officeHarness.office;
+
+    const progressDeferred = deferred<void>();
+    taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.activeAnalysisId = "a1";
+      ctx.emitter.emitProgress(0, 1, "Analizando 1 fragmento(s)...");
+      await progressDeferred.promise;
+    });
+
+    const { getTaskpaneShellState } = await importTaskpaneRuntime();
+    officeHarness.triggerReady({ host: "Word" });
+    await flushTaskpaneWork();
+
+    const appProps = getRenderedAppProps(reactMocks);
+    const analyzePromise = appProps.onAnalyze();
+    await flushTaskpaneWork();
+
+    expect(getTaskpaneShellState().progress.asyncSession.phase).toBe("polling");
+    expect(getTaskpaneShellState().progress.asyncSession.activeAnalysisId).toBe("a1");
+
+    progressDeferred.resolve();
+    await analyzePromise;
+  });
+
+  it("offers a full retry with the hub's reason when the hub is not ready", async () => {
+    const doc = createTaskpaneDocument();
+    const officeHarness = createOffice();
+    (globalThis as any).document = doc;
+    (globalThis as any).Office = officeHarness.office;
+
+    taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.backendUnavailable = true;
+      ctx.emitter.emitAbort("Choose a provider and a model in the hub.");
+    });
+
+    const { getTaskpaneShellState } = await importTaskpaneRuntime();
+    officeHarness.triggerReady({ host: "Word" });
+    await flushTaskpaneWork();
+
+    const appProps = getRenderedAppProps(reactMocks);
+    await appProps.onAnalyze();
+    await flushTaskpaneWork();
+
+    expect(getTaskpaneShellState().analysisError).toEqual({
+      message: "Choose a provider and a model in the hub.",
+      retryKind: "full-retry",
+      visible: true,
+    });
+  });
+
+  it("delegates cleanup and hides the cleanup CTA when no comments remain", async () => {
+    const doc = createTaskpaneDocument();
+    const officeHarness = createOffice();
+    (globalThis as any).document = doc;
+    (globalThis as any).Office = officeHarness.office;
+
+    taskpaneMocks.cleanupResolvedComments.mockResolvedValueOnce({ deleted: 2, kept: 0 });
+
+    const { getTaskpaneShellState } = await importTaskpaneRuntime();
+    officeHarness.triggerReady({ host: "Word" });
+    await flushTaskpaneWork();
+
+    const appProps = getRenderedAppProps(reactMocks);
+
+    await appProps.onCleanup();
+
+    expect(taskpaneMocks.cleanupResolvedComments).toHaveBeenCalledOnce();
+    expect(getTaskpaneShellState().cleanupVisible).toBe(false);
+    expect(getTaskpaneShellState().status.message).toBe(
+      "2 comentario(s) eliminado(s), 0 conservado(s)."
+    );
+  });
+
+  it("delegates disabling Track Changes and hides the CTA afterward", async () => {
+    const doc = createTaskpaneDocument();
+    const officeHarness = createOffice();
+    (globalThis as any).document = doc;
+    (globalThis as any).Office = officeHarness.office;
+
+    const { getTaskpaneShellState } = await importTaskpaneRuntime();
+    officeHarness.triggerReady({ host: "Word" });
+    await flushTaskpaneWork();
+
+    const appProps = getRenderedAppProps(reactMocks);
+
+    await appProps.onDisableTrackChanges();
+
+    expect(taskpaneMocks.disableTrackChanges).toHaveBeenCalledOnce();
+    expect(getTaskpaneShellState().disableTrackChangesCtaVisible).toBe(false);
+    expect(getTaskpaneShellState().status.message).toBe("Control de cambios desactivado.");
+  });
+});
