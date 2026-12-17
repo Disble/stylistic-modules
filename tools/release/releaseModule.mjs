@@ -88,5 +88,4 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     },
     createPrivateKey(pem)
   );
-  console.log(`Packed ${stylisticModule.id} ${version} into ${join(root, "release")}`);
 }
