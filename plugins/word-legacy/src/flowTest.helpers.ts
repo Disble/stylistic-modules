@@ -1,5 +1,5 @@
 import type { FlowState, Ports } from './flow.types'
-import type { HubAnalysis } from './hub.types'
+import type { HubAnalysis } from '@stylistic/hub-client'
 import type { ApplyFailureBody, HubChunk, HubSuggestion } from './domain/hubWire.types'
 import { PARAGRAPHS } from './flowTest.constants'
 import type { Setup } from './flowTest.types'

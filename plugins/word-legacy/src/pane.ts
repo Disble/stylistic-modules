@@ -1,6 +1,6 @@
 import { createFlow } from './flow'
-import { createHub, readToken } from './hub'
-import type { Hub } from './hub.types'
+import { createHub, readToken } from '@stylistic/hub-client'
+import type { Hub } from '@stylistic/hub-client'
 import { createLocalPreferences } from './domain/preferences'
 import { addinVersion } from './version'
 import { mountApp } from './ui/app'

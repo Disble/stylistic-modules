@@ -1,6 +1,6 @@
 import type { Suggestion } from './domain/suggestion.types'
 import type { Item } from './domain/item.types'
-import type { Hub } from './hub.types'
+import type { Hub } from '@stylistic/hub-client'
 import type { DiagnosticsContext } from './domain/diagnostics.types'
 import type { Target, Change } from './domain/target.types'
 import type { Meta } from '../lib/revise.types'

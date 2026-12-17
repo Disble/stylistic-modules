@@ -4,7 +4,7 @@ import type {
   HubPreferences,
   HubStatus as ContractStatus
 } from '@stylistic/hub-contract'
-import type { ApplyFailureBody } from './domain/hubWire.types'
+import type { HubApplyFailureBody as ApplyFailureBody } from '@stylistic/hub-contract'
 
 /** `GET /status` response. */
 export type HubStatus = ContractStatus

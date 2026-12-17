@@ -1,5 +1,6 @@
-// Stylistic Hub API v1 over XMLHttpRequest (Internet Explorer 11 has no fetch). Types are ported from the main
-// add-in's HubAnalysisAdapter.types.ts; the retry, title and status rules are the main add-in's.
+// Stylistic Hub API v1 for every plugin. The transport is injected, so each host sends requests its own way; the
+// default is XMLHttpRequest, because Internet Explorer 11 has no fetch. This package must stay ES5: the plugin for
+// old Word bundles it.
 import type { HubOptions, Hub, HttpRequest, HubError, Readiness, HubStatus, HubAnalysis, HubAnalysisRequestBody, UserPreferences } from './hub.types'
 import { RETRY_WAITS, TITLE_MIN_VERSION, TITLE_MAX_LENGTH, TOKEN_META_NAME } from './hub.constants'
 import { xhrRequest, sleep, hubError, problemDetail, isVersionAtLeast } from './hub.helpers'

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Flow, FlowState } from '../flow.types'
 import type { Item } from '../domain/item.types'
-import type { Hub } from '../hub.types'
+import type { Hub } from '@stylistic/hub-client'
 import { createLocalPreferences } from '../domain/preferences'
 import { mountApp } from './app'
 import type { AppEnv } from './app.types'

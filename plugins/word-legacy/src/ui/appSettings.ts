@@ -1,5 +1,5 @@
 import type { AppContext } from './app.types'
-import type { Hub } from '../hub.types'
+import type { Hub } from '@stylistic/hub-client'
 import { CORRECTION_INSTRUCTIONS_MAX_LENGTH, SETTINGS_SAVED_MESSAGE } from '../domain/preferences.constants'
 import { normalizeInstructions, saveFailureMessage } from '../domain/preferences'
 import { settingsFrom, copyValues } from './appState.helpers'
