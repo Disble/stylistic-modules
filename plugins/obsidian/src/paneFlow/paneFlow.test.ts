@@ -16,6 +16,7 @@ import { createSession } from '../session/session'
 import type { NoteHandle, SessionPorts } from '../session/session.types'
 import type { Mark, Review } from '../review/review.types'
 
+/** The invented note these tests review. */
 const TEXT = 'Ellas llego tarde. Marta nadie dijo nada. Algo que no esta.\n'
 
 /** A suggestion of an invented note. */

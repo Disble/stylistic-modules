@@ -37,7 +37,9 @@ function fakeSession(first: Partial<SessionState> = {}) {
   }
 }
 
+/** The results panel's dependencies; these tests never call them. */
 const deps = {} as ResultsPanelDeps
+/** A review of the given cards. */
 const review = (...cards: Card[]): Review => ({ documentId: 'doc', cards })
 
 /** Starts a feed over a fake session, with a note titled "Capítulo 3". */

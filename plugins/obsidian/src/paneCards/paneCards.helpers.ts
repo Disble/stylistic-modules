@@ -1,6 +1,6 @@
 import { severityOf } from '../review/review.helpers'
 import { KNOWN_CATEGORIES } from '@stylistic/core'
-import type { LedgerEntry, Suggestion, SuggestionApplicationFailureReason } from '@stylistic/ui'
+import type { LedgerEntry, ResultsPanelCardState, Suggestion, SuggestionApplicationFailureReason } from '@stylistic/ui'
 import type { Card } from '../review/review.types'
 import { KNOWN_FAILURE_REASONS, TEXT_CHANGED_REASON } from './paneCards.constants'
 
@@ -40,4 +40,11 @@ export function reviewRecordOf(card: Card): LedgerEntry['review'] {
     message: card.failure?.message ?? '',
     ...(card.failure?.stage ? { stage: card.failure.stage } : {})
   }
+}
+
+/** What the pane shows for a card of the panel, in the words of the note's card status. */
+export function statusInPanel(card: ResultsPanelCardState): Card['status'] | 'resolving' {
+  if (card.isResolving) return 'resolving'
+  if (card.isFailed) return 'not-applied'
+  return card.state === 'accepted' || card.state === 'rejected' ? card.state : 'pending'
 }
