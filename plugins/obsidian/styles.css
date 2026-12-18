@@ -15,6 +15,11 @@
   background-color: #d6e8ff;
 }
 
+/* The highlight of the card picked in the pane, drawn as selected text (Word selects a card's text). */
+.stylistic-mark.stylistic-mark-active {
+  background-color: var(--text-selection);
+}
+
 /* The pane draws itself in a frame (see `pane.constants.ts`); these two rules only make the frame fill its leaf. */
 .workspace-leaf-content[data-type='stylistic-pane'] .view-content {
   padding: 0;

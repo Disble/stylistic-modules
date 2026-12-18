@@ -1,17 +1,10 @@
 import type { LedgerEntry, ResultsPanelCardState } from '@stylistic/ui'
 import type { Card } from '../review/review.types'
-import { reviewRecordOf, suggestionOf } from './paneCards.helpers'
+import { reviewRecordOf, statusInPanel, suggestionOf } from './paneCards.helpers'
 
 /** The cards of the note's review as the shared ledger entries the pane restores its results from. */
 export function toLedgerEntries(cards: ReadonlyArray<Card>): LedgerEntry[] {
   return cards.map((card) => ({ analysisId: '', recordedAt: '', isSelection: false, suggestion: suggestionOf(card), review: reviewRecordOf(card) }))
-}
-
-/** What the pane shows for a card of the panel, in the words of the note's card status. */
-function statusInPanel(card: ResultsPanelCardState): Card['status'] | 'resolving' {
-  if (card.isResolving) return 'resolving'
-  if (card.isFailed) return 'not-applied'
-  return card.state === 'accepted' || card.state === 'rejected' ? card.state : 'pending'
 }
 
 /**
