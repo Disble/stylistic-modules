@@ -1,0 +1,17 @@
+/* fallow-ignore-file unused-file */
+/* The build (scripts/build.ts) reads this stylesheet by name, so no import reaches it. */
+/*
+ * The drawings in the dark theme. The hero and the waiting stage draw their fixed colours as svg attributes (the light
+ * values); a css rule beats an attribute, so these rules recolour the same elements and the light stylesheet stays as it
+ * was. Only the dark stylesheet holds them. IE11 reads fill, stroke and stop-color from css on svg elements.
+ */
+.art-halo { fill: var(--art-halo); }
+.art-paper { fill: var(--art-paper); }
+.art-paper-edge { stroke: var(--art-paper-stroke); }
+.art-fold { fill: var(--art-fold); }
+.art-line { fill: var(--art-line); }
+.art-ink { fill: var(--art-ink); }
+.art-quill-from { stop-color: var(--art-quill-from); }
+.art-quill-to { stop-color: var(--art-quill-to); }
+.art-swoosh-from { stop-color: var(--art-swoosh-from); }
+.art-swoosh-to { stop-color: var(--art-swoosh-to); }

@@ -25,10 +25,10 @@ function placed(className: string, x: number, y: number, width?: number, height?
   return node
 }
 
-/** The four-point star in `fill`, as a small svg. */
-function starSvg(fill: string, size: number): SVGElement {
+/** The four-point star in `fill`, as a small svg; `className` lets a stylesheet recolour it. */
+function starSvg(fill: string, size: number, className?: string): SVGElement {
   const svg = svgEl('svg', { width: size, height: size, viewBox: '-9 -9 18 18', 'aria-hidden': 'true', focusable: 'false' })
-  svg.appendChild(svgEl('path', { d: STAR_PATH, fill: fill }))
+  svg.appendChild(svgEl('path', className ? { d: STAR_PATH, fill: fill, class: className } : { d: STAR_PATH, fill: fill }))
   return svg
 }
 
@@ -38,17 +38,17 @@ function stageArt(): SVGElement {
   svg.setAttribute('class', 'stage-art')
   const defs = svgEl('defs', {})
   const swoosh = svgEl('linearGradient', { id: 'wait-swoosh', x1: 0, x2: 1, y1: 0, y2: 0 })
-  swoosh.appendChild(svgEl('stop', { offset: 0, 'stop-color': '#0F6CBD' }))
-  swoosh.appendChild(svgEl('stop', { offset: 1, 'stop-color': '#B4D6FA' }))
+  swoosh.appendChild(svgEl('stop', { offset: 0, 'stop-color': '#0F6CBD', class: 'art-swoosh-from' }))
+  swoosh.appendChild(svgEl('stop', { offset: 1, 'stop-color': '#B4D6FA', class: 'art-swoosh-to' }))
   defs.appendChild(swoosh)
   svg.appendChild(defs)
   const group = svgEl('g', { transform: 'translate(0 ' + ART_TOP + ')' })
-  group.appendChild(svgEl('circle', { cx: 160, cy: 114, r: 106, fill: '#F3F8FE' }))
-  group.appendChild(svgEl('path', { d: 'M118 40 H198 L220 62 V172 Q220 180 212 180 H118 Q110 180 110 172 V48 Q110 40 118 40 Z', fill: '#FFFFFF', stroke: '#96C6FA', 'stroke-width': 1.5 }))
-  group.appendChild(svgEl('path', { d: 'M198 40 V56 Q198 62 204 62 H220 Z', fill: '#B4D6FA' }))
+  group.appendChild(svgEl('circle', { cx: 160, cy: 114, r: 106, fill: '#F3F8FE', class: 'art-halo' }))
+  group.appendChild(svgEl('path', { d: 'M118 40 H198 L220 62 V172 Q220 180 212 180 H118 Q110 180 110 172 V48 Q110 40 118 40 Z', fill: '#FFFFFF', stroke: '#96C6FA', 'stroke-width': 1.5, class: 'art-paper art-paper-edge' }))
+  group.appendChild(svgEl('path', { d: 'M198 40 V56 Q198 62 204 62 H220 Z', fill: '#B4D6FA', class: 'art-fold' }))
   for (let i = 0; i < INK_LINES.length; i++) {
     const line = INK_LINES[i] as (typeof INK_LINES)[number]
-    group.appendChild(svgEl('rect', { x: 128, y: line.y - 2, width: line.length, height: 4, rx: 2, fill: '#CFE4FA' }))
+    group.appendChild(svgEl('rect', { x: 128, y: line.y - 2, width: line.length, height: 4, rx: 2, fill: '#CFE4FA', class: 'art-line' }))
   }
   group.appendChild(svgEl('path', { d: 'M60 198 C 118 182, 196 206, 250 186', fill: 'none', stroke: 'url(#wait-swoosh)', 'stroke-linecap': 'round', 'stroke-width': 3 }))
   svg.appendChild(group)
@@ -62,8 +62,8 @@ function quillSvg(): SVGElement {
   svg.setAttribute('class', 'quill-art')
   const defs = svgEl('defs', {})
   const gradient = svgEl('linearGradient', { id: 'wait-feather', x1: 0, x2: 1, y1: 1, y2: 0 })
-  gradient.appendChild(svgEl('stop', { offset: 0, 'stop-color': '#0B47C2' }))
-  gradient.appendChild(svgEl('stop', { offset: 1, 'stop-color': '#4C9BF2' }))
+  gradient.appendChild(svgEl('stop', { offset: 0, 'stop-color': '#0B47C2', class: 'art-quill-from' }))
+  gradient.appendChild(svgEl('stop', { offset: 1, 'stop-color': '#4C9BF2', class: 'art-quill-to' }))
   defs.appendChild(gradient)
   svg.appendChild(defs)
   const group = svgEl('g', { transform: 'scale(.82)' })
@@ -105,7 +105,7 @@ export function buildStage(): StageParts {
   layer.appendChild(band)
   layer.appendChild(placed('stage-sweep', 114, 46, 102, 3))
   const corner = placed('stage-star', 229, 65, 18, 18)
-  corner.appendChild(starSvg('#0F6CBD', 18))
+  corner.appendChild(starSvg('#0F6CBD', 18, 'art-ink'))
   layer.appendChild(corner)
   const badge = placed('stage-badge', 196, 160, 28, 24)
   layer.appendChild(badge)
