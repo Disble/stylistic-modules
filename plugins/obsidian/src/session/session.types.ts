@@ -1,7 +1,6 @@
 import type { AnalysisProfileId } from '@stylistic/core'
 import type { AnalysisInput, AnalysisResult } from '../analysis/analysis.types'
 import type { Card } from '../review/review.types'
-import type { Filter } from '../filters/filters.types'
 import type { Mark, Review, Selection } from '../review/review.types'
 import type { SendFeedback } from '../feedback/feedback.types'
 import type { Store } from '../store/store.types'
@@ -58,8 +57,6 @@ export interface SessionState {
   failure?: { message: string; retry: 'analysis' | 'query' }
   /** The notice that cards were discarded, while the author can still undo it. */
   undo?: { message: string }
-  /** Which cards the pane shows. */
-  filter: Filter
   /** What the author has selected in the open note; the analysis covers it alone. */
   selection?: SelectionPreview
   /** True while there is no hub token: the pane says so before anything is analysed. */
@@ -81,17 +78,13 @@ export interface Session {
   accept(id: string, comment?: string): Promise<void>
   /** Rejects a card; the optional comment goes to the hub with the reject. */
   reject(id: string, comment?: string): Promise<void>
-  /** Removes a not-applied card from the review and from the saved file; the author can undo it for a few seconds. */
-  discard(id: string): Promise<void>
-  /** Discards every not-applied card at once. */
-  discardFailures(): Promise<void>
+  /** Removes the not-applied cards among `ids` from the review and from the saved file; the author can undo it for a few seconds. */
+  discard(ids: ReadonlyArray<string>): Promise<void>
   /** Brings back the cards the last discard removed, while it can still be undone. */
   undoDiscard(): Promise<void>
-  /** The token may have changed: tells the listeners so the pane shows the right notice. */
-  /** Chooses which cards the pane shows. */
-  setFilter(filter: Filter): void
   /** Erases the review of the open note, its cards and highlights, and starts again; the note's text is not touched. */
   closeReview(): Promise<void>
+  /** The token may have changed: tells the listeners so the pane shows the right notice. */
   tokenChanged(): void
   /** A note was renamed: its saved review follows it, and the pane keeps showing it if it is the open one. */
   renamed(from: string, to: string): Promise<void>

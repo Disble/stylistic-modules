@@ -1,0 +1,139 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { UserCorrectionPreferencesError, getTaskpaneShellState, resetTaskpaneShellState } from '@stylistic/ui'
+import type { Hub } from '@stylistic/hub-client'
+import type { Card } from '../review/review.types'
+import type { Session, SessionState } from '../session/session.types'
+import { createPaneActions } from './paneActions'
+
+/** A card of an invented note. */
+function card(id: string, status: Card['status']): Card {
+  return { id, category: 'estilo', type: 'track-change', context: 'c', anchor: 'a', proposed: 'b', justification: 'j', status }
+}
+
+/** The state after the card was settled; a card the review holds as not applied stays so. */
+function settled(state: SessionState, id: string, status: Card['status']): SessionState {
+  return state.review?.cards.some((found) => found.id === id && found.status === 'not-applied') ? state : { ...state, review: { documentId: 'd', cards: [card(id, status)] } }
+}
+
+/** A session that records what the pane asks of it and answers with the state the test sets. */
+function setup(state: Partial<SessionState> = {}, hub: Partial<Hub> | null = {}) {
+  const calls: Array<[string, ...unknown[]]> = []
+  let current: SessionState = { busy: false, tokenMissing: false, ...state }
+  const record = (name: string, change?: (...args: never[]) => void) => (...args: never[]) => (calls.push([name, ...args]), change?.(...args), Promise.resolve())
+  const session = {
+    state: () => current,
+    accept: record('accept', (id: string) => (current = settled(current, id, 'accepted'))),
+    reject: record('reject', (id: string) => (current = settled(current, id, 'rejected'))),
+    reveal: (id: string) => void calls.push(['reveal', id]),
+    discard: record('discard'),
+    undoDiscard: record('undoDiscard'),
+    closeReview: record('closeReview'),
+    analyse: record('analyse'),
+    retry: record('retry'),
+    cancel: () => void calls.push(['cancel'])
+  } as unknown as Session
+  const store = { saveProfile: vi.fn(async () => undefined), saveReportFailures: vi.fn(async () => undefined), loadReportFailures: vi.fn(async () => false) }
+  const setProfile = vi.fn()
+  const actions = createPaneActions({ session, hub: () => (hub ? (hub as Hub) : undefined), store, profile: () => 'ensayo-academico', setProfile })
+  return { actions, calls, store, setProfile }
+}
+
+beforeEach(() => resetTaskpaneShellState())
+
+describe('what the cards do', () => {
+  it('reveals the mark of a card in the note', async () => {
+    const { actions, calls } = setup()
+    expect(await actions.deps.navigateToText({ id: 'a' } as never)).toEqual({ status: 'navigated' })
+    expect(calls).toEqual([['reveal', 'a']])
+  })
+
+  it('accepts and rejects through the session, with the comment, and says what became of the card', async () => {
+    const { actions, calls } = setup()
+    expect((await actions.deps.acceptSuggestion({ id: 'a' } as never, 'Gracias')).status).toBe('accepted')
+    expect((await actions.deps.rejectSuggestion({ id: 'b' } as never)).status).toBe('rejected')
+    expect(calls).toEqual([['accept', 'a', 'Gracias'], ['reject', 'b', undefined]])
+  })
+
+  it('reports an accept that did not settle the card as an error, so the card goes back to the author', async () => {
+    const { actions } = setup({ review: { documentId: 'd', cards: [card('a', 'not-applied')] } })
+    const answer = await actions.deps.acceptSuggestion({ id: 'a' } as never)
+    expect(answer.status).toBe('error')
+  })
+
+  it('discards through the session and brings the cards back with its undo', async () => {
+    const { actions, calls } = setup()
+    expect(await actions.deps.discardSuggestions(['a', 'b'])).toEqual([])
+    await actions.deps.reinstateSuggestions([])
+    expect(calls).toEqual([['discard', ['a', 'b']], ['undoDiscard']])
+  })
+})
+
+describe('what the pane buttons do', () => {
+  it('analyses, retries and cancels through the session', async () => {
+    const { actions, calls } = setup()
+    await actions.app.onAnalyze()
+    await actions.app.onRetryAnalysis()
+    await actions.app.onRetryAnalysisQuery()
+    await actions.app.onCancelAnalysis()
+    expect(calls.map(([name]) => name)).toEqual(['analyse', 'retry', 'retry', 'cancel'])
+  })
+
+  it('says whether the review still has a card waiting, and closes it through the session', async () => {
+    expect(await setup({ review: { documentId: 'd', cards: [card('a', 'accepted'), card('b', 'pending')] } }).actions.app.onHasPendingReviewMemory()).toBe(true)
+    expect(await setup({ review: { documentId: 'd', cards: [card('a', 'accepted')] } }).actions.app.onHasPendingReviewMemory()).toBe(false)
+    expect(await setup().actions.app.onHasPendingReviewMemory()).toBe(false)
+    const { actions, calls } = setup()
+    expect(await actions.app.onClearReviewMemory()).toBe(true)
+    expect(calls).toEqual([['closeReview']])
+  })
+})
+
+describe('the preferences', () => {
+  const kept = { correctionInstructions: 'Frases cortas.', correctionInstructionsMaxLength: 2000 }
+
+  it('reads the correction instructions from the hub', async () => {
+    const { actions } = setup({}, { preferences: async () => kept })
+    expect(await actions.app.loadPreferences()).toEqual(kept)
+  })
+
+  it('refuses to read them without a token, in the words of an unauthenticated hub', async () => {
+    const { actions } = setup({}, null)
+    await expect(actions.app.loadPreferences()).rejects.toMatchObject({ reason: 'unauthenticated' })
+  })
+
+  it('saves the instructions at the hub first, then the profile and the failure reporting, and tells the pane', async () => {
+    const savePreferences = vi.fn(async () => kept)
+    const { actions, store, setProfile } = setup({}, { savePreferences })
+    const result = await actions.app.savePreferences({ correctionInstructions: 'Frases cortas.', analysisProfile: 'narrativa-literaria', reportApplyFailures: false, insertWordComments: true })
+    expect(result).toEqual(kept)
+    expect(savePreferences).toHaveBeenCalledWith('Frases cortas.')
+    expect(setProfile).toHaveBeenCalledWith('narrativa-literaria')
+    expect(store.saveProfile).toHaveBeenCalledWith('narrativa-literaria')
+    expect(store.saveReportFailures).toHaveBeenCalledWith(false)
+    expect(getTaskpaneShellState()).toMatchObject({ selectedGenero: 'narrativa-literaria', reportApplyFailures: false })
+  })
+
+  it('stores nothing when the hub refuses, and names the refusal by what the hub answered', async () => {
+    const refuse = (error: unknown) => setup({}, { savePreferences: async () => Promise.reject(error) })
+    const draft = { correctionInstructions: null, analysisProfile: 'ensayo-academico' as const, reportApplyFailures: true, insertWordComments: true }
+    const unauthorised = refuse(Object.assign(new Error('x'), { status: 401 }))
+    await expect(unauthorised.actions.app.savePreferences(draft)).rejects.toMatchObject({ reason: 'unauthenticated' })
+    expect(unauthorised.store.saveProfile).not.toHaveBeenCalled()
+    await expect(refuse(Object.assign(new Error('x'), { status: 400 })).actions.app.savePreferences(draft)).rejects.toMatchObject({ reason: 'invalid-request' })
+    await expect(refuse(new Error('sin red')).actions.app.savePreferences(draft)).rejects.toBeInstanceOf(UserCorrectionPreferencesError)
+    await expect(refuse(new Error('sin red')).actions.app.savePreferences(draft)).rejects.toMatchObject({ reason: 'network' })
+    await expect(refuse(Object.assign(new Error('x'), { status: 500 })).actions.app.savePreferences(draft)).rejects.toMatchObject({ reason: 'unknown' })
+  })
+
+  it('refuses to save without a token', async () => {
+    const { actions, store } = setup({}, null)
+    await expect(actions.app.savePreferences({ correctionInstructions: null, analysisProfile: 'ensayo-academico', reportApplyFailures: true, insertWordComments: true })).rejects.toMatchObject({ reason: 'unauthenticated' })
+    expect(store.saveProfile).not.toHaveBeenCalled()
+  })
+
+  it('shows the stored profile and failure-reporting choice in the settings when the pane opens', async () => {
+    const { actions } = setup()
+    await actions.hydrate()
+    expect(getTaskpaneShellState()).toMatchObject({ selectedGenero: 'ensayo-academico', reportApplyFailures: false })
+  })
+})

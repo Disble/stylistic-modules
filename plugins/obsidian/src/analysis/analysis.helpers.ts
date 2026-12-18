@@ -30,11 +30,13 @@ export function failuresOf(analysis: HubAnalysis): string[] {
 /** Reads the analysis until it ends and turns it into the suggestions, or into a failure that can be retried. */
 export async function follow(deps: AnalysisDeps, started: HubAnalysis): Promise<AnalysisResult> {
   let analysis = started
+  deps.report?.(analysis)
   try {
     while (analysis.status === 'running') {
       if (deps.cancelled()) return await cancelAnalysis(deps, analysis.id)
       await deps.wait(POLL_INTERVAL_MS)
       analysis = await deps.hub.poll(analysis.id)
+      deps.report?.(analysis)
     }
   } catch (error) {
     return { ok: false, message: failureMessage(error, buildPollFailedMessage), retry: { kind: 'query', analysisId: analysis.id } }

@@ -12,6 +12,10 @@ await build({
   format: 'cjs',
   platform: 'node',
   target: 'es2020',
+  // React reads the mode at run time; the shared pane's React, Fluent and zustand are bundled once (the workspace holds one copy of each).
+  define: { 'process.env.NODE_ENV': '"production"' },
+  minify: true,
+  legalComments: 'none',
   // Obsidian provides these at run time; bundling a second copy of CodeMirror would break the editor extension.
   external: ['obsidian', 'electron', '@codemirror/state', '@codemirror/view', '@codemirror/language', '@lezer/common', '@lezer/highlight', '@lezer/lr', ...builtinModules]
 })

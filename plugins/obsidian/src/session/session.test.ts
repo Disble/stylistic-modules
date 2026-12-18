@@ -86,16 +86,16 @@ describe('session discard', () => {
     const saved: { review?: Review } = {}
     const { session } = await withTwoFailed(saved)
     expect(session.state().review?.cards.map((card) => card.status)).toEqual(['not-applied', 'not-applied'])
-    await session.discard('c')
+    await session.discard(['c'])
     expect(session.state().review?.cards.map((card) => card.id)).toEqual(['d'])
     expect(saved.review?.cards.map((card) => card.id)).toEqual(['d'])
     expect(session.state().undo).toEqual({ message: '1 sugerencia descartada' })
   })
 
-  it('discards every not-applied card at once and brings them all back on undo, in the file as well', async () => {
+  it('discards several not-applied cards at once and brings them all back on undo, in the file as well', async () => {
     const saved: { review?: Review } = {}
     const { session } = await withTwoFailed(saved)
-    await session.discardFailures()
+    await session.discard(['c', 'd'])
     expect(session.state().review?.cards).toEqual([])
     expect(session.state().undo).toEqual({ message: '2 sugerencias descartadas' })
     await session.undoDiscard()
@@ -106,7 +106,7 @@ describe('session discard', () => {
 
   it('stops offering the undo after six seconds, and when a new analysis replaces the review', async () => {
     const { session, timers } = await withTwoFailed({})
-    await session.discardFailures()
+    await session.discard(['c', 'd'])
     expect(timers.map((timer) => timer.ms)).toEqual([6000])
     timers[0]?.run()
     expect(session.state().undo).toBeUndefined()
@@ -114,7 +114,7 @@ describe('session discard', () => {
     expect(session.state().review?.cards).toEqual([])
 
     await session.analyse()
-    await session.discard('c')
+    await session.discard(['c'])
     expect(session.state().undo).toBeDefined()
     await session.analyse()
     expect(session.state().undo).toBeUndefined()
@@ -205,29 +205,6 @@ describe('session feedback', () => {
   })
 })
 
-describe('session filter', () => {
-  it('starts on all, follows the author and goes back to all with a new analysis', async () => {
-    const session = createSession(portsWith({}, { present: true }))
-    expect(session.state().filter).toBe('all')
-    session.setFilter('failed')
-    expect(session.state().filter).toBe('failed')
-    await session.analyse()
-    expect(session.state().filter).toBe('all')
-  })
-
-  it('goes back to all when another note comes to the front', async () => {
-    const open = { path: 'a.md' }
-    const session = createSession(portsWith({}, { present: true }, { note: () => ({ ...fakeNote('Otro texto.').handle, path: open.path }) }))
-    await session.restore()
-    session.setFilter('high')
-    await session.restore()
-    expect(session.state().filter).toBe('high')
-    open.path = 'b.md'
-    await session.restore()
-    expect(session.state().filter).toBe('all')
-  })
-})
-
 describe('session failure reporting', () => {
   it('hands the hub the cards that could not be placed once the analysis is placed', async () => {
     const reported: Array<[string, string[]]> = []
@@ -308,7 +285,7 @@ describe('session renamed note', () => {
     open.path = 'b.md'
     await session.renamed('a.md', 'b.md')
     expect(moves).toEqual([['a.md', 'b.md']])
-    await session.discard('c')
+    await session.discard(['c'])
     expect(session.state().path).toBe('b.md')
     expect(saves).toEqual(['a.md', 'b.md'])
     expect(session.state().undo).toBeDefined()
