@@ -19,6 +19,9 @@ import { StylisticPane } from '../pane/pane'
 import { createPaneActions } from '../paneActions/paneActions'
 import { createPaneFeed } from '../paneFeed/paneFeed'
 import type { PaneFeed } from '../paneFeed/paneFeed.types'
+import { createSelfUpdate } from '../selfUpdate/selfUpdate'
+import { versionOf } from '../selfUpdate/selfUpdate.helpers'
+import type { PluginManager, RawEvents } from '../selfUpdate/selfUpdate.types'
 import { createSession } from '../session/session'
 import type { Session } from '../session/session.types'
 import { StylisticSettingTab } from '../settingsTab/settingsTab'
@@ -96,6 +99,33 @@ export default class StylisticPlugin extends Plugin {
     this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.app.workspace.getActiveViewOfType(MarkdownView) && show()))
     this.registerEvent(this.app.vault.on('rename', (file, oldPath) => file instanceof TFile && void this.session.renamed(oldPath, file.path)))
     this.app.workspace.onLayoutReady(show)
+    this.watchOwnFiles()
+  }
+
+  /** The hub installs an update by rewriting this plugin's files; Obsidian does not notice, so the plugin reloads itself. */
+  private watchOwnFiles(): void {
+    const dir = this.manifest.dir
+    if (!dir) return
+    const { id } = this.manifest
+    const plugins = (this.app as unknown as { plugins: PluginManager }).plugins
+    const update = createSelfUpdate({
+      dir,
+      version: this.manifest.version,
+      diskVersion: () => this.app.vault.adapter.read(`${dir}/manifest.json`).then(versionOf, () => undefined),
+      reload: async () => {
+        await plugins.loadManifest(dir)
+        await plugins.disablePlugin(id)
+        await plugins.enablePlugin(id)
+      },
+      busy: () => this.session.state().busy,
+      subscribe: (listener) => this.session.subscribe(listener),
+      later: (run, ms) => {
+        const timer = window.setTimeout(run, ms)
+        return () => window.clearTimeout(timer)
+      }
+    })
+    this.registerEvent((this.app.vault as unknown as RawEvents).on('raw', (path) => update.changed(path)))
+    this.register(() => update.stop())
   }
 
   /** The hub writes the token into `data.json`; the plugin only reads it. */
