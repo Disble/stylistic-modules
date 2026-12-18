@@ -12,7 +12,7 @@ function documentArt(): SVGElement {
   root.setAttribute('class', 'hero-svg')
   root.appendChild(svgEl('ellipse', { cx: 120, cy: 184, rx: 78, ry: 6, fill: 'currentColor', opacity: 0.08 }))
   root.appendChild(svgEl('rect', { x: 64, y: 38, width: 118, height: 130, rx: 8, fill: 'currentColor', opacity: 0.06 }))
-  root.appendChild(svgEl('rect', { x: 56, y: 32, width: 118, height: 130, rx: 8, fill: '#ffffff', stroke: 'currentColor', 'stroke-width': 1.5 }))
+  root.appendChild(svgEl('rect', { x: 56, y: 32, width: 118, height: 130, rx: 8, fill: '#ffffff', stroke: 'currentColor', 'stroke-width': 1.5, class: 'art-paper' }))
   for (let i = 0; i < LINES.length; i++) {
     const line = LINES[i] as (typeof LINES)[number]
     root.appendChild(svgEl('rect', { x: 68, y: line.y, width: line.width, height: 5, rx: 2.5, fill: 'currentColor', opacity: line.opacity }))
@@ -85,7 +85,7 @@ export function errorArt(): HTMLElement {
   const frame = artFrame()
   frame.appendChild(
     movingPart('alert-badge', 144, 18, 52, 52, function (s) {
-      s.appendChild(svgEl('circle', { cx: 170, cy: 44, r: 26, fill: '#ffffff' }))
+      s.appendChild(svgEl('circle', { cx: 170, cy: 44, r: 26, fill: '#ffffff', class: 'art-paper' }))
       s.appendChild(svgEl('circle', { cx: 170, cy: 44, r: 22, fill: ALERT }))
       s.appendChild(svgEl('rect', { x: 168, y: 32, width: 4, height: 16, rx: 2, fill: '#ffffff' }))
       s.appendChild(svgEl('circle', { cx: 170, cy: 56, r: 2.5, fill: '#ffffff' }))

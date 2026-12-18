@@ -1,0 +1,83 @@
+/* fallow-ignore-file unused-file */
+/* The build (scripts/build.ts) reads this stylesheet by name, so no import reaches it. */
+/* The dark values of the colour names in tokens.css, for the dark stylesheet: the build puts this block after tokens.css, so
+   a name given here takes the dark value and the sizes, radii and spacing stay. Each value is the one the main add-in's dark
+   theme gives the same Fluent token (webDarkTheme; the badge fills and the pane's own colours are its DARK_BADGE_FILLS and
+   DARK_PANE_COLORS). Names that exist only here (--art-*) colour the drawings, see art-dark.css. */
+:root {
+  /* Colours */
+  --color-surface: #292929;
+  --color-on-brand: #ffffff;
+  --color-focus: #ffffff;
+  --color-focus-inner: #000000;
+  --color-text: #ffffff;
+  --color-text-secondary: #d6d6d6;
+  --color-text-muted: #adadad;
+  --color-text-faint: #bdbdbd;
+  --color-stroke-step: #8a8a8a;
+  --color-text-disabled: #5c5c5c;
+  --color-stroke: #666666;
+  --color-stroke-quiet: #525252;
+  --color-stroke-hover: #757575;
+  --color-pill-dot: #5c5c5c;
+  --color-stroke-pressed: #6b6b6b;
+  --color-surface-hover: #3d3d3d;
+  --color-surface-quiet: #1f1f1f;
+  --color-surface-disabled: #141414;
+  --color-brand: #479ef5;
+  --color-brand-fill: #115ea3;
+  --color-brand-dark: #0f6cbd;
+  --color-brand-foreground: #62abf5;
+  --color-brand-darker: #0c3b5e;
+  --color-brand-tint: #061b2c;
+  --color-brand-tint-border: #0e4775;
+  --color-brand-wash: #1f2630;
+  --color-brand-band: #0c3b5e;
+  --color-success-text: #54b054;
+  --color-success: #107c10;
+  --color-success-surface: #052505;
+  --color-success-border: #107c10;
+  --color-danger-text: #e37d80;
+  --color-danger: #d13438;
+  --color-danger-card: #751d1f;
+  --color-danger-surface: #3b0509;
+  --color-danger-border: #c50f1f;
+  --color-not-found: #da3b01;
+  --color-not-found-text: #e9835e;
+  --color-not-found-card: #7a2101;
+  --color-warning: #eaa300;
+  --color-warning-surface: #5c4000;
+  --color-warning-text: #f9e2ae;
+  --color-mark-pending: #d9984f;
+  --color-pill-border: #9e9b99;
+  --color-pill: #343231;
+  --color-pill-text: #cecccb;
+  --color-pill-grammar: #253371;
+  --color-pill-grammar-text: #c8d1fa;
+  --color-pill-grammar-border: #93a4f4;
+  --color-pill-spelling: #362e6e;
+  --color-pill-spelling-text: #d2ccf8;
+  --color-pill-spelling-border: #a79cf1;
+  --color-pill-punctuation: #00474c;
+  --color-pill-punctuation-text: #a6e9ed;
+  --color-pill-punctuation-border: #58d3db;
+  --color-pill-style: #643700;
+  --color-pill-style-text: #ffddb3;
+  --color-pill-style-border: #ffba66;
+  --color-shadow-ambient: rgba(0, 0, 0, 0.24);
+  --color-shadow-key: rgba(0, 0, 0, 0.28);
+  --color-scrim: rgba(0, 0, 0, 0.5);
+  --color-white-track: rgba(255, 255, 255, 0.4);
+  --color-brand-shadow: rgba(71, 158, 245, 0.08);
+  /* The drawings (hero and waiting stage) */
+  --art-halo: #1b2633;
+  --art-paper: #2b2b2b;
+  --art-paper-stroke: #479ef5;
+  --art-fold: #2e5a88;
+  --art-line: #3a6a9e;
+  --art-ink: #479ef5;
+  --art-quill-from: #2886de;
+  --art-quill-to: #77b7f7;
+  --art-swoosh-from: #479ef5;
+  --art-swoosh-to: #2e5a88;
+}

@@ -21,6 +21,13 @@ before it is accepted) and `dist/manifest.xml`, whose `<Version>` is the package
 Serve `dist/` from a server that answers `POST log` (each step of the check is posted there), sideload the page
 in Word 2016 and read the result in the pane.
 
+## Dark theme
+
+The build writes two stylesheets from the same sources: `dist/taskpane.css` with `src/ui/kit/tokens/tokens.css` and
+`dist/taskpane-dark.css` with `tokens-dark.css` (and `art-dark.css` for the drawings). When the pane starts it picks the
+dark one if the Office theme's body background is dark (`Office.context.officeTheme`); if Word does not report a
+theme, the pane stays light. It reads the theme once, so a theme change shows the next time the pane opens.
+
 ## Layout
 
 Imports point one way: `lib` <- `domain` <- `hub`, `word` <- `flow` <- `ui` <- `taskpane` (declared as boundaries in

@@ -28,14 +28,11 @@ export function copyStatic(moduleOnly: boolean): void {
 }
 
 /**
- * Joins the kit styles and the screen styles and writes `dist/taskpane.css`. Internet Explorer 11 has no custom
- * properties: postcss-custom-properties replaces each use of a name with its value, and the `:root` block that named them is
- * dropped, so the shipped file holds plain values only.
+ * Joins CSS sources and writes them to `outfile`. Internet Explorer 11 has no custom properties: postcss-custom-properties
+ * replaces each use of a name with its value, and the `:root` blocks that named them are dropped, so the shipped file holds
+ * plain values only. When a name is given twice, the later block wins.
  */
-export async function writeStyles(): Promise<void> {
-  const kit = ['tokens', 'motion', 'button', 'spinner', 'chip', 'notice', 'dialog', 'switch', 'select', 'textarea']
-  const sources = kit.map((name) => readFileSync(`src/ui/kit/${name}/${name}.css`, 'utf8'))
-  sources.push(readFileSync('src/taskpane/taskpane.css', 'utf8'))
+export async function writeSheet(outfile: string, sources: string[]): Promise<void> {
   const result = await postcss([customProperties({ preserve: false })]).process(sources.join('\n'), { from: undefined })
   result.root.walkDecls(/^--/, (decl) => {
     decl.remove()
@@ -44,9 +41,23 @@ export async function writeStyles(): Promise<void> {
     rule.remove()
   })
   const css = result.root.toString()
-  if (css.includes('var(')) throw new Error('dist/taskpane.css still holds a var(): a token is not defined')
-  writeFileSync('dist/taskpane.css', css)
-  console.log('dist/taskpane.css has no var()')
+  if (css.includes('var(')) throw new Error(`${outfile} still holds a var(): a token is not defined`)
+  writeFileSync(outfile, css)
+  console.log(`${outfile} has no var()`)
+}
+
+/**
+ * Writes `dist/taskpane.css` from the kit styles and the screen styles, and `dist/taskpane-dark.css` from the same
+ * sources with the dark colour names after the light ones and the dark drawings last.
+ */
+export async function writeStyles(): Promise<void> {
+  const kit = ['tokens', 'motion', 'button', 'spinner', 'chip', 'notice', 'dialog', 'switch', 'select', 'textarea']
+  const sources = kit.map((name) => readFileSync(`src/ui/kit/${name}/${name}.css`, 'utf8'))
+  const screen = readFileSync('src/taskpane/taskpane.css', 'utf8')
+  await writeSheet('dist/taskpane.css', [...sources, screen])
+  const darkTokens = readFileSync('src/ui/kit/tokens/tokens-dark.css', 'utf8')
+  const darkArt = readFileSync('src/ui/kit/tokens/art-dark.css', 'utf8')
+  await writeSheet('dist/taskpane-dark.css', [sources[0] as string, darkTokens, ...sources.slice(1), screen, darkArt])
 }
 
 /** The manifest takes the package version as the four numbers Office wants: x.y.z becomes x.y.z.0 and x.y.z-beta.N becomes x.y.z.N. */
