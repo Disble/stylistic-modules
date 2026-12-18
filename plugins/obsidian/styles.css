@@ -5,9 +5,10 @@
   border-radius: 2px;
 }
 
-/* The highlight of the card picked in the pane: a stronger tint of the same colour. */
+/* The highlight of the card picked in the pane: a stronger tint of the same colour and a thicker underline. */
 .stylistic-mark.stylistic-mark-active {
-  background-color: #d9bdf0;
+  background-color: #c9a0ec;
+  border-bottom-width: 3px;
 }
 
 /* The pane draws itself in a frame (see `pane.constants.ts`); these two rules only make the frame fill its leaf. */
