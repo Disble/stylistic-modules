@@ -1,10 +1,7 @@
 /* global console */
 
 import type { IResolutionObservabilityPort } from "../../domain/ports";
-import type {
-  ResolutionObservabilityEvent,
-  ResolutionObservabilitySnapshot,
-} from "../../domain/suggestion/SuggestionResolutionWorkflow";
+import type { ResolutionObservabilityEvent, ResolutionObservabilitySnapshot } from "@stylistic/ui";
 
 /** Emits best-effort structured resolution observability to the console. */
 export class ConsoleResolutionObservabilityAdapter implements IResolutionObservabilityPort {

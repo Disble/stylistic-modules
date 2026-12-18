@@ -1,7 +1,4 @@
-import type {
-  ReplaceSuggestionIdentity,
-  Suggestion,
-} from "../../../domain/suggestion/Suggestion.types";
+import type { ReplaceSuggestionIdentity, Suggestion } from "@stylistic/ui";
 import { TrackChangeSubtypeResolver } from "../apply-suggestion/TrackChangeSubtypeResolver";
 
 /** Resolves the normalized persisted track-change subtype for one suggestion. */

@@ -1,4 +1,4 @@
-import type { TrackChangeSuggestionSubtype } from "../../../../domain/suggestion/Suggestion.types";
+import type { TrackChangeSuggestionSubtype } from "@stylistic/ui";
 
 /** Formatting operation encoded by backend markdown in `suggestedText`. */
 export type TrackChangeFormattingInstruction = {

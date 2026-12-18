@@ -1,6 +1,6 @@
 {
   "name": "@stylistic/obsidian",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "private": true,
   "type": "module",
   "main": "src/main/main.ts",
@@ -12,14 +12,22 @@
     "verify": "bun run typecheck && bun run test && bun run build"
   },
   "dependencies": {
+    "@fluentui/react-components": "^9.55.1",
+    "@fluentui/react-icons": "^2.0.264",
     "@stylistic/core": "workspace:*",
     "@stylistic/design": "workspace:*",
     "@stylistic/hub-client": "workspace:*",
-    "@stylistic/hub-contract": "workspace:*"
+    "@stylistic/hub-contract": "workspace:*",
+    "@stylistic/ui": "workspace:*",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "zustand": "^5.0.12"
   },
   "devDependencies": {
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
+    "@types/react": "^18.2.64",
+    "@types/react-dom": "^18.2.21",
     "dharness-eslint-plugin": "^0.5.0",
     "esbuild": "^0.28.2",
     "eslint": "^9.39.4",

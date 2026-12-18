@@ -1,0 +1,1 @@
+export { ResultSuggestionCard } from "./ResultSuggestionCard";

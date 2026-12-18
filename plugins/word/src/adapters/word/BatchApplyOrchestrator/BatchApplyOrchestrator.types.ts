@@ -1,7 +1,4 @@
-import type {
-  DocumentReviewState,
-  DocumentReviewUiState,
-} from "../../../domain/review/DocumentReviewStateMachine";
+import type { DocumentReviewState, DocumentReviewUiState } from "@stylistic/ui";
 
 /** Injected capabilities required by the orchestrator. */
 export type BatchApplyDependencies = {

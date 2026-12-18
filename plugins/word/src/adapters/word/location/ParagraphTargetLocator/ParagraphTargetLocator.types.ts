@@ -1,5 +1,5 @@
 import type { AddressedSuggestion } from "../../../../domain/addressing/DocumentSnapshot.types";
-import type { SuggestionApplicationFailureReason } from "../../../../domain/DocumentApplication.types";
+import type { SuggestionApplicationFailureReason } from "@stylistic/ui";
 
 /** A stretch of the target searched on its own, with its place in the paragraph. */
 export type SearchPiece = {

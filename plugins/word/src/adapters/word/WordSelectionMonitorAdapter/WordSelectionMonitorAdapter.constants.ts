@@ -1,4 +1,4 @@
-import type { SelectionSnapshot } from "../../../domain/selection/SelectionSnapshot.types";
+import type { SelectionSnapshot } from "@stylistic/ui";
 
 /** Default selection preview length exposed by the monitor adapter. */
 export const DEFAULT_PREVIEW_MAX_CHARS = 80;

@@ -13,7 +13,7 @@
 
 import { APPLY_FAILURE_UNKNOWN_LABEL, buildApplyFailureBody } from "@stylistic/core";
 import type { Hub } from "@stylistic/hub-client";
-import type { ApplyFailureReport } from "../../../domain/DocumentApplication.types";
+import type { ApplyFailureReport } from "@stylistic/ui";
 import type { IApplyFailureDiagnosticsPort } from "../../../domain/ports";
 import type {
   ApplyFailureHostInfo,

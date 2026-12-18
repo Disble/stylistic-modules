@@ -1,0 +1,35 @@
+{
+  // dharness:presets begin — rewritten by `dharness sync`; edits here are lost.
+  // generic: dharness compares structure rather than text (mode "semantic"), raises fallow's minimum number of occurrences before a clone group is reported to 3, and caps duplication at 3%. fallow's own defaults are mild, 2 and no limit, so all three are departures rather than restatements. The floor is about the report rather than the ceiling: two occurrences is usually coincidence where three is a pattern. Those values come with two limits: the occurrence floor decides which groups are reported, not the percentage the ceiling measures, so a pair that never reaches that floor can still count against the ceiling; and a structural match covers declarations that share a shape but no logic, so a reported group is a candidate to read rather than a verdict. That ceiling is borrowed from the SonarQube gate this toolchain already answers to — different algorithms, so they corroborate a signal rather than repeat each other
+  "duplicates": {"minOccurrences":3,"mode":"semantic","threshold":3},
+  // dharness:presets end
+
+  // ---------------------------------------------------------------------------
+  // Architecture: the pane components and the domain types and workflows they
+  // read, moved here from the Word add-in with the same layering. The hosts
+  // (Word, Obsidian) depend on this package, never the other way round.
+  // ---------------------------------------------------------------------------
+  "boundaries": {
+    "zones": [
+      // Innermost layer: types, state machines, pure workflows.
+      { "name": "domain", "patterns": ["src/domain/**"] },
+      // Test harness shared with the hosts through `@stylistic/ui/testing`; listed
+      // before "taskpane" because the first matching zone wins.
+      { "name": "taskpane-test-helpers", "patterns": ["src/taskpane/**/*TestHelper*.ts"] },
+      // Presentation (React, Fluent, Zustand).
+      { "name": "taskpane", "patterns": ["src/taskpane/**"] }
+    ],
+    "rules": [
+      { "from": "domain", "allow": [] },
+      { "from": "taskpane", "allow": ["domain", "taskpane-test-helpers"] },
+      { "from": "taskpane-test-helpers", "allow": ["domain", "taskpane"] }
+    ],
+    "calls": {
+      "forbidden": [
+        // The Word global belongs to the Word add-in's adapters only.
+        { "from": "domain", "callee": "Word.*" },
+        { "from": "taskpane", "callee": "Word.*" }
+      ]
+    }
+  }
+}

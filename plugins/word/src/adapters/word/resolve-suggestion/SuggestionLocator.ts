@@ -1,4 +1,4 @@
-import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
+import type { Suggestion } from "@stylistic/ui";
 import { isOverlappingRelation } from "../cleanup/CommentCleanup";
 import { SuggestionArtifactLocator } from "../location/SuggestionArtifactLocator";
 import { isStylisticComment } from "../StylisticCommentBuilder";

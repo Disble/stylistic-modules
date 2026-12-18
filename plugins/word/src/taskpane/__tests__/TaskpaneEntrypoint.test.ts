@@ -13,6 +13,7 @@ import {
 import {
   flushTaskpaneWork,
   getRenderedAppProps,
+  getRenderedWordActionProps,
   importTaskpaneRuntime,
 } from "./TaskpaneRuntimeTestHelper";
 
@@ -74,8 +75,10 @@ describe("taskpane entrypoint", () => {
     expect(appProps.onRetryAnalysis).toEqual(expect.any(Function));
     expect(appProps.onCancelAnalysis).toEqual(expect.any(Function));
     expect(appProps.onRetryAnalysisQuery).toEqual(expect.any(Function));
-    expect(appProps.onCleanup).toEqual(expect.any(Function));
-    expect(appProps.onDisableTrackChanges).toEqual(expect.any(Function));
+    expect(getRenderedWordActionProps(appProps).onCleanup).toEqual(expect.any(Function));
+    expect(getRenderedWordActionProps(appProps).onDisableTrackChanges).toEqual(
+      expect.any(Function)
+    );
     expect(getTaskpaneShellState().cleanupVisible).toBe(true);
     expect(getTaskpaneShellState().disableTrackChangesCtaVisible).toBe(true);
   });
@@ -286,7 +289,7 @@ describe("taskpane entrypoint", () => {
 
     const appProps = getRenderedAppProps(reactMocks);
 
-    await appProps.onCleanup();
+    await getRenderedWordActionProps(appProps).onCleanup();
 
     expect(taskpaneMocks.cleanupResolvedComments).toHaveBeenCalledOnce();
     expect(getTaskpaneShellState().cleanupVisible).toBe(false);
@@ -307,7 +310,7 @@ describe("taskpane entrypoint", () => {
 
     const appProps = getRenderedAppProps(reactMocks);
 
-    await appProps.onDisableTrackChanges();
+    await getRenderedWordActionProps(appProps).onDisableTrackChanges();
 
     expect(taskpaneMocks.disableTrackChanges).toHaveBeenCalledOnce();
     expect(getTaskpaneShellState().disableTrackChangesCtaVisible).toBe(false);

@@ -1,4 +1,4 @@
-import type { Hub } from '@stylistic/hub-client'
+import type { Hub, HubAnalysis } from '@stylistic/hub-client'
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import type { AnalysisProfileId } from '@stylistic/core'
 
@@ -8,6 +8,8 @@ export interface AnalysisDeps {
   wait: (ms: number) => Promise<void>
   /** Asked before each read of a running analysis. */
   cancelled: () => boolean
+  /** Told each reading of the analysis the hub gives, so the pane can show where it is. */
+  report?: (analysis: HubAnalysis) => void
 }
 
 /** The note to analyse: the id the hub knows it by, the analysis profile, its text and its title. */

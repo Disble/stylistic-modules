@@ -33,8 +33,7 @@
  */
 
 import type { AddressedSuggestion } from "../../../domain/addressing/DocumentSnapshot.types";
-import type { PendingSuggestionComment } from "../../../domain/DocumentApplication.types";
-import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
+import type { PendingSuggestionComment, Suggestion } from "@stylistic/ui";
 import { STYLISTIC_TAG_PREFIX } from "../../../infrastructure/config";
 import { applySuggestionObservability } from "../../observability/ConsoleApplySuggestionObservabilityAdapter";
 import { ApplySuggestionIdentityBuilder } from "../apply-suggestion/ApplySuggestionIdentityBuilder";

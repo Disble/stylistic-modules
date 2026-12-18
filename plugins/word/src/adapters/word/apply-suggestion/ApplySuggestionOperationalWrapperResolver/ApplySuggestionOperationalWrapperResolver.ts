@@ -1,6 +1,6 @@
 /* global Word */
 
-import type { Suggestion } from "../../../../domain/suggestion/Suggestion.types";
+import type { Suggestion } from "@stylistic/ui";
 import {
   STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX,
   STYLISTIC_TAG_PREFIX,

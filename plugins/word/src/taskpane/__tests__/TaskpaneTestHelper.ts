@@ -1,12 +1,10 @@
 import { vi } from "vitest";
 import * as React from "react";
 
-import type {
-  Suggestion,
-  SuggestionNavigationResult,
-} from "../../domain/suggestion/Suggestion.types";
-import "./TaskpaneFluentMocks";
+import type { Suggestion, SuggestionNavigationResult } from "@stylistic/ui";
+import "@stylistic/ui/testing";
 export { createOffice, createTaskpaneDocument } from "./TaskpaneDomTestHelper";
+export { deferred, makeSuggestion } from "@stylistic/ui/testing";
 
 /** Hoisted doubles of the taskpane adapters and pipeline, shared with the module mocks below. */
 const hoistedTaskpaneMocks = vi.hoisted(() => ({
@@ -221,37 +219,6 @@ vi.mock("../../adapters/hub/HubFeedbackAdapter", () => ({
     }
   },
 }));
-
-/**
- * Builds a canonical taskpane suggestion fixture.
- */
-export function makeSuggestion(overrides: Partial<Suggestion> = {}): Suggestion {
-  const anchor = overrides.anchor ?? "texto original";
-  return {
-    id: "s-1",
-    context: overrides.context ?? `Contexto con ${anchor}.`,
-    anchor,
-    suggestedText: "texto sugerido",
-    justification: "Mas claro",
-    category: "Claridad",
-    severity: "medium",
-    type: "track-change",
-    ...overrides,
-  };
-}
-
-/**
- * Creates a promise with externally controlled resolution.
- */
-export function deferred<T>() {
-  let resolve!: (value: T | PromiseLike<T>) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
 
 /**
  * Re-imports the taskpane entrypoint after resetting the module graph.

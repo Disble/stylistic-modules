@@ -1,4 +1,4 @@
-import type { ResolutionExecutionReport } from "../../../domain/suggestion/SuggestionResolutionWorkflow";
+import type { ResolutionExecutionReport } from "@stylistic/ui";
 import type { ResolutionObservation, ResolveSuggestionAction } from "./ResolutionContext";
 import type { ResolutionErrorSerializer } from "./ResolutionErrorParser";
 import type { ResolutionObservabilityReporter } from "./ResolutionObservabilityAdapter";

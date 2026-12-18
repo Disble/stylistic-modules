@@ -2,8 +2,8 @@
 
 import type { Hub } from "@stylistic/hub-client";
 import type { IUserCorrectionPreferencesPort } from "../../../domain/ports";
-import type { UserCorrectionPreferences } from "../../../domain/user-preferences/UserCorrectionPreferences.types";
-import { UserCorrectionPreferencesError } from "../../../domain/user-preferences/UserCorrectionPreferencesError";
+import type { UserCorrectionPreferences } from "@stylistic/ui";
+import { UserCorrectionPreferencesError } from "@stylistic/ui";
 import { readHubErrorDetail, readHubErrorStatus } from "../HubErrorParser.helpers";
 
 /**

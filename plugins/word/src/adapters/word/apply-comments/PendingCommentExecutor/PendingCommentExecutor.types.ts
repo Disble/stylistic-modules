@@ -1,4 +1,4 @@
-import type { PendingSuggestionComment } from "../../../../domain/DocumentApplication.types";
+import type { PendingSuggestionComment } from "@stylistic/ui";
 
 /** Inserts the comments a batch deferred; never rejects. */
 export type PendingCommentInserter = {

@@ -2,7 +2,7 @@ import {
   STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX,
   STYLISTIC_TAG_PREFIX,
 } from "../../../../infrastructure/config";
-import type { CleanupPreview } from "../../../../domain/suggestion/SuggestionResolutionWorkflow";
+import type { CleanupPreview } from "@stylistic/ui";
 import { stringifyUnknownError } from "../../../../infrastructure/errors/UnknownError.helpers";
 import { computeCleanupPreview } from "../../cleanup/CommentCleanup";
 import type { ColocatedCommentContext } from "../ResolutionContext";

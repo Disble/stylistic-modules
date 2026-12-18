@@ -17,7 +17,14 @@ import { CheckConnectionHandler } from "../../domain/pipeline/handlers/CheckConn
 import { ChunkTextHandler } from "../../domain/pipeline/handlers/ChunkTextHandler";
 import { ReadTextHandler } from "../../domain/pipeline/handlers/ReadTextHandler";
 import { PipelineOrchestrator } from "../../domain/pipeline/PipelineOrchestrator";
-import { PipelineStateMachine } from "../../domain/pipeline/PipelineStateMachine";
+import {
+  PipelineStateMachine,
+  setSelectionPreviewSnapshot,
+  getTaskpaneShellState,
+  setTaskpaneInsertWordComments,
+  setTaskpaneReportApplyFailures,
+  setTaskpaneSelectedGenero,
+} from "@stylistic/ui";
 import type {
   IFeedbackPort,
   IApplyFailureDiagnosticsPort,
@@ -30,14 +37,7 @@ import { ReviewSessionMediator } from "../../domain/review/ReviewSessionMediator
 import { DEFAULT_PROFILES, POLL_INTERVAL_MS } from "../../infrastructure/config";
 import { createFetchRequest } from "../../infrastructure/hub/HubFetchTransport";
 import { buildHubApiBaseUrl, readHubToken } from "../../infrastructure/hub/HubConnection.helpers";
-import { setSelectionPreviewSnapshot } from "../SelectionPreviewStore";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
-import {
-  getTaskpaneShellState,
-  setTaskpaneInsertWordComments,
-  setTaskpaneReportApplyFailures,
-  setTaskpaneSelectedGenero,
-} from "../TaskpaneShellStore";
+import type { ResultsPanelDeps } from "@stylistic/ui";
 import type { TaskpaneAnalysisHandlersRuntime } from "../TaskpaneAnalysisHandlers";
 import { refreshCleanupVisibility } from "../TaskpaneBootstrap";
 import type { TaskpaneBootstrapRuntime } from "../TaskpaneBootstrap";

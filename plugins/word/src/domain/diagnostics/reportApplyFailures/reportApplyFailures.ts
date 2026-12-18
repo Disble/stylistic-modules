@@ -1,7 +1,4 @@
-import type {
-  ApplyFailureReport,
-  SuggestionApplicationFailure,
-} from "../../DocumentApplication.types";
+import type { ApplyFailureReport, SuggestionApplicationFailure } from "@stylistic/ui";
 import type { IApplyFailureDiagnosticsPort } from "../../ports";
 import { reportedStage, toReportedReason } from "@stylistic/core";
 

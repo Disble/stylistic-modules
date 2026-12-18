@@ -9,7 +9,7 @@
  */
 
 import { PROFILES } from "@stylistic/core";
-import type { Profile } from "../../domain/Profile.types";
+import type { Profile } from "@stylistic/ui";
 
 // ---------------------------------------------------------------------------
 // Host Storage Keys

@@ -1,6 +1,6 @@
 /* global Word, console */
 
-import type { CleanupPreview } from "../../../../domain/suggestion/SuggestionResolutionWorkflow";
+import type { CleanupPreview } from "@stylistic/ui";
 import { surveyStylisticComments } from "./CommentCleanup.helpers";
 import type { CleanupPreviewOptions } from "./CommentCleanup.types";
 

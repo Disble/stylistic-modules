@@ -1,10 +1,8 @@
 import type { IAnalysisPort, IDocumentPort } from "../../../ports";
-import type { TextChunk } from "../../../chunking/TextChunk.types";
-import type { AnalysisSnapshot, ChunkAnalysisResult } from "../../../analysis/Analysis.types";
+import type { TextChunk, AnalysisSnapshot, ChunkAnalysisResult, Suggestion } from "@stylistic/ui";
 import { AnalysisRequestError } from "../../../analysis/AnalysisRequestError";
-import type { Suggestion } from "../../../suggestion/Suggestion.types";
 import type { PipelineContext } from "../../PipelineContext";
-import { PipelineEventEmitter } from "../../PipelineEvents";
+import { PipelineEventEmitter } from "@stylistic/ui";
 import { AnalyzeChunksHandler } from "../AnalyzeChunksHandler";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

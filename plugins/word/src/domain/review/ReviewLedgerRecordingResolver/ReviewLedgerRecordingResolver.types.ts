@@ -1,5 +1,4 @@
-import type { Suggestion } from "../../suggestion/Suggestion.types";
-import type { SuggestionResolutionMediatorResult } from "../../suggestion/SuggestionResolutionWorkflow";
+import type { Suggestion, SuggestionResolutionMediatorResult } from "@stylistic/ui";
 import type { ReviewLedgerRepository } from "../ReviewLedgerRepository";
 
 /** The Accept/Reject entry points the recording resolver wraps. */

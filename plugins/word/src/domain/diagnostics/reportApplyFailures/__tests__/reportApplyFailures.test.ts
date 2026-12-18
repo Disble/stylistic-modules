@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import type {
   SuggestionApplicationFailure,
   SuggestionApplicationFailureReason,
-} from "../../../DocumentApplication.types";
-import type { Suggestion } from "../../../suggestion/Suggestion.types";
+  Suggestion,
+} from "@stylistic/ui";
 import { reportApplyFailures } from "../reportApplyFailures";
 
 /** Document id fixture shared by every report in this suite. */

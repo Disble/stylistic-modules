@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ReviewLedger } from "../../domain/review/ReviewLedger";
-import type { ReviewLedgerSnapshot } from "../../domain/review/ReviewLedger";
+import { ReviewLedger } from "@stylistic/ui";
+import type { ReviewLedgerSnapshot } from "@stylistic/ui";
 import {
   createOffice,
   createTaskpaneDocument,

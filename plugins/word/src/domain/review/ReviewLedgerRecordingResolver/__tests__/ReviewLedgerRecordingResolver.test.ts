@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Suggestion } from "../../../suggestion/Suggestion.types";
-import type { SuggestionResolutionMediatorResult } from "../../../suggestion/SuggestionResolutionWorkflow";
+import type { Suggestion, SuggestionResolutionMediatorResult } from "@stylistic/ui";
 import { ReviewLedgerRecordingResolver } from "../ReviewLedgerRecordingResolver";
 import type { ResolutionLedger } from "../ReviewLedgerRecordingResolver.types";
 

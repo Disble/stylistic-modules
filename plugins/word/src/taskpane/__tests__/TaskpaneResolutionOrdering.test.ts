@@ -1,21 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SuggestionResolutionMediatorResult } from "../../domain/suggestion/SuggestionResolutionWorkflow";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
+import type { SuggestionResolutionMediatorResult, ResultsPanelDeps } from "@stylistic/ui";
 import {
   acceptResultsPanelSuggestion,
   resetResultsPanelState,
   setResultsPanelData,
   whenResultsPanelResolutionsIdle,
-} from "../ResultsPanelStore";
+  clearTaskpaneAsyncAnalysisSession,
+  setTaskpaneAsyncAnalysisSnapshot,
+  resetTaskpaneShellState,
+} from "@stylistic/ui";
 import { handleCleanup, handleDisableTrackChanges } from "../TaskpaneBootstrap";
 import type { TaskpaneBootstrapRuntime } from "../TaskpaneBootstrap";
 import { handleAnalyze, handleRetryAnalysisQuery } from "../TaskpaneAnalysisHandlers";
-import {
-  clearTaskpaneAsyncAnalysisSession,
-  setTaskpaneAsyncAnalysisSnapshot,
-} from "../TaskpaneAsyncAnalysisSession";
 import type { TaskpaneAnalysisHandlersRuntime } from "../TaskpaneAnalysisHandlers";
-import { resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { makeSuggestion } from "./TaskpaneTestHelper";
 
 /** Mediator result of a suggestion accepted in a pending review. */

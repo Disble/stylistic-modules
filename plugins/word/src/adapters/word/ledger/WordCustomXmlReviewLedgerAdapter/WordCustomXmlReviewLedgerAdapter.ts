@@ -1,10 +1,7 @@
 /* global Word, console */
 
 import type { IReviewLedgerPort } from "../../../../domain/ports";
-import type {
-  ReviewLedgerLoadResult,
-  ReviewLedgerSnapshot,
-} from "../../../../domain/review/ReviewLedger";
+import type { ReviewLedgerLoadResult, ReviewLedgerSnapshot } from "@stylistic/ui";
 import {
   decodeReviewLedgerXml,
   encodeReviewLedgerXml,

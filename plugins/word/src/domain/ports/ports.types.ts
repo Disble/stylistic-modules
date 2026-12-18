@@ -20,27 +20,26 @@ import type {
   ApplyFailureReport,
   ApplySuggestionsResult,
   PendingSuggestionComment,
-} from "../DocumentApplication.types";
-import type {
   AnalysisReadiness,
   AnalysisRequest,
   AnalysisSnapshot,
-} from "../analysis/Analysis.types";
-import type { AddressedSuggestion, DocumentSnapshot } from "../addressing/DocumentSnapshot.types";
-import type { ProgressCallback, SuggestionMarkingCallback } from "../pipeline/PipelineEvents";
-import type { AnalysisProfileId } from "../Profile.types";
-import type { DocumentReviewState } from "../review/DocumentReviewStateMachine";
-import type { ReviewLedgerLoadResult, ReviewLedgerSnapshot } from "../review/ReviewLedger";
-import type { SelectionSnapshot } from "../selection/SelectionSnapshot.types";
-import type { Suggestion, SuggestionNavigationResult } from "../suggestion/Suggestion.types";
-import type {
+  ProgressCallback,
+  SuggestionMarkingCallback,
+  AnalysisProfileId,
+  ReviewLedgerLoadResult,
+  ReviewLedgerSnapshot,
+  SelectionSnapshot,
+  Suggestion,
+  SuggestionNavigationResult,
   FeedbackPayload,
   ResolutionObservabilityEvent,
   ResolutionObservabilitySnapshot,
   SuggestionActionResult,
-} from "../suggestion/SuggestionResolutionWorkflow";
+  UserCorrectionPreferences,
+  DocumentReviewState,
+} from "@stylistic/ui";
+import type { AddressedSuggestion, DocumentSnapshot } from "../addressing/DocumentSnapshot.types";
 import type { TextSource } from "../TextSource.types";
-import type { UserCorrectionPreferences } from "../user-preferences/UserCorrectionPreferences.types";
 
 // ---------------------------------------------------------------------------
 // User Preferences Port

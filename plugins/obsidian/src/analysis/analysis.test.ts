@@ -20,6 +20,24 @@ function depsWith(hub: Partial<Hub>): AnalysisDeps {
 /** A note to analyse. */
 const INPUT = { documentId: 'doc-1', genre: 'general', text: 'El viaje fue largo.\n' } as const
 
+describe('what the hub reports while the analysis runs', () => {
+  it('hands every reading of the analysis to the reporter: the one the start answered and each poll', async () => {
+    const readings: string[] = []
+    const running = { ...analysis('running', []), progress: { pass: 'correction', section: 'reading' }, profile: 'pending' } as unknown as HubAnalysis
+    const done = { ...analysis('completed', []), progress: null, profile: 'updated' } as unknown as HubAnalysis
+    const deps = { ...depsWith({ start: async () => running, poll: async () => done }), report: (reading: HubAnalysis) => void readings.push(`${reading.id}:${reading.profile}`) }
+    await analyseNote(deps, INPUT)
+    expect(readings).toEqual(['an-1:pending', 'an-1:updated'])
+  })
+
+  it('reports the readings of an analysis that is read again too', async () => {
+    const readings: string[] = []
+    const deps = { ...depsWith({ poll: async () => analysis('completed', []) }), report: (reading: HubAnalysis) => void readings.push(reading.status) }
+    await resumeAnalysis(deps, 'an-1')
+    expect(readings).toEqual(['completed'])
+  })
+})
+
 describe('analyseNote', () => {
   it('says the note is empty without asking the hub', async () => {
     const result = await analyseNote(depsWith({}), { ...INPUT, text: '  \n' })

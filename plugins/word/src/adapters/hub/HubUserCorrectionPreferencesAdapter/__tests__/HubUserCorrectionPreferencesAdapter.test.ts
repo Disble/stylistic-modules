@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { UserCorrectionPreferencesError } from "../../../../domain/user-preferences/UserCorrectionPreferencesError";
+import { UserCorrectionPreferencesError } from "@stylistic/ui";
 import { HubUserCorrectionPreferencesAdapter } from "../HubUserCorrectionPreferencesAdapter";
 import {
   BASE_URL,

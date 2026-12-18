@@ -1,17 +1,19 @@
-import type { ProfileStatus } from "../../domain/analysis/Analysis.types";
+import type {
+  ProfileStatus,
+  AnalysisProfileId,
+  ApplySuggestionsResult,
+  Suggestion,
+  ResultsPanelDeps,
+} from "@stylistic/ui";
 import type { DocumentSnapshot } from "../../domain/addressing/DocumentSnapshot.types";
 import type {
   IAnalysisPort,
   IDocumentPort,
   IApplyFailureDiagnosticsPort,
 } from "../../domain/ports";
-import type { AnalysisProfileId } from "../../domain/Profile.types";
 import type { ReviewLedgerRepository } from "../../domain/review/ReviewLedgerRepository";
 import { PipelineOrchestrator } from "../../domain/pipeline/PipelineOrchestrator";
-import { PipelineStateMachine } from "../../domain/pipeline/PipelineStateMachine";
-import type { ApplySuggestionsResult } from "../../domain/DocumentApplication.types";
-import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
+import { PipelineStateMachine } from "@stylistic/ui";
 
 /** Mutable cancellation flag shared across taskpane analysis handlers. */
 type TaskpaneCancelState = {

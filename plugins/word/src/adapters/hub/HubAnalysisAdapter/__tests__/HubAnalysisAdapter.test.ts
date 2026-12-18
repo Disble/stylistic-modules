@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AnalysisRequestError } from "../../../../domain/analysis/AnalysisRequestError";
-import type { AnalysisRequest } from "../../../../domain/analysis/Analysis.types";
+import type { AnalysisRequest } from "@stylistic/ui";
 import { HubAnalysisAdapter } from "../HubAnalysisAdapter";
 import {
   BASE_URL,

@@ -26,10 +26,10 @@ import type {
   AnalysisRequest,
   AnalysisSnapshot,
   ChunkAnalysisResult,
-} from "../../../domain/analysis/Analysis.types";
+  Suggestion,
+} from "@stylistic/ui";
 import { AnalysisRequestError } from "../../../domain/analysis/AnalysisRequestError";
 import type { IAnalysisPort } from "../../../domain/ports";
-import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 import type { HubAnalysis, HubChunk, HubSuggestion } from "./HubAnalysisAdapter.types";
 import { readHubErrorDetail, readHubErrorStatus } from "../HubErrorParser.helpers";
 

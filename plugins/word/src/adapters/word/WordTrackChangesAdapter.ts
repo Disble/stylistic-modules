@@ -1,6 +1,6 @@
 /* global Word */
 
-import type { DocumentReviewState } from "../../domain/review/DocumentReviewStateMachine";
+import type { DocumentReviewState } from "@stylistic/ui";
 import { STYLISTIC_TAG_PREFIX } from "../../infrastructure/config";
 import { DocumentReviewStateInspector } from "./resolve-suggestion/DocumentReviewStateInspector";
 

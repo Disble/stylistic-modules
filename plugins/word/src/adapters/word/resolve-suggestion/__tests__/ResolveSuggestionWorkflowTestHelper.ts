@@ -1,7 +1,6 @@
 import { vi } from "vitest";
-import type { DocumentReviewState } from "../../../../domain/review/DocumentReviewStateMachine";
+import type { DocumentReviewState, Suggestion } from "@stylistic/ui";
 import type { IResolutionObservabilityPort } from "../../../../domain/ports";
-import type { Suggestion } from "../../../../domain/suggestion/Suggestion.types";
 
 /**
  * Builds a review-state snapshot with the given number of pending Stylistic artifacts.

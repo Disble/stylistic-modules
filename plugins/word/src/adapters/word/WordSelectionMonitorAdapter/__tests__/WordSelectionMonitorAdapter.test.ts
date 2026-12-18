@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SelectionSnapshot } from "../../../../domain/selection/SelectionSnapshot.types";
+import type { SelectionSnapshot } from "@stylistic/ui";
 import { WordSelectionMonitorAdapter } from "../WordSelectionMonitorAdapter";
 
 /** Handler signature Office invokes when the document selection changes. */

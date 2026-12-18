@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ApplyFailureReport } from "../../DocumentApplication.types";
+import type { ApplyFailureReport } from "@stylistic/ui";
 import { PreferenceGatedApplyFailureDiagnostics } from "../PreferenceGatedApplyFailureDiagnostics";
 
 /** Failure report fixture sent through the preference gate. */

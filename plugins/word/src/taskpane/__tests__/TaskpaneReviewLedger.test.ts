@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DocumentSnapshot } from "../../domain/addressing/DocumentSnapshot.types";
-import { ReviewLedger } from "../../domain/review/ReviewLedger";
-import type { ReviewLedgerSnapshot } from "../../domain/review/ReviewLedger";
+import { ReviewLedger } from "@stylistic/ui";
+import type { ReviewLedgerSnapshot } from "@stylistic/ui";
 import {
   createOffice,
   createTaskpaneDocument,
@@ -228,7 +228,7 @@ describe("taskpane review ledger wiring", () => {
       );
     });
     const [{ appProps, getResultsPanelState }, { setTaskpaneInsertWordComments }] =
-      await Promise.all([openTaskpane(), import("../TaskpaneShellStore")]);
+      await Promise.all([openTaskpane(), import("@stylistic/ui")]);
     setTaskpaneInsertWordComments(false);
 
     await appProps.onAnalyze();
@@ -250,7 +250,7 @@ describe("taskpane review ledger wiring", () => {
     });
     const [{ appProps }, { setTaskpaneInsertWordComments }] = await Promise.all([
       openTaskpane(),
-      import("../TaskpaneShellStore"),
+      import("@stylistic/ui"),
     ]);
     setTaskpaneInsertWordComments(false);
 

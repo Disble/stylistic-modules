@@ -1,9 +1,5 @@
 import { suggestionTag } from "@stylistic/core";
-import type {
-  ReplaceSuggestionIdentity,
-  Suggestion,
-  WordArtifactRef,
-} from "../../../domain/suggestion/Suggestion.types";
+import type { ReplaceSuggestionIdentity, Suggestion, WordArtifactRef } from "@stylistic/ui";
 import {
   STYLISTIC_IDENTITY_TITLE_PREFIX,
   STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX,

@@ -1,4 +1,4 @@
-import type { DocumentReviewState } from "../../../../domain/review/DocumentReviewStateMachine";
+import type { DocumentReviewState } from "@stylistic/ui";
 import type { LocatedSuggestionArtifacts } from "../ResolutionContext";
 
 /** Artifacts located for a suggestion together with the review state read right after. */

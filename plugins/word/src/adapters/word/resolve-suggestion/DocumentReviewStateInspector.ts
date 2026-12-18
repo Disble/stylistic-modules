@@ -1,8 +1,5 @@
-import { DocumentReviewStateMachine } from "../../../domain/review/DocumentReviewStateMachine";
-import type {
-  DocumentReviewState,
-  DocumentReviewUiState,
-} from "../../../domain/review/DocumentReviewStateMachine";
+import { DocumentReviewStateMachine } from "@stylistic/ui";
+import type { DocumentReviewState, DocumentReviewUiState } from "@stylistic/ui";
 import {
   STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX,
   STYLISTIC_TAG_PREFIX,

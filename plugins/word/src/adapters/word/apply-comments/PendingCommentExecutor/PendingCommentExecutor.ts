@@ -1,6 +1,6 @@
 /* global Word, console */
 
-import type { PendingSuggestionComment } from "../../../../domain/DocumentApplication.types";
+import type { PendingSuggestionComment } from "@stylistic/ui";
 import type { PendingCommentInserter } from "./PendingCommentExecutor.types";
 
 /**

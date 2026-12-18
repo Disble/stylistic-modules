@@ -1,7 +1,4 @@
-import type {
-  Suggestion,
-  SuggestionObservationStatus,
-} from "../../../../domain/suggestion/Suggestion.types";
+import type { Suggestion, SuggestionObservationStatus } from "@stylistic/ui";
 import {
   STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX,
   STYLISTIC_TAG_PREFIX,

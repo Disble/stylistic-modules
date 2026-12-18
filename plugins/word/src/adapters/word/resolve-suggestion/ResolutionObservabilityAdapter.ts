@@ -7,7 +7,7 @@ import type {
   ResolutionObservabilitySnapshot,
   ResolutionObservabilitySnapshotLabel,
   ResolutionPhase,
-} from "../../../domain/suggestion/SuggestionResolutionWorkflow";
+} from "@stylistic/ui";
 
 /** Encapsulates best-effort resolution observability emission for one suggestion workflow. */
 export class ResolutionObservabilityReporter {

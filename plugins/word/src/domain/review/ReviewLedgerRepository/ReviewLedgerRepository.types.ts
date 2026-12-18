@@ -1,4 +1,4 @@
-import type { ReviewLedger } from "../ReviewLedger";
+import type { ReviewLedger } from "@stylistic/ui";
 
 /** Why the stored ledger cannot be used in this session. */
 type ReviewLedgerUnavailableReason =

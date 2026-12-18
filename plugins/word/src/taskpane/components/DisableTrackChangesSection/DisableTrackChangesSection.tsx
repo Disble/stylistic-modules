@@ -1,6 +1,6 @@
 import * as React from "react";
 import { HistoryDismissRegular } from "@fluentui/react-icons";
-import { ActionButtonSection } from "../ActionButtonSection";
+import { ActionButtonSection } from "@stylistic/ui";
 import { DISABLE_TRACK_CHANGES_ACTION } from "./DisableTrackChangesSection.constants";
 import type { DisableTrackChangesSectionProps } from "./DisableTrackChangesSection.types";
 import { useDisableTrackChangesSection } from "./DisableTrackChangesSection.hooks";

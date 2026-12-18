@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IAnalysisPort, IDocumentPort } from "../../ports";
 import type { PipelineContext } from "../PipelineContext";
-import { PipelineEventEmitter } from "../PipelineEvents";
+import { PipelineEventEmitter } from "@stylistic/ui";
 import type { PipelineHandler } from "../handlers/ReadTextHandler";
 import { PipelineOrchestrator } from "../PipelineOrchestrator";
 

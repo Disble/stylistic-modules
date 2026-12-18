@@ -8,7 +8,7 @@ import type { NoteHandle, PendingQuery, SelectionPreview, Session, SessionPorts,
 
 /** Ties the review of the open note to its editor: analyse, restore, accept, reject. */
 export function createSession(ports: SessionPorts): Session {
-  let state: Omit<SessionState, 'tokenMissing' | 'selection' | 'undo'> = { busy: false, filter: 'all' }
+  let state: Omit<SessionState, 'tokenMissing' | 'selection' | 'undo'> = { busy: false }
   const listeners = new Set<() => void>()
   /** The analysis the hub holds that could not be read, and the scope it was started for. */
   let pending: PendingQuery | undefined
@@ -90,7 +90,7 @@ export function createSession(ports: SessionPorts): Session {
     note.setMarks(marks)
     await keep(note.path, review)
     ports.reportFailures(documentId, review.cards)
-    set({ message: result.notice, filter: 'all' })
+    set({ message: result.notice })
   }
 
   /** Asks the hub for the analysis: a new one of the text, or the one it already holds. */
@@ -132,7 +132,7 @@ export function createSession(ports: SessionPorts): Session {
       if (state.busy) return
       if (state.path !== note.path) {
         pending = undefined
-        state = { ...state, filter: 'all', failure: undefined }
+        state = { ...state, failure: undefined }
       }
       const saved = await reviewOf(note)
       if (!saved) {
@@ -161,8 +161,7 @@ export function createSession(ports: SessionPorts): Session {
       await keep(state.path, rejectCard(state.review, id))
       if (pending) ports.feedback(id, 'reject', comment)
     },
-    discard: (id) => discardCardsOf([id]),
-    discardFailures: async () => discardCardsOf((state.review?.cards ?? []).filter((card) => card.status === 'not-applied').map((card) => card.id)),
+    discard: discardCardsOf,
     async undoDiscard() {
       if (!undoable || !state.review || state.path !== undoable.path) return
       const { removed } = undoable
@@ -181,14 +180,11 @@ export function createSession(ports: SessionPorts): Session {
       const { documentId } = state.review
       clearUndo()
       shown()?.setMarks([])
-      set({ review: undefined, message: REVIEW_CLOSED_MESSAGE, filter: 'all' })
+      set({ review: undefined, message: REVIEW_CLOSED_MESSAGE })
       await ports.store.saveReview(path, { documentId, cards: [] })
     },
     tokenChanged() {
       set({})
-    },
-    setFilter(filter) {
-      set({ filter })
     },
     selectionChanged() {
       set({})

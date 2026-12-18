@@ -1,7 +1,6 @@
 import { addressText } from "@stylistic/core";
 import type { AddressOutcome } from "@stylistic/core";
-import type { SuggestionApplicationFailure } from "../../DocumentApplication.types";
-import type { Suggestion } from "../../suggestion/Suggestion.types";
+import type { SuggestionApplicationFailure, Suggestion } from "@stylistic/ui";
 import { buildAnalysisText } from "../buildAnalysisText";
 import type {
   AddressedSuggestion,

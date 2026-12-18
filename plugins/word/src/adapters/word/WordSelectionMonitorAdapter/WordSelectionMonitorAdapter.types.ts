@@ -1,4 +1,4 @@
-import type { SelectionSnapshot } from "../../../domain/selection/SelectionSnapshot.types";
+import type { SelectionSnapshot } from "@stylistic/ui";
 
 /** Configuration for how selection snapshots should be normalized. */
 export interface SelectionMonitorOptions {

@@ -1,8 +1,4 @@
-import type { DocumentReviewState } from "../../../domain/review/DocumentReviewStateMachine";
-import type {
-  CleanupPreview,
-  SuggestionActionResult,
-} from "../../../domain/suggestion/SuggestionResolutionWorkflow";
+import type { DocumentReviewState, CleanupPreview, SuggestionActionResult } from "@stylistic/ui";
 import type { DocumentReviewStateInspector } from "./DocumentReviewStateInspector";
 import type { CommentOnlyResolutionRequest } from "./ResolutionContext";
 import type { ResolveSuggestionResultFactory } from "./ResolveSuggestionResultFactory";

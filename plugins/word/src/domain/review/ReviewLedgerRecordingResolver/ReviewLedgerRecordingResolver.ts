@@ -12,9 +12,11 @@
  * @module ReviewLedgerRecordingResolver
  */
 
-import type { Suggestion } from "../../suggestion/Suggestion.types";
-import type { SuggestionResolutionMediatorResult } from "../../suggestion/SuggestionResolutionWorkflow";
-import type { LedgerResolutionAction } from "../ReviewLedger";
+import type {
+  Suggestion,
+  SuggestionResolutionMediatorResult,
+  LedgerResolutionAction,
+} from "@stylistic/ui";
 import type { ResolutionLedger, SuggestionResolver } from "./ReviewLedgerRecordingResolver.types";
 
 /** Records every Accept/Reject decision in the review ledger. */

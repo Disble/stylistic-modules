@@ -12,23 +12,17 @@ import {
 import { ANALYSIS_CANCELLED_MESSAGE, buildCancelFailedMessage } from "@stylistic/design";
 import { ANALYSIS_HANDLERS_STATE } from "./TaskpaneAnalysisHandlers.constants";
 import type { PipelineContext } from "../../domain/pipeline/PipelineContext";
-import type { PipelineObserver } from "../../domain/pipeline/PipelineEvents";
-import { PipelineEventEmitter } from "../../domain/pipeline/PipelineEvents";
-import { DEFAULT_MAX_CHUNK_SIZE } from "../../infrastructure/config";
+import type { PipelineObserver } from "@stylistic/ui";
 import {
+  PipelineEventEmitter,
   hideResultsPanel,
   revealResultsPanel,
   whenResultsPanelResolutionsIdle,
-} from "../ResultsPanelStore";
-import { buildApplyStatusMessage } from "../SuggestionCardRenderer";
-import type { TaskpaneAnalysisHandlersRuntime } from "./TaskpaneAnalysisHandlers.types";
-import {
+  buildApplyStatusMessage,
   clearTaskpaneAsyncAnalysisSession,
   getTaskpaneAsyncAnalysisSessionState,
   setTaskpaneAsyncAnalysisCanceling,
   startTaskpaneAsyncAnalysisSession,
-} from "../TaskpaneAsyncAnalysisSession";
-import {
   clearTaskpaneAnalysisError,
   beginTaskpaneAnalysisWaiting,
   clearTaskpaneProgress,
@@ -40,13 +34,13 @@ import {
   showTaskpaneStatus,
   syncTaskpaneAsyncAnalysisProgressSession,
   updateTaskpaneProgress,
-} from "../TaskpaneShellStore";
-import { toTaskpaneUserMessage } from "../TaskpaneError";
-import {
+  toTaskpaneUserMessage,
   collectAnalysisSuggestions,
   describeAnalysisFailures,
   describeNoSuggestionsReason,
-} from "../../domain/analysis/Analysis.helpers";
+} from "@stylistic/ui";
+import { DEFAULT_MAX_CHUNK_SIZE } from "../../infrastructure/config";
+import type { TaskpaneAnalysisHandlersRuntime } from "./TaskpaneAnalysisHandlers.types";
 
 /** Cancels the analysis currently tracked by the taskpane progress session. */
 export async function handleCancelAnalysis(

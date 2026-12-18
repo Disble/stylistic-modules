@@ -16,6 +16,9 @@ import { createFeedback } from '../feedback/feedback'
 import { createNotes } from '../notes/notes'
 import { COMMAND_NAME, PANE_VIEW_TYPE, RIBBON_TITLE, PANE_ICON } from '../pane/pane.constants'
 import { StylisticPane } from '../pane/pane'
+import { createPaneActions } from '../paneActions/paneActions'
+import { createPaneFeed } from '../paneFeed/paneFeed'
+import type { PaneFeed } from '../paneFeed/paneFeed.types'
 import { createSession } from '../session/session'
 import type { Session } from '../session/session.types'
 import { StylisticSettingTab } from '../settingsTab/settingsTab'
@@ -34,6 +37,7 @@ export default class StylisticPlugin extends Plugin {
   private profile: AnalysisProfileId = DEFAULT_PROFILE
   private store!: Store
   private session!: Session
+  private feed!: PaneFeed
 
   async onload(): Promise<void> {
     this.token = await this.readToken()
@@ -73,9 +77,12 @@ export default class StylisticPlugin extends Plugin {
       hasToken: () => this.token !== ''
     })
 
+    const actions = createPaneActions({ session: this.session, hub: () => this.hub(), store: this.store, profile: () => this.profile, setProfile: (profile) => (this.profile = profile) })
+    this.feed = createPaneFeed({ session: this.session, deps: actions.deps, noteTitle: () => notes.current()?.title })
+
     this.registerEditorExtension(marksField)
     this.registerEditorExtension(selectionWatcher(() => this.session.selectionChanged()))
-    this.registerView(PANE_VIEW_TYPE, (leaf) => new StylisticPane(leaf, this.session))
+    this.registerView(PANE_VIEW_TYPE, (leaf) => new StylisticPane(leaf, this.feed, actions))
     this.addRibbonIcon(PANE_ICON, RIBBON_TITLE, () => void this.openPane())
     this.addCommand({ id: OPEN_PANE_COMMAND_ID, name: COMMAND_NAME, callback: () => void this.openPane() })
     const settings: SettingsHost = { store: this.store, profile: () => this.profile, setProfile: (profile) => (this.profile = profile), hub: () => this.hub() }
@@ -109,7 +116,7 @@ export default class StylisticPlugin extends Plugin {
 
   private analysisDeps(cancelled: () => boolean): AnalysisDeps | undefined {
     const hub = this.hub()
-    return hub ? { hub, cancelled, wait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)) } : undefined
+    return hub ? { hub, cancelled, wait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)), report: (analysis) => this.feed.analysisProgress({ analysisId: analysis.id, progress: analysis.progress, profile: analysis.profile }) } : undefined
   }
 
   private async openPane(): Promise<void> {

@@ -1,3 +1,4 @@
+import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Doubles of the React root and of the taskpane handlers the shell wires into the App. */
@@ -8,7 +9,6 @@ const doubles = vi.hoisted(() => ({
 }));
 
 vi.mock("react-dom/client", () => ({ createRoot: doubles.createRoot }));
-vi.mock("../components/App", () => ({ App: () => null }));
 vi.mock("../taskpane", () => ({
   bootstrapTaskpane: doubles.bootstrapTaskpane,
   handleAnalyze: vi.fn(),
@@ -22,6 +22,8 @@ vi.mock("../taskpane", () => ({
   handleSavePreferences: vi.fn(),
 }));
 
+import { WordActionSections } from "../components/WordActionSections";
+import { WordCommentsSection } from "../components/WordCommentsSection";
 import { renderTaskpaneShell } from "../main.helpers";
 
 /** Installs an Office double and returns a trigger for the callback the shell registers with onReady. */
@@ -73,6 +75,34 @@ describe("renderTaskpaneShell", () => {
 
     onReady({ host: "Word" });
     expect(doubles.render).toHaveBeenCalledOnce();
+  });
+
+  it("hands the App the Word-only action sections and the Word comments switch", () => {
+    const onReady = installOffice({ Word: "Word" });
+    renderTaskpaneShell();
+    onReady({ host: "Word" });
+
+    const provider = doubles.render.mock.calls[0][0] as React.ReactElement<{
+      children: React.ReactElement<{
+        hostSections: React.ReactElement;
+        renderWordCommentsSection: (props: {
+          checked: boolean;
+          isDisabled: boolean;
+          onChange: () => void;
+        }) => React.ReactElement;
+      }>;
+    }>;
+    const { hostSections, renderWordCommentsSection } = provider.props.children.props;
+    const switchProps = { checked: true, isDisabled: false, onChange: vi.fn() };
+
+    expect(hostSections.type).toBe(WordActionSections);
+    expect(hostSections.props).toEqual({
+      onCleanup: expect.any(Function),
+      onDisableTrackChanges: expect.any(Function),
+    });
+    const switchElement = renderWordCommentsSection(switchProps);
+    expect(switchElement.type).toBe(WordCommentsSection);
+    expect(switchElement.props).toEqual(switchProps);
   });
 
   it("recognizes Word through the host type constant when Office provides one", () => {
