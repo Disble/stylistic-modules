@@ -1,7 +1,8 @@
+import { severityOf } from '../review/review.helpers'
 import { KNOWN_CATEGORIES } from '@stylistic/core'
 import type { LedgerEntry, Suggestion, SuggestionApplicationFailureReason } from '@stylistic/ui'
 import type { Card } from '../review/review.types'
-import { DEFAULT_SEVERITY, KNOWN_FAILURE_REASONS, TEXT_CHANGED_REASON } from './paneCards.constants'
+import { KNOWN_FAILURE_REASONS, TEXT_CHANGED_REASON } from './paneCards.constants'
 
 /** The display name of a category, or the key when it is not a known one. */
 function categoryLabel(key: string): string {
@@ -23,7 +24,7 @@ export function suggestionOf(card: Card): Suggestion {
     ...(card.proposed === undefined ? {} : { suggestedText: card.proposed }),
     justification: card.justification,
     category: categoryLabel(card.category),
-    severity: card.severity ?? DEFAULT_SEVERITY,
+    severity: severityOf(card),
     type: card.type
   }
 }

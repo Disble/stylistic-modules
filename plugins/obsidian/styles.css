@@ -1,7 +1,18 @@
-/* The highlight of a pending suggestion in the editor; Obsidian's own variables, so it follows the light and dark themes. */
+/* The highlight of a pending suggestion in the editor, coloured by its severity (approved mockup). */
 .stylistic-mark {
-  background-color: color-mix(in srgb, var(--text-highlight-bg) 70%, transparent);
-  border-bottom: 2px solid var(--color-accent);
+  border-radius: 2px;
+}
+
+.stylistic-mark-high {
+  background-color: #ffc9c9;
+}
+
+.stylistic-mark-medium {
+  background-color: #ffe9a8;
+}
+
+.stylistic-mark-low {
+  background-color: #d6e8ff;
 }
 
 /* The pane draws itself in a frame (see `pane.constants.ts`); these two rules only make the frame fill its leaf. */
