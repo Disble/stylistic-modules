@@ -32,6 +32,8 @@ export interface Mark {
   id: string
   from: number
   to: number
+  /** The card's severity, which colours the highlight. */
+  severity: 'high' | 'medium' | 'low'
 }
 
 /** A review and the marks of its pending cards. */

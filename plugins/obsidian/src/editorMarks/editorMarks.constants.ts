@@ -19,7 +19,7 @@ export const marksField = StateField.define<DecorationSet>({
     let next = marks.map(transaction.changes)
     for (const effect of transaction.effects) {
       if (effect.is(SET_MARKS)) {
-        next = Decoration.set(effect.value.map((mark) => Decoration.mark({ class: MARK_CLASS, id: mark.id }).range(mark.from, mark.to)), true)
+        next = Decoration.set(effect.value.map((mark) => Decoration.mark({ class: `${MARK_CLASS} ${MARK_CLASS}-${mark.severity}`, id: mark.id }).range(mark.from, mark.to)), true)
       } else if (effect.is(REMOVE_MARK)) {
         next = next.update({ filter: (_from, _to, value) => value.spec.id !== effect.value })
       }

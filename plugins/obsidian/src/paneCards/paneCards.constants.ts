@@ -3,6 +3,3 @@ export const KNOWN_FAILURE_REASONS = ['not-found', 'ambiguous', 'conflict', 'par
 
 /** The reason the note's card uses when the note changed under an accepted suggestion; the shared card words it as a changed paragraph. */
 export const TEXT_CHANGED_REASON = 'text-changed'
-
-/** What the shared card shows for a card saved without a severity (a review saved before the hub's rating was kept). */
-export const DEFAULT_SEVERITY = 'medium'
