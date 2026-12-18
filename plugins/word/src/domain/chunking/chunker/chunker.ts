@@ -13,7 +13,7 @@
  */
 
 import { splitIntoChunks } from "@stylistic/core";
-import type { TextChunk } from "../TextChunk.types";
+import type { TextChunk } from "@stylistic/ui";
 
 /**
  * Splits a document's full text into chunks that respect paragraph boundaries.

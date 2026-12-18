@@ -1,10 +1,8 @@
 import type { DocumentSnapshot } from "../../../addressing/DocumentSnapshot.types";
 import type { IAnalysisPort, IDocumentPort, IApplyFailureDiagnosticsPort } from "../../../ports";
-import type { ApplySuggestionsResult } from "../../../DocumentApplication.types";
-import type { Suggestion } from "../../../suggestion/Suggestion.types";
-import type { ProgressCallback } from "../../PipelineEvents";
+import type { ApplySuggestionsResult, Suggestion, ProgressCallback } from "@stylistic/ui";
 import type { PipelineContext } from "../../PipelineContext";
-import { PipelineEventEmitter } from "../../PipelineEvents";
+import { PipelineEventEmitter } from "@stylistic/ui";
 import { ApplySuggestionsHandler } from "../ApplySuggestionsHandler";
 
 // ---------------------------------------------------------------------------

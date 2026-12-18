@@ -1,9 +1,6 @@
 /* global console */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type {
-  ResolutionObservabilityEvent,
-  ResolutionObservabilitySnapshot,
-} from "../../../domain/suggestion/SuggestionResolutionWorkflow";
+import type { ResolutionObservabilityEvent, ResolutionObservabilitySnapshot } from "@stylistic/ui";
 import { ConsoleResolutionObservabilityAdapter } from "../ConsoleResolutionObservabilityAdapter";
 import { NoopResolutionObservabilityAdapter } from "../NoopResolutionObservabilityAdapter";
 

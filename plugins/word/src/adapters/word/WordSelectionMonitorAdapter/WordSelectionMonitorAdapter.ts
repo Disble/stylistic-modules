@@ -1,6 +1,6 @@
 /* global Office, Word, console */
 
-import type { SelectionSnapshot } from "../../../domain/selection/SelectionSnapshot.types";
+import type { SelectionSnapshot } from "@stylistic/ui";
 import type {
   SelectionListener,
   SelectionMonitorOptions,

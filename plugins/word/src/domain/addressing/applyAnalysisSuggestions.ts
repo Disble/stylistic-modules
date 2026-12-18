@@ -1,7 +1,10 @@
-import type { ApplySuggestionsResult } from "../DocumentApplication.types";
-import type { ProgressCallback, SuggestionMarkingCallback } from "../pipeline/PipelineEvents";
+import type {
+  ApplySuggestionsResult,
+  ProgressCallback,
+  SuggestionMarkingCallback,
+  Suggestion,
+} from "@stylistic/ui";
 import type { IDocumentPort } from "../ports";
-import type { Suggestion } from "../suggestion/Suggestion.types";
 import { addressSuggestions } from "./addressSuggestions";
 import type { DocumentSnapshot } from "./DocumentSnapshot.types";
 

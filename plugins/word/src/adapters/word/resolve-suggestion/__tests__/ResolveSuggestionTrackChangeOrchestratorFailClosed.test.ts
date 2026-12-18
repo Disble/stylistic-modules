@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Suggestion } from "../../../../domain/suggestion/Suggestion.types";
+import type { Suggestion } from "@stylistic/ui";
 import { DocumentReviewStateInspector } from "../DocumentReviewStateInspector";
 import type { ResolutionObservation } from "../ResolutionContext";
 import { ResolutionErrorSerializer } from "../ResolutionErrorParser";

@@ -12,12 +12,14 @@
  */
 
 import type { DocumentSnapshot } from "../../addressing/DocumentSnapshot.types";
-import type { TextChunk } from "../../chunking/TextChunk.types";
-import type { ApplySuggestionsResult } from "../../DocumentApplication.types";
-import type { AnalysisProfileId } from "../../Profile.types";
+import type {
+  TextChunk,
+  ApplySuggestionsResult,
+  AnalysisProfileId,
+  Suggestion,
+  PipelineEventEmitter,
+} from "@stylistic/ui";
 import type { IAnalysisPort, IDocumentPort } from "../../ports";
-import type { Suggestion } from "../../suggestion/Suggestion.types";
-import type { PipelineEventEmitter } from "../PipelineEvents";
 
 /** Dependencies and settings injected at pipeline start; handlers never change them. */
 interface PipelineInjectedContext {

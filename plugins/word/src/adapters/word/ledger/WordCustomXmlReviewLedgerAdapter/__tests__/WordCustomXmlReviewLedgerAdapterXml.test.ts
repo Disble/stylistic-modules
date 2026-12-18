@@ -6,7 +6,7 @@ import {
   isLedgerEntry,
 } from "../WordCustomXmlReviewLedgerAdapter.helpers";
 import { REVIEW_LEDGER_XML_NAMESPACE } from "../WordCustomXmlReviewLedgerAdapter.constants";
-import type { ReviewLedgerSnapshot } from "../../../../../domain/review/ReviewLedger";
+import type { ReviewLedgerSnapshot } from "@stylistic/ui";
 
 /** Builds a ledger snapshot holding one entry with the given text. */
 function snapshot(text: string): ReviewLedgerSnapshot {

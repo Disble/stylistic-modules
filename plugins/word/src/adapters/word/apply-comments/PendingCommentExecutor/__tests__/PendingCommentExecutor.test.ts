@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PendingSuggestionComment } from "../../../../../domain/DocumentApplication.types";
+import type { PendingSuggestionComment } from "@stylistic/ui";
 import { PendingCommentExecutor } from "../PendingCommentExecutor";
 
 /** Fake range exposing only the comment insertion the executor uses. */

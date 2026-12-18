@@ -1,6 +1,6 @@
 import type { Mock } from "vitest";
 import type { AddressedSuggestion } from "../../../../../domain/addressing/DocumentSnapshot.types";
-import type { Suggestion } from "../../../../../domain/suggestion/Suggestion.types";
+import type { Suggestion } from "@stylistic/ui";
 
 /** A content control Word hands back: the properties the command sets on it. */
 export type MockControl = {

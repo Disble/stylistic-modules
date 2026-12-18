@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "enforcedPrefixes": ["src/domain/", "src/taskpane/"],
+  "features": [
+    {
+      "id": "domain",
+      "path": "src/domain/",
+      "defaultTier": "core",
+      "reason": "Review ledger, resolution workflow and state machines decide what the pane records and shows as applied; they moved here from the Word add-in with the tier they had there, and a wrong decision is silent."
+    },
+    {
+      "id": "taskpane",
+      "path": "src/taskpane/",
+      "defaultTier": "important",
+      "reason": "The pane the author reads and clicks; failures are immediately visible and recoverable by retrying.",
+      "overrides": [
+        { "path": "src/taskpane/__tests__/", "tier": "infrastructure", "reason": "Shared test helpers and Fluent mocks." }
+      ]
+    }
+  ],
+  "roles": [
+    { "suffix": ".types.ts", "tier": "infrastructure", "reason": "Types the compiler checks." },
+    { "suffix": ".constants.ts", "tier": "infrastructure", "reason": "Static constants with no behavior." },
+    { "suffix": ".styles.ts", "tier": "infrastructure", "reason": "Static Fluent style definitions." },
+    { "suffix": "index.ts", "tier": "infrastructure", "reason": "Barrel that only re-exports." }
+  ]
+}

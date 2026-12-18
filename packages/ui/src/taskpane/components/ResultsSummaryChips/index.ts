@@ -1,0 +1,1 @@
+export { ResultsSummaryChips } from "./ResultsSummaryChips";

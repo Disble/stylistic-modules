@@ -28,11 +28,9 @@ import {
   describeNoSuggestionsReason,
   isSameAnalysisProgressView,
   toAnalysisProgressView,
-} from "../../analysis/Analysis.helpers";
-import type { AnalysisProgressView, AnalysisSnapshot } from "../../analysis/Analysis.types";
+} from "@stylistic/ui";
+import type { AnalysisProgressView, AnalysisSnapshot, TextChunk, Suggestion } from "@stylistic/ui";
 import { AnalysisPoller } from "../../analysis/AnalysisPoller";
-import type { TextChunk } from "../../chunking/TextChunk.types";
-import type { Suggestion } from "../../suggestion/Suggestion.types";
 import type { PipelineContext } from "../PipelineContext";
 import type { PipelineHandler } from "./ReadTextHandler";
 

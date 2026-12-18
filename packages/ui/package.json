@@ -1,0 +1,46 @@
+{
+  "name": "@stylistic/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "prettier": "office-addin-prettier-config",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/taskpane/__tests__/TaskpaneTestHelper.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "check:architecture-rails": "node ../../plugins/word/scripts/checkArchitectureRails.mjs",
+    "check:filenames": "node ../../plugins/word/scripts/checkFileNaming.mjs",
+    "check:react-rails": "node ../../plugins/word/scripts/checkReactComponentRails.mjs",
+    "typecheck": "bun check",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "verify": "bun run lint && bun run check:architecture-rails && bun run check:filenames && bun run check:react-rails && bun run typecheck && bun run test"
+  },
+  "dependencies": {
+    "@stylistic/core": "workspace:*",
+    "@stylistic/design": "workspace:*"
+  },
+  "peerDependencies": {
+    "@fluentui/react-components": "^9.55.1",
+    "@fluentui/react-icons": "^2.0.264",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "zustand": "^5.0.12"
+  },
+  "devDependencies": {
+    "@fluentui/react-components": "^9.55.1",
+    "@fluentui/react-icons": "^2.0.264",
+    "@types/react": "^18.2.64",
+    "@types/react-dom": "^18.2.21",
+    "@vitest/coverage-v8": "^4.0.18",
+    "office-addin-prettier-config": "^2.0.1",
+    "eslint": "^9.39.4",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "typescript": "^5.4.2",
+    "vitest": "^4.0.18",
+    "zustand": "^5.0.12"
+  }
+}

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { SwitchSection } from "../SwitchSection";
+import { SwitchSection } from "@stylistic/ui";
 import { WORD_COMMENTS_SWITCH } from "./WordCommentsSection.constants";
 import type { WordCommentsSectionProps } from "./WordCommentsSection.types";
 

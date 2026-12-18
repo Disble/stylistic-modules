@@ -1,7 +1,8 @@
 import type * as React from "react";
 import { isValidElement } from "react";
 import { vi } from "vitest";
-import type { AppProps } from "../components/App";
+import type { AppProps } from "@stylistic/ui";
+import type { WordActionSectionsProps } from "../components/WordActionSections";
 import { getTaskpaneReactMocks, importTaskpane } from "./TaskpaneTestHelper";
 
 /** Storage key of the apply-failure reporting choice in OfficeRuntime.storage. */
@@ -28,13 +29,22 @@ export function getRenderedAppProps(
   return appElement.props;
 }
 
+/** Returns the props of the Word action sections the entrypoint handed to App as host sections. */
+export function getRenderedWordActionProps(appProps: AppProps): WordActionSectionsProps {
+  if (!isValidElement<WordActionSectionsProps>(appProps.hostSections)) {
+    throw new Error("Missing Word action sections in the rendered App props");
+  }
+
+  return appProps.hostSections.props;
+}
+
 /** Imports the taskpane entrypoint plus the stores it drives. */
 export async function importTaskpaneRuntime() {
   await importTaskpane();
 
   const [resultsPanelStore, taskpaneShellStore] = await Promise.all([
-    import("../ResultsPanelStore"),
-    import("../TaskpaneShellStore"),
+    import("@stylistic/ui"),
+    import("@stylistic/ui"),
   ]);
 
   return {

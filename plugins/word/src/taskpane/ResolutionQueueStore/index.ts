@@ -1,2 +1,1 @@
-export { enqueueWordTask, whenWordTasksIdle } from "./ResolutionQueueStore";
-export { useResolutionQueueStore } from "./ResolutionQueueStore.constants";
+export { registerWordTaskQueue } from "./ResolutionQueueStore";

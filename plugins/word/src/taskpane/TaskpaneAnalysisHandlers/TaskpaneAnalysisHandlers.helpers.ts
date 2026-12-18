@@ -1,27 +1,27 @@
 import { buildRetryFailedMessage, NEW_REVIEW_MESSAGE } from "@stylistic/design";
 import { ANALYSIS_HANDLERS_STATE } from "./TaskpaneAnalysisHandlers.constants";
 import { applyAnalysisSuggestions } from "../../domain/addressing/applyAnalysisSuggestions";
-import type { ApplySuggestionsResult } from "../../domain/DocumentApplication.types";
-import type { ReviewLedger } from "../../domain/review/ReviewLedger";
+import type {
+  ApplySuggestionsResult,
+  ReviewLedger,
+  PipelineObserver,
+  TaskpaneAnalysisRetryKind,
+  AnalysisSessionSnapshot,
+  AnalysisSnapshot,
+} from "@stylistic/ui";
 import { reportApplyFailures } from "../../domain/diagnostics/reportApplyFailures";
 import type { PipelineContext } from "../../domain/pipeline/PipelineContext";
-import type { PipelineObserver } from "../../domain/pipeline/PipelineEvents";
 import { POLL_INTERVAL_MS } from "../../infrastructure/config";
-import { selectHasSettledCards } from "../ResultsPanelFilters";
 import {
+  selectHasSettledCards,
   getResultsPanelState,
   queueResultsPanelWordTask,
   restoreResultsPanel,
   showResultsPanelStrip,
   showResultsPanelToast,
-} from "../ResultsPanelStore";
-import { buildApplyStatusMessage, renderResultsPanel } from "../SuggestionCardRenderer";
-import type {
-  PublishedAnalysis,
-  TaskpaneAnalysisHandlersRuntime,
-} from "./TaskpaneAnalysisHandlers.types";
-import { setTaskpaneAsyncAnalysisSnapshot } from "../TaskpaneAsyncAnalysisSession";
-import {
+  buildApplyStatusMessage,
+  renderResultsPanel,
+  setTaskpaneAsyncAnalysisSnapshot,
   clearTaskpaneAnalysisError,
   clearTaskpaneProgress,
   getTaskpaneShellState,
@@ -32,17 +32,14 @@ import {
   showTaskpaneAnalysisError,
   showTaskpaneStatus,
   syncTaskpaneAsyncAnalysisProgressSession,
-} from "../TaskpaneShellStore";
-import type { TaskpaneAnalysisRetryKind } from "../TaskpaneShellStore";
-import { toTaskpaneUserMessage } from "../TaskpaneError";
-import {
+  toTaskpaneUserMessage,
   collectAnalysisSuggestions,
   describeAnalysisFailures,
-} from "../../domain/analysis/Analysis.helpers";
+} from "@stylistic/ui";
 import type {
-  AnalysisSessionSnapshot,
-  AnalysisSnapshot,
-} from "../../domain/analysis/Analysis.types";
+  PublishedAnalysis,
+  TaskpaneAnalysisHandlersRuntime,
+} from "./TaskpaneAnalysisHandlers.types";
 import { AnalysisPoller } from "../../domain/analysis/AnalysisPoller";
 import type { AnalysisPollOutcome } from "../../domain/analysis/AnalysisPoller";
 

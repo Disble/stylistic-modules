@@ -1,8 +1,5 @@
 import type { IResolutionObservabilityPort } from "../../domain/ports";
-import type {
-  ResolutionObservabilityEvent,
-  ResolutionObservabilitySnapshot,
-} from "../../domain/suggestion/SuggestionResolutionWorkflow";
+import type { ResolutionObservabilityEvent, ResolutionObservabilitySnapshot } from "@stylistic/ui";
 
 /** Swallows resolution observability records when no concrete adapter is wired. */
 export class NoopResolutionObservabilityAdapter implements IResolutionObservabilityPort {

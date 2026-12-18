@@ -1,4 +1,4 @@
-import type { SuggestionObservationStatus } from "../../../../domain/suggestion/Suggestion.types";
+import type { SuggestionObservationStatus } from "@stylistic/ui";
 
 /** Result of locating persisted Word artifacts for one suggestion. */
 export type LocatedSuggestionArtifactResult = {

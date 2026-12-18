@@ -3,7 +3,7 @@ import type {
   AddressedSuggestion,
   SnapshotParagraph,
 } from "../../../../../../domain/addressing/DocumentSnapshot.types";
-import type { Suggestion } from "../../../../../../domain/suggestion/Suggestion.types";
+import type { Suggestion } from "@stylistic/ui";
 import type {
   FakeHit,
   FakeParagraphHost,

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IFeedbackPort, IDocumentPort } from "../../../ports";
-import type { Suggestion } from "../../Suggestion.types";
-import type { SuggestionActionResult } from "../SuggestionResolutionWorkflow.types";
+import type { Suggestion, SuggestionActionResult } from "@stylistic/ui";
 import { SuggestionResolutionWorkflow } from "../SuggestionResolutionWorkflow";
 
 /** Builds a suggestion fixture, overridable per test. */

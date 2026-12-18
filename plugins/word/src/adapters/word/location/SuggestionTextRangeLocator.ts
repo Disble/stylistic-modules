@@ -1,4 +1,4 @@
-import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
+import type { Suggestion } from "@stylistic/ui";
 import type { TextLocator } from "../WordTextLocatorContext";
 
 /**

@@ -1,10 +1,10 @@
 import { isApplyFailureReportingEnabled } from "../../domain/diagnostics/PreferenceGatedApplyFailureDiagnostics";
-import type { AnalysisProfileId } from "../../domain/Profile.types";
-import { restoreResultsPanel } from "../ResultsPanelStore";
+import type { AnalysisProfileId } from "@stylistic/ui";
 import {
+  restoreResultsPanel,
   setTaskpaneDisableTrackChangesCtaVisible,
   setTaskpaneRestoringReview,
-} from "../TaskpaneShellStore";
+} from "@stylistic/ui";
 import type { TaskpaneBootstrapRuntime } from "./TaskpaneBootstrap.types";
 
 /** Narrows persisted storage values to supported analysis-profile identifiers. */

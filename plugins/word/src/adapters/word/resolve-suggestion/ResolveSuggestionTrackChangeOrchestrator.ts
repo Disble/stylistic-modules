@@ -1,4 +1,4 @@
-import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
+import type { Suggestion } from "@stylistic/ui";
 import { stringifyUnknownError } from "../../../infrastructure/errors/UnknownError.helpers";
 import { TrackChangeSubtypeResolver } from "../apply-suggestion/TrackChangeSubtypeResolver";
 import type { DocumentReviewStateInspector } from "./DocumentReviewStateInspector";

@@ -1,4 +1,5 @@
-import { WORD_QUEUE_TAIL } from "./ResolutionQueueStore.constants";
+import { setHostTaskQueue } from "@stylistic/ui";
+import { WORD_QUEUE_TAIL, useResolutionQueueStore } from "./ResolutionQueueStore.constants";
 import { runWatched } from "./ResolutionQueueStore.helpers";
 
 /**
@@ -23,4 +24,17 @@ export async function whenWordTasksIdle(): Promise<void> {
   if (tail !== WORD_QUEUE_TAIL.promise) {
     await whenWordTasksIdle();
   }
+}
+
+/**
+ * Makes the serial Word queue the one the shared pane runs its Accept/Reject jobs
+ * through. The host calls it before the pane first renders, so the slow-job hook
+ * the pane reads never changes between renders.
+ */
+export function registerWordTaskQueue(): void {
+  setHostTaskQueue({
+    enqueue: enqueueWordTask,
+    whenIdle: whenWordTasksIdle,
+    useIsSlow: () => useResolutionQueueStore((queue) => queue.isWordSlow),
+  });
 }

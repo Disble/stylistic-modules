@@ -38,6 +38,7 @@
     "@stylistic/design": "workspace:*",
     "@stylistic/hub-client": "workspace:*",
     "@stylistic/hub-contract": "workspace:*",
+    "@stylistic/ui": "workspace:*",
     "@fluentui/react-components": "^9.55.1",
     "@fluentui/react-icons": "^2.0.264",
     "core-js": "^3.36.0",

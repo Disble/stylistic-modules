@@ -1,5 +1,4 @@
-import type { DocumentReviewState } from "../../../../domain/review/DocumentReviewStateMachine";
-import type { SuggestionActionResult } from "../../../../domain/suggestion/SuggestionResolutionWorkflow";
+import type { DocumentReviewState, SuggestionActionResult } from "@stylistic/ui";
 import type { DocumentReviewStateInspector } from "../DocumentReviewStateInspector";
 import type { LocatedSuggestionArtifacts, ResolveSuggestionOutcome } from "../ResolutionContext";
 import type { ResolutionObservabilityReporter } from "../ResolutionObservabilityAdapter";

@@ -2,7 +2,7 @@ import type {
   ReplaceSuggestionIdentity,
   Suggestion,
   SuggestionObservationStatus,
-} from "../../../../domain/suggestion/Suggestion.types";
+} from "@stylistic/ui";
 import {
   isValidOperationalReplaceIdentity,
   parseReplaceIdentityTitle,

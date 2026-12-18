@@ -1,0 +1,1 @@
+export { AnalysisHeroDocumentIllustration } from "./AnalysisHeroDocumentIllustration";

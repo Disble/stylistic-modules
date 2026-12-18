@@ -1,7 +1,4 @@
-import type {
-  DocumentReviewState,
-  DocumentReviewUiState,
-} from "../../../../domain/review/DocumentReviewStateMachine";
+import type { DocumentReviewState, DocumentReviewUiState } from "@stylistic/ui";
 import { describe, expect, it, vi } from "vitest";
 import { ResolveSuggestionResultFactory } from "../ResolveSuggestionResultFactory";
 

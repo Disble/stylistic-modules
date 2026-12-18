@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SuggestionObservationStatus } from "../../../domain/suggestion/Suggestion.types";
+import type { SuggestionObservationStatus } from "@stylistic/ui";
 import type { SuggestionArtifactLocator } from "../location/SuggestionArtifactLocator";
 import type { SuggestionTextRangeLocator } from "../location/SuggestionTextRangeLocator";
 import { WordSuggestionNavigationAdapter } from "../WordSuggestionNavigationAdapter";

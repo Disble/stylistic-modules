@@ -3,12 +3,14 @@ import type {
   IUserCorrectionPreferencesPort,
   IUserPreferencesPort,
 } from "../../domain/ports";
-import type { AnalysisProfileId } from "../../domain/Profile.types";
+import type {
+  AnalysisProfileId,
+  UserCorrectionPreferences,
+  ResultsPanelDeps,
+  SettingsDraft,
+} from "@stylistic/ui";
 import { ReviewLedgerRepository } from "../../domain/review/ReviewLedgerRepository";
 import { ReviewSessionMediator } from "../../domain/review/ReviewSessionMediator";
-import type { UserCorrectionPreferences } from "../../domain/user-preferences/UserCorrectionPreferences.types";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
-import type { SettingsDraft } from "../components/SettingsView";
 
 /** Collaborators required by taskpane bootstrap and settings handlers. */
 export type TaskpaneBootstrapRuntime = {

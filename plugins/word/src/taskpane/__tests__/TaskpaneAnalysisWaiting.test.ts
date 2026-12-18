@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PipelineEventEmitter } from "../../domain/pipeline/PipelineEvents";
-import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
-import { createAnalysisWaitingObserver } from "../TaskpaneAnalysisHandlers/TaskpaneAnalysisHandlers.helpers";
 import {
+  PipelineEventEmitter,
   beginTaskpaneAnalysisWaiting,
   getTaskpaneShellState,
   resetTaskpaneShellState,
-} from "../TaskpaneShellStore";
+} from "@stylistic/ui";
+import type { Suggestion } from "@stylistic/ui";
+import { createAnalysisWaitingObserver } from "../TaskpaneAnalysisHandlers/TaskpaneAnalysisHandlers.helpers";
 
 /** A suggestion to report as being marked. */
 const SUGGESTION: Suggestion = {

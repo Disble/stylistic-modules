@@ -12,9 +12,12 @@
  * @module taskpane
  */
 
-import type { UserCorrectionPreferences } from "../../domain/user-preferences/UserCorrectionPreferences.types";
-import { resetResultsPanelState, whenResultsPanelResolutionsIdle } from "../ResultsPanelStore";
-import { showTaskpaneStatus } from "../TaskpaneShellStore";
+import type { UserCorrectionPreferences, SettingsDraft } from "@stylistic/ui";
+import {
+  resetResultsPanelState,
+  whenResultsPanelResolutionsIdle,
+  showTaskpaneStatus,
+} from "@stylistic/ui";
 import {
   handleAnalyze as runTaskpaneAnalysis,
   handleCancelAnalysis as cancelTaskpaneAnalysis,
@@ -27,7 +30,6 @@ import {
   handleLoadPreferences as loadTaskpanePreferences,
   handleSavePreferences as saveTaskpanePreferences,
 } from "../TaskpaneBootstrap";
-import type { SettingsDraft } from "../components/SettingsView";
 import { HUB_TOKEN_MISSING_MESSAGE, TASKPANE_COMPOSITION } from "./taskpane.constants";
 import { isAnalysisRunning } from "./taskpane.helpers";
 

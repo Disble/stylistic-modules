@@ -16,13 +16,13 @@
  */
 
 import type { IPendingArtifactsPort, IReviewLedgerPort } from "../../ports";
-import { ReviewLedger } from "../ReviewLedger";
+import { ReviewLedger } from "@stylistic/ui";
 import type {
   DiscardedLedgerEntry,
   RecordedAnalysis,
   RecordedResolution,
   RecordedResolutionRequest,
-} from "../ReviewLedger";
+} from "@stylistic/ui";
 import type {
   ReviewLedgerRepositoryState,
   ReviewLedgerRestoreResult,

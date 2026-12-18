@@ -1,7 +1,10 @@
 import * as React from "react";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
 import { createRoot } from "react-dom/client";
-import { App } from "./components/App";
+import { App } from "@stylistic/ui";
+import { WordActionSections } from "./components/WordActionSections";
+import { WordCommentsSection } from "./components/WordCommentsSection";
+import { registerWordTaskQueue } from "./ResolutionQueueStore";
 import {
   bootstrapTaskpane,
   handleAnalyze,
@@ -21,6 +24,7 @@ import {
  * trigger taskpane DOM binding once its anchor elements exist.
  */
 export function renderTaskpaneShell(): void {
+  registerWordTaskQueue();
   const office = globalThis.Office;
   const rootElement = document.getElementById("container");
 
@@ -45,8 +49,11 @@ export function renderTaskpaneShell(): void {
           onRetryAnalysis: handleAnalyze,
           onCancelAnalysis: handleCancelAnalysis,
           onRetryAnalysisQuery: handleRetryAnalysisQuery,
-          onCleanup: handleCleanup,
-          onDisableTrackChanges: handleDisableTrackChanges,
+          hostSections: React.createElement(WordActionSections, {
+            onCleanup: handleCleanup,
+            onDisableTrackChanges: handleDisableTrackChanges,
+          }),
+          renderWordCommentsSection: (props) => React.createElement(WordCommentsSection, props),
           loadPreferences: handleLoadPreferences,
           savePreferences: handleSavePreferences,
           onHasPendingReviewMemory: handleReviewMemoryHasPending,

@@ -13,7 +13,7 @@
 
 import type { Hub } from "@stylistic/hub-client";
 import type { IFeedbackPort } from "../../domain/ports";
-import type { FeedbackPayload } from "../../domain/suggestion/SuggestionResolutionWorkflow";
+import type { FeedbackPayload } from "@stylistic/ui";
 import { readHubErrorDetail } from "./HubErrorParser.helpers";
 
 /** Sends non-blocking feedback about resolved suggestions to the hub. */

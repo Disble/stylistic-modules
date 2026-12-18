@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Suggestion } from "../../../../../domain/suggestion/Suggestion.types";
+import type { Suggestion } from "@stylistic/ui";
 import { ApplySuggestionIdentityBuilder } from "../../../apply-suggestion/ApplySuggestionIdentityBuilder";
 import type {
   ApplyEnvironment,

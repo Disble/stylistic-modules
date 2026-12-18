@@ -1,6 +1,6 @@
 import * as React from "react";
 import { BroomRegular } from "@fluentui/react-icons";
-import { ActionButtonSection } from "../ActionButtonSection";
+import { ActionButtonSection } from "@stylistic/ui";
 import { CLEANUP_ACTION } from "./CleanupSection.constants";
 import type { CleanupSectionProps } from "./CleanupSection.types";
 import { useCleanupSection } from "./CleanupSection.hooks";

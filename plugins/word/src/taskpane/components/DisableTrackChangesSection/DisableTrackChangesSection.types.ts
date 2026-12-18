@@ -1,4 +1,4 @@
-import type { ActionButtonSectionClasses } from "../ActionButtonSection";
+import type { ActionButtonSectionClasses } from "@stylistic/ui";
 
 /** Props required to render the disable-track-changes call to action. */
 export type DisableTrackChangesSectionProps = Readonly<{

@@ -1,4 +1,4 @@
-import type { PipelineStateMachine } from "../../domain/pipeline/PipelineStateMachine";
+import type { PipelineStateMachine } from "@stylistic/ui";
 import type { ReviewLedgerRepository } from "../../domain/review/ReviewLedgerRepository";
 import type { TaskpaneAnalysisHandlersRuntime } from "../TaskpaneAnalysisHandlers";
 import type { TaskpaneBootstrapRuntime } from "../TaskpaneBootstrap";

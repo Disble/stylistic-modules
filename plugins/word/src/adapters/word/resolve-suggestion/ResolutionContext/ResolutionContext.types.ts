@@ -1,13 +1,11 @@
-import type { DocumentReviewState } from "../../../../domain/review/DocumentReviewStateMachine";
 import type {
+  DocumentReviewState,
   ReplaceSuggestionIdentity,
   SuggestionObservationStatus,
-} from "../../../../domain/suggestion/Suggestion.types";
-import type {
   CleanupPreview,
   ResolutionExecutionReport,
   SuggestionActionResult,
-} from "../../../../domain/suggestion/SuggestionResolutionWorkflow";
+} from "@stylistic/ui";
 
 /** Shared action label used by resolve-suggestion workflows. */
 export type ResolveSuggestionAction = "accept" | "reject";

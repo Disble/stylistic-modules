@@ -14,14 +14,14 @@
  */
 
 import type { IDocumentPort, IFeedbackPort } from "../../ports";
-import type { Suggestion } from "../../suggestion/Suggestion.types";
-import { SuggestionResolutionWorkflow } from "../../suggestion/SuggestionResolutionWorkflow";
 import type {
+  Suggestion,
   ResolutionAction,
   SuggestionResolutionMediatorResult,
-} from "../../suggestion/SuggestionResolutionWorkflow";
-import { DocumentReviewStateMachine } from "../DocumentReviewStateMachine";
-import type { ReviewTaskpaneState } from "../DocumentReviewStateMachine";
+  ReviewTaskpaneState,
+} from "@stylistic/ui";
+import { DocumentReviewStateMachine } from "@stylistic/ui";
+import { SuggestionResolutionWorkflow } from "../../suggestion/SuggestionResolutionWorkflow";
 
 /**
  * Explicit mediator for taskpane review coordination.

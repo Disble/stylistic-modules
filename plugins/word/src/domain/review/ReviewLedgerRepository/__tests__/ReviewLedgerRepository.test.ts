@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ReviewLedger } from "../../ReviewLedger";
+import { ReviewLedger } from "@stylistic/ui";
 import { ReviewLedgerRepository } from "../ReviewLedgerRepository";
 import type { IPendingArtifactsPort, IReviewLedgerPort } from "../../../ports";
-import type { ReviewLedgerLoadResult, ReviewLedgerSnapshot } from "../../ReviewLedger";
-import type { Suggestion } from "../../../suggestion/Suggestion.types";
+import type { ReviewLedgerLoadResult, ReviewLedgerSnapshot, Suggestion } from "@stylistic/ui";
 
 /** Builds a suggestion fixture, overridable per test. */
 function suggestion(id: string): Suggestion {

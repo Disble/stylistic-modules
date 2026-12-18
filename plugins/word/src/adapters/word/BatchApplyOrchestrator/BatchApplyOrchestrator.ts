@@ -28,13 +28,11 @@ import type {
   ApplySuggestionsResult,
   PendingSuggestionComment,
   SuggestionApplicationFailure,
-} from "../../../domain/DocumentApplication.types";
-import type {
   ProgressCallback,
   SuggestionMarkingCallback,
-} from "../../../domain/pipeline/PipelineEvents";
+  Suggestion,
+} from "@stylistic/ui";
 import { UNKNOWN_APPLY_MESSAGE } from "@stylistic/design";
-import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 import { stringifyUnknownError } from "../../../infrastructure/errors/UnknownError.helpers";
 import { ApplySuggestionCommand } from "../ApplySuggestionCommand";
 import type { ApplySuggestionCommandResult } from "../ApplySuggestionCommand";

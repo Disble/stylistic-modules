@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ReviewLedger } from "../../domain/review/ReviewLedger";
+import { ReviewLedger } from "@stylistic/ui";
 import {
   createOffice,
   createTaskpaneDocument,
@@ -111,7 +111,7 @@ describe("taskpane review memory handlers", () => {
       (globalThis as any).triggerReady({ host: "Word" });
       await flushTaskpaneWork(40);
       expect(runtime.getResultsPanelState().cards).toHaveLength(2);
-      const { closeReview } = await import("../TaskpaneReviewClosing");
+      const { closeReview } = await import("@stylistic/ui");
       return { runtime, appProps: getRenderedAppProps(reactMocks), closeReview };
     }
 

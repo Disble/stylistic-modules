@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { addressSuggestions } from "../addressSuggestions";
 import type { DocumentSnapshot } from "../../DocumentSnapshot.types";
-import type { Suggestion } from "../../../suggestion/Suggestion.types";
+import type { Suggestion } from "@stylistic/ui";
 
 /** Builds a suggestion fixture, overridable per test. */
 function suggestion(overrides: Partial<Suggestion> & Pick<Suggestion, "id">): Suggestion {

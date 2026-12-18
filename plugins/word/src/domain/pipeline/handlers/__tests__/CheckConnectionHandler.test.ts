@@ -1,6 +1,6 @@
 import type { IAnalysisPort, IDocumentPort } from "../../../ports";
 import type { PipelineContext } from "../../PipelineContext";
-import { PipelineEventEmitter } from "../../PipelineEvents";
+import { PipelineEventEmitter } from "@stylistic/ui";
 import { CheckConnectionHandler } from "../CheckConnectionHandler";
 
 /** Reason the backend gives when it cannot analyze yet. */

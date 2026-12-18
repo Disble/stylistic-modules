@@ -2,7 +2,7 @@
 
 import { UNKNOWN_ERROR_TEXT } from "@stylistic/design";
 import type { IAnalysisPort } from "../../ports";
-import type { AnalysisSnapshot } from "../Analysis.types";
+import type { AnalysisSnapshot } from "@stylistic/ui";
 import type { AnalysisPollOptions, AnalysisPollOutcome } from "./AnalysisPoller.types";
 
 /**

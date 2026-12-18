@@ -1,4 +1,4 @@
-import type { UserCorrectionPreferences } from "../../domain/user-preferences/UserCorrectionPreferences.types";
+import type { UserCorrectionPreferences } from "@stylistic/ui";
 import {
   getTaskpaneShellState,
   setTaskpaneCleanupLoading,
@@ -6,9 +6,9 @@ import {
   setTaskpaneDisableTrackChangesCtaVisible,
   setTaskpaneDisableTrackChangesLoading,
   showTaskpaneStatus,
-} from "../TaskpaneShellStore";
-import { whenResultsPanelResolutionsIdle } from "../ResultsPanelStore";
-import { toTaskpaneUserMessage } from "../TaskpaneError";
+  whenResultsPanelResolutionsIdle,
+  toTaskpaneUserMessage,
+} from "@stylistic/ui";
 import {
   bootstrapAnalysisProfile,
   bootstrapApplyFailureReporting,

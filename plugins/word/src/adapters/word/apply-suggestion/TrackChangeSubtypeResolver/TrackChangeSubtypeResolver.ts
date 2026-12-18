@@ -1,5 +1,5 @@
 import { markdownFormatting } from "@stylistic/core";
-import type { Suggestion } from "../../../../domain/suggestion/Suggestion.types";
+import type { Suggestion } from "@stylistic/ui";
 import type {
   TrackChangeFormattingInstruction,
   TrackChangeSubtypeResolution,

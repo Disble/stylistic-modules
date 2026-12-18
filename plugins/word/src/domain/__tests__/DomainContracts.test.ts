@@ -1,22 +1,18 @@
 import { describe, expectTypeOf, it } from "vitest";
-import type { ApplySuggestionsResult } from "../DocumentApplication.types";
-import type { IDocumentPort, IFeedbackPort } from "../ports";
 import type {
-  DocumentReviewState,
-  DocumentReviewUiState,
-} from "../review/DocumentReviewStateMachine";
-import type {
+  ApplySuggestionsResult,
   ReplaceSuggestionIdentity,
   Suggestion,
   SuggestionObservationStatus,
   SuggestionState,
   WordArtifactRef,
-} from "../suggestion/Suggestion.types";
-import type {
   FeedbackPayload,
   SuggestionActionResult,
   SuggestionResolutionWorkflowResult,
-} from "../suggestion/SuggestionResolutionWorkflow";
+  DocumentReviewState,
+  DocumentReviewUiState,
+} from "@stylistic/ui";
+import type { IDocumentPort, IFeedbackPort } from "../ports";
 
 describe("domain types (compile-time checks)", () => {
   it("accepts the supported suggestion states", () => {

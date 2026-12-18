@@ -1,11 +1,11 @@
-import { DocumentReviewStateMachine } from "../../../domain/review/DocumentReviewStateMachine";
-import type { DocumentReviewState } from "../../../domain/review/DocumentReviewStateMachine";
+import { DocumentReviewStateMachine } from "@stylistic/ui";
 import type {
+  DocumentReviewState,
   CleanupPreview,
   ResolutionExecutionReport,
   ResolutionPhase,
   SuggestionActionResult,
-} from "../../../domain/suggestion/SuggestionResolutionWorkflow";
+} from "@stylistic/ui";
 import type { ResolutionStatus } from "./ResolutionContext";
 
 /** Shapes stable taskpane-facing results for resolution workflows. */
@@ -15,7 +15,7 @@ export class ResolveSuggestionResultFactory {
     private readonly stateInspector: {
       deriveDocumentState(
         reviewState: DocumentReviewState
-      ): import("../../../domain/review/DocumentReviewStateMachine").DocumentReviewUiState;
+      ): import("@stylistic/ui").DocumentReviewUiState;
       inspect(context: Word.RequestContext): Promise<DocumentReviewState>;
     }
   ) {}

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IAnalysisPort } from "../../../ports";
-import type { AnalysisSnapshot, AnalysisStatus } from "../../Analysis.types";
+import type { AnalysisSnapshot, AnalysisStatus } from "@stylistic/ui";
 import { AnalysisPoller } from "../AnalysisPoller";
 
 /** Builds an analysis snapshot with the given status. */

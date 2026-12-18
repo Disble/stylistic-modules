@@ -4,7 +4,7 @@ import type {
   Suggestion,
   SuggestionNavigationResult,
   SuggestionObservationStatus,
-} from "../../domain/suggestion/Suggestion.types";
+} from "@stylistic/ui";
 import { SuggestionArtifactLocator } from "./location/SuggestionArtifactLocator";
 import { SuggestionTextRangeLocator } from "./location/SuggestionTextRangeLocator";
 import type { TextLocator } from "./WordTextLocatorContext";

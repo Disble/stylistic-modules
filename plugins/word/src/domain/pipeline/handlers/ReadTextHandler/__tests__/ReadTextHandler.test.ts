@@ -1,7 +1,7 @@
 import type { DocumentSnapshot } from "../../../../addressing/DocumentSnapshot.types";
 import type { IAnalysisPort, IDocumentPort } from "../../../../ports";
 import type { PipelineContext } from "../../../PipelineContext";
-import { PipelineEventEmitter } from "../../../PipelineEvents";
+import { PipelineEventEmitter } from "@stylistic/ui";
 import { ReadTextHandler } from "../ReadTextHandler";
 
 // ---------------------------------------------------------------------------

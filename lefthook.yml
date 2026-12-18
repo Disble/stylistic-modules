@@ -47,6 +47,26 @@ pre-commit:
       root: plugins/obsidian/
       glob: '*'
       run: dharness check
+    ui-lint:
+      root: packages/ui/
+      glob: '*.{ts,tsx,mjs,cjs,js}'
+      run: bun run lint
+    ui-rails:
+      root: packages/ui/
+      glob: '*.{ts,tsx}'
+      run: bun run check:architecture-rails && bun run check:filenames && bun run check:react-rails
+    ui-typecheck:
+      root: packages/ui/
+      glob: '*.{ts,tsx}'
+      run: bun run typecheck
+    ui-dharness:
+      root: packages/ui/
+      glob: '*'
+      run: dharness check
+    ui-coverage:
+      root: packages/ui/
+      glob: '*.{ts,tsx}'
+      run: bunx --no-install vitest run --coverage --config .dharness/vitest.coverage.mjs
     release-tools-test:
       root: tools/release/
       glob: '*.mjs'

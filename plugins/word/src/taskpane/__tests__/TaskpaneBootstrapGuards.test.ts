@@ -11,7 +11,7 @@ import {
   resetTaskpaneShellState,
   setTaskpaneCleanupLoading,
   setTaskpaneDisableTrackChangesLoading,
-} from "../TaskpaneShellStore";
+} from "@stylistic/ui";
 
 /** Builds a bootstrap runtime whose document port and mediator are the given doubles. */
 function makeRuntime(doubles: {

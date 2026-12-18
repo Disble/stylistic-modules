@@ -1,4 +1,4 @@
-import type { ReplaceSuggestionIdentity } from "../../../domain/suggestion/Suggestion.types";
+import type { ReplaceSuggestionIdentity } from "@stylistic/ui";
 import {
   isStructurallyValidOperationalWrapperIdentity,
   parseReplaceIdentityTitle,

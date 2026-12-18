@@ -1,4 +1,4 @@
-import type { ActionButtonSectionProps } from "../ActionButtonSection";
+import type { ActionButtonSectionProps } from "@stylistic/ui";
 
 /** Fixed copy, test ids and appearance the shared action section renders for this call to action. */
 export const DISABLE_TRACK_CHANGES_ACTION: Pick<

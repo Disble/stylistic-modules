@@ -1,4 +1,4 @@
-import type { ApplyFailureReport } from "../DocumentApplication.types";
+import type { ApplyFailureReport } from "@stylistic/ui";
 import type { IApplyFailureDiagnosticsPort, IUserPreferencesPort } from "../ports";
 
 /**

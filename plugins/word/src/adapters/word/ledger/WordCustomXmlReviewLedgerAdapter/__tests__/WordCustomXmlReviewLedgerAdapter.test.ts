@@ -8,7 +8,7 @@ import type {
   LedgerReviewRecord,
   ReviewLedgerLoadResult,
   ReviewLedgerSnapshot,
-} from "../../../../../domain/review/ReviewLedger";
+} from "@stylistic/ui";
 
 /** Builds a ledger snapshot with one entry recorded at the given time and review state. */
 const ledger = (

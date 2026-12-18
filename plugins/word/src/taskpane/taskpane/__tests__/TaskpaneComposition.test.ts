@@ -42,7 +42,7 @@ vi.mock("../../../domain/review/ReviewLedgerRecordingResolver", () => ({
 
 import { createTaskpaneComposition } from "../taskpane.helpers";
 import type { Hub } from "@stylistic/hub-client";
-import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
+import type { Suggestion } from "@stylistic/ui";
 
 describe("createTaskpaneComposition", () => {
   beforeEach(() => {

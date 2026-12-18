@@ -1,14 +1,7 @@
 /* global Word */
 
-import {
-  REVIEW_LEDGER_SCHEMA_VERSION,
-  mergeLedgerEntries,
-} from "../../../../domain/review/ReviewLedger";
-import type {
-  LedgerEntry,
-  ReviewLedgerLoadResult,
-  ReviewLedgerSnapshot,
-} from "../../../../domain/review/ReviewLedger";
+import { REVIEW_LEDGER_SCHEMA_VERSION, mergeLedgerEntries } from "@stylistic/ui";
+import type { LedgerEntry, ReviewLedgerLoadResult, ReviewLedgerSnapshot } from "@stylistic/ui";
 import {
   REVIEW_LEDGER_XML_NAMESPACE,
   REVIEW_LEDGER_XML_ROOT,

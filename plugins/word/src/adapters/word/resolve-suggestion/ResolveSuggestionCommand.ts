@@ -1,8 +1,7 @@
 /* global Word */
 
 import type { IResolutionObservabilityPort } from "../../../domain/ports";
-import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
-import type { SuggestionActionResult } from "../../../domain/suggestion/SuggestionResolutionWorkflow";
+import type { Suggestion, SuggestionActionResult } from "@stylistic/ui";
 import { NoopResolutionObservabilityAdapter } from "../../observability/NoopResolutionObservabilityAdapter";
 import { CommentOnlySuggestionResolver } from "./CommentOnlySuggestionResolver";
 import { DocumentReviewStateInspector } from "./DocumentReviewStateInspector";

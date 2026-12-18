@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ApplySuggestionsResult } from "../../DocumentApplication.types";
-import type { ProgressCallback, SuggestionMarkingCallback } from "../../pipeline/PipelineEvents";
+import type {
+  ApplySuggestionsResult,
+  ProgressCallback,
+  SuggestionMarkingCallback,
+  Suggestion,
+} from "@stylistic/ui";
 import type { IDocumentPort } from "../../ports";
-import type { Suggestion } from "../../suggestion/Suggestion.types";
 import { applyAnalysisSuggestions } from "../applyAnalysisSuggestions";
 import type { DocumentSnapshot } from "../DocumentSnapshot.types";
 

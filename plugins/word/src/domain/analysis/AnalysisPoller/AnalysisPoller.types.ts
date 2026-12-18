@@ -1,4 +1,4 @@
-import type { AnalysisSnapshot } from "../Analysis.types";
+import type { AnalysisSnapshot } from "@stylistic/ui";
 
 /** Terminal analysis snapshot, or the reason polling stopped without one. */
 export type AnalysisPollOutcome =

@@ -1,5 +1,5 @@
 import { WORD_COMMENTS_COPY } from "@stylistic/design";
-import type { SwitchSectionContent } from "../SwitchSection";
+import type { SwitchSectionContent } from "@stylistic/ui";
 
 /** Copy and test id the shared switch section renders for the Word comments setting. */
 export const WORD_COMMENTS_SWITCH: SwitchSectionContent = {

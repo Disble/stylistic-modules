@@ -1,6 +1,6 @@
 /* global Word, console */
 
-import type { Suggestion } from "../../../../domain/suggestion/Suggestion.types";
+import type { Suggestion } from "@stylistic/ui";
 import { applySuggestionObservability } from "../../../observability/ConsoleApplySuggestionObservabilityAdapter";
 import type { ApplySuggestionRangeCandidateDiagnostics } from "../../../observability/ConsoleApplySuggestionObservabilityAdapter";
 import type { ApplySuggestionReviewedText } from "./ApplySuggestionReplaceRangeResolver.types";

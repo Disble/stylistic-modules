@@ -1,7 +1,7 @@
 /* global OfficeRuntime */
 
 import type { IUserPreferencesPort } from "../../domain/ports";
-import type { AnalysisProfileId } from "../../domain/Profile.types";
+import type { AnalysisProfileId } from "@stylistic/ui";
 import {
   ANALYSIS_PROFILE_STORAGE_KEY,
   APPLY_FAILURE_REPORTING_STORAGE_KEY,

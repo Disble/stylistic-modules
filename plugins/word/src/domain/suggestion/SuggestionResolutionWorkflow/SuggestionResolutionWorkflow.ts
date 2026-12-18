@@ -11,14 +11,14 @@
  */
 
 import type { IDocumentPort, IFeedbackPort } from "../../ports";
-import type { Suggestion } from "../Suggestion.types";
 import type {
+  Suggestion,
   FeedbackDispatchStatus,
   FeedbackPayload,
   ResolutionAction,
   SuggestionActionResult,
   SuggestionResolutionWorkflowResult,
-} from "./SuggestionResolutionWorkflow.types";
+} from "@stylistic/ui";
 
 /**
  * Workflow-oriented façade for suggestion resolution semantics.

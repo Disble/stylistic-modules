@@ -1,7 +1,4 @@
-import type {
-  ReplaceSuggestionIdentity,
-  Suggestion,
-} from "../../../domain/suggestion/Suggestion.types";
+import type { ReplaceSuggestionIdentity, Suggestion } from "@stylistic/ui";
 import {
   STYLISTIC_IDENTITY_TITLE_PREFIX,
   STYLISTIC_TAG_PREFIX,
