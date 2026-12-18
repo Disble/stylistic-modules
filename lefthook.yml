@@ -35,6 +35,18 @@ pre-commit:
       root: plugins/word-legacy/
       glob: '*'
       run: dharness check
+    obsidian-typecheck:
+      root: plugins/obsidian/
+      glob: '*.{ts,tsx}'
+      run: bun run typecheck
+    obsidian-test:
+      root: plugins/obsidian/
+      glob: '*.{ts,tsx}'
+      run: bun run test
+    obsidian-dharness:
+      root: plugins/obsidian/
+      glob: '*'
+      run: dharness check
     release-tools-test:
       root: tools/release/
       glob: '*.mjs'

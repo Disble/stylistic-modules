@@ -1,0 +1,148 @@
+/* Obsidian's own variables, so the pane follows the light and dark themes. */
+.stylistic-mark {
+  background-color: color-mix(in srgb, var(--text-highlight-bg) 70%, transparent);
+  border-bottom: 2px solid var(--color-accent);
+}
+
+.stylistic-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.stylistic-selection {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.stylistic-message {
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.stylistic-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  padding: var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.stylistic-card.is-clickable {
+  cursor: pointer;
+}
+
+.stylistic-card.is-clickable:hover {
+  border-color: var(--color-accent);
+}
+
+.stylistic-card-head {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: center;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.stylistic-category {
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+.stylistic-badge {
+  padding: 0 var(--size-4-1);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+}
+
+.stylistic-label {
+  color: var(--text-muted);
+}
+
+.stylistic-original {
+  color: var(--text-error);
+}
+
+.stylistic-proposed {
+  color: var(--text-success);
+}
+
+.stylistic-justification,
+.stylistic-reason,
+.stylistic-status {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.stylistic-actions {
+  display: flex;
+  gap: var(--size-4-2);
+}
+
+.stylistic-feedback {
+  width: 100%;
+  resize: vertical;
+}
+
+.stylistic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+
+.stylistic-chip {
+  display: inline-flex;
+  gap: var(--size-4-1);
+  align-items: center;
+  font-size: var(--font-ui-smaller);
+}
+
+.stylistic-chip.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.stylistic-severity.is-high {
+  color: var(--text-error);
+}
+
+.stylistic-severity.is-medium {
+  color: var(--text-warning);
+}
+
+.stylistic-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stylistic-toast {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-message);
+  color: var(--text-normal);
+}
+
+.stylistic-failure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  padding: var(--size-4-3);
+  border: 1px solid var(--text-error);
+  border-radius: var(--radius-m);
+}
+
+.stylistic-finished {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-muted);
+}

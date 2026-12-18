@@ -1,0 +1,9 @@
+{
+  "extends": [".dharness/fallow.jsonc"],
+  "entry": ["src/main/main.ts"],
+  // The build script is a tool, not code that ships: its imports (esbuild) are dev tools.
+  "supportEntry": ["scripts/build.ts"],
+  // Obsidian calls `display` when the settings tab opens.
+  "usedClassMembers": [{ "extends": "PluginSettingTab", "members": ["display"] }],
+  "ignorePatterns": [".dharness/**"]
+}

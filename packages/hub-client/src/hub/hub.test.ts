@@ -110,6 +110,21 @@ describe('hub client', () => {
     )
   })
 
+  it('carries the problem code of a refusal', () => {
+    const t = hubWith(function () {
+      return reply(409, { code: 'no_model', detail: 'Choose a model.' })
+    })
+    return t.hub.poll('a1').then(
+      function () {
+        throw new Error('should reject')
+      },
+      function (error: Error & { status?: number; code?: string }) {
+        expect(error.status).toBe(409)
+        expect(error.code).toBe('no_model')
+      }
+    )
+  })
+
   it('retries a 429 and succeeds when a later attempt works', () => {
     const t = hubWith(function (_req, count) {
       return count < 3 ? reply(429, { title: 'slow down' }) : reply(200, analysis)

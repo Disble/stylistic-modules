@@ -5,6 +5,7 @@
  *
  * The plugin's package.json carries what differs between modules:
  *   "stylisticModule": { "id", "kind", "officeId", "files"?, "requires"?, "provides"? }
+ * (`officeId` and `files` belong to `kind` "office-addin"; an "obsidian-plugin" has neither.)
  *
  * Usage:
  *   bun tools/release/releaseModule.mjs --plugin <dir> --channel <stable|beta> --release-notes <url>
@@ -31,8 +32,34 @@ export function pluginRoot(plugin) {
   return root;
 }
 
-/** What a built module fails in the hub module contract; empty when it meets it. */
-export function moduleContractProblems(dist, { id, officeId, files = [] }) {
+/** What a built Obsidian plugin fails in the hub module contract: the three files Obsidian loads, with its manifest naming this module and version. */
+function obsidianContractProblems(dist, id, version) {
+  const manifestPath = join(dist, "manifest.json");
+  const problems = [];
+
+  if (!existsSync(manifestPath)) problems.push("dist/manifest.json is missing");
+  else
+    try {
+      const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+      if (manifest.id !== id) problems.push(`dist/manifest.json id is not ${id}`);
+      if (manifest.version !== version) problems.push(`dist/manifest.json version is not ${version}`);
+    } catch {
+      problems.push("dist/manifest.json is not valid JSON");
+    }
+  for (const file of ["main.js", "styles.css"])
+    if (!existsSync(join(dist, file))) problems.push(`dist/${file} is missing`);
+
+  return problems;
+}
+
+/**
+ * What a built module fails in the hub module contract; empty when it meets it.
+ * The module's `kind` picks the contract: an Office add-in (the default) or an Obsidian plugin.
+ * `version` is the package version an Obsidian manifest must carry.
+ */
+export function moduleContractProblems(dist, { id, kind, officeId, files = [] }, version) {
+  if (kind === "obsidian-plugin") return obsidianContractProblems(dist, id, version);
+
   const manifestPath = join(dist, "manifest.xml");
   if (!existsSync(manifestPath)) return ["dist/manifest.xml is missing"];
 
@@ -66,7 +93,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { version, stylisticModule } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   if (!stylisticModule) throw new Error(`${root}/package.json has no "stylisticModule"`);
 
-  const problems = moduleContractProblems(join(root, "dist"), stylisticModule);
+  const problems = moduleContractProblems(join(root, "dist"), stylisticModule, version);
   if (problems.length > 0) throw new Error(`Hub module contract:\n${problems.join("\n")}`);
 
   const pem = process.env.STYLISTIC_COMPONENT_KEY;

@@ -3,7 +3,7 @@
 // old Word bundles it.
 import type { HubOptions, Hub, HttpRequest, HubError, Readiness, HubStatus, HubAnalysis, HubAnalysisRequestBody, UserPreferences } from './hub.types'
 import { RETRY_WAITS, TITLE_MIN_VERSION, TITLE_MAX_LENGTH, TOKEN_META_NAME, UNREACHABLE } from './hub.constants'
-import { xhrRequest, sleep, hubError, problemDetail, isVersionAtLeast } from './hub.helpers'
+import { xhrRequest, sleep, hubError, problemCode, problemDetail, isVersionAtLeast } from './hub.helpers'
 
 /** Hub API v1 client. Every method returns a Promise. */
 export function createHub(options: HubOptions): Hub {
@@ -20,7 +20,7 @@ export function createHub(options: HubOptions): Hub {
       request.body = JSON.stringify(payload)
     }
     return send(request).then(function (response) {
-      if (response.status < 200 || response.status >= 300) throw hubError(problemDetail(response), response.status)
+      if (response.status < 200 || response.status >= 300) throw hubError(problemDetail(response), response.status, problemCode(response))
       return (response.body ? JSON.parse(response.body) : undefined) as T
     })
   }

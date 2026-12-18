@@ -46,6 +46,8 @@ export interface Readiness {
 export interface HubError extends Error {
   /** HTTP status; missing when the request never got an answer. */
   status?: number
+  /** The problem code the hub gave (`no_model`, ...), when the answer carried one. */
+  code?: string
 }
 
 /** The hub API v1 client. */
