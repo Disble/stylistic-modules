@@ -279,6 +279,9 @@ class FakeDocument {
     return new FakeElement();
   }
 
+  /** The page body, whose background the shell paints with the pane theme. */
+  readonly body = new FakeElement();
+
   /** Token the hub injected into the page; `null` simulates a task pane not served by the hub. */
   hubToken: string | null = "hub-token-de-prueba";
 

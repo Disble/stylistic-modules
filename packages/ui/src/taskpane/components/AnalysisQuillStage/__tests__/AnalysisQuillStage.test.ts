@@ -8,6 +8,7 @@ vi.mock("../AnalysisQuillStage.styles", async () => {
 
 import type { StageView } from "../../../AnalysisWaitingView";
 import { AnalysisQuillStage } from "../AnalysisQuillStage";
+import { paneTokens } from "../../../PaneTheme";
 
 /** A stage at rest, which each test overrides. */
 const REST: StageView = {
@@ -94,7 +95,7 @@ describe("AnalysisQuillStage", () => {
     expect(findByTestId(view, "analysis-quill-mark").map((mark) => mark.props.fill)).toEqual([
       "#D9984F",
       "#D9984F",
-      "#0F6CBD",
+      paneTokens.stylisticQuillInk,
     ]);
   });
 

@@ -1,5 +1,6 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 import { ENTER_EASING, WHEN_REDUCED_MOTION } from "../../AnalysisWaitingMotion";
+import { paneTokens } from "../../PaneTheme";
 
 /** Creates Griffel classes for the category pills. */
 export const useAnalysisCategoryPillsStyles = makeStyles({
@@ -20,7 +21,7 @@ export const useAnalysisCategoryPillsStyles = makeStyles({
     lineHeight: tokens.lineHeightBase200,
     fontWeight: tokens.fontWeightRegular,
     backgroundColor: tokens.colorNeutralBackground1,
-    color: "#707070",
+    color: paneTokens.stylisticPillMutedForeground,
     border: `1px solid ${tokens.colorNeutralStroke2}`,
     transitionProperty: "background-color, color, border-color",
     transitionDuration: "600ms",

@@ -11,6 +11,16 @@
   border-bottom-width: 3px;
 }
 
+/* The same highlights on Obsidian's dark theme (approved mockup). */
+.theme-dark .stylistic-mark {
+  background-color: rgba(160, 100, 210, 0.22);
+  border-bottom-color: #b583e0;
+}
+
+.theme-dark .stylistic-mark.stylistic-mark-active {
+  background-color: rgba(160, 100, 210, 0.5);
+}
+
 /* The pane draws itself in a frame (see `pane.constants.ts`); these two rules only make the frame fill its leaf. */
 .workspace-leaf-content[data-type='stylistic-pane'] .view-content {
   padding: 0;

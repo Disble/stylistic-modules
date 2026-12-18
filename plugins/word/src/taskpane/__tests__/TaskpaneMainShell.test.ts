@@ -24,12 +24,17 @@ vi.mock("../taskpane", () => ({
 
 import { WordActionSections } from "../components/WordActionSections";
 import { WordCommentsSection } from "../components/WordCommentsSection";
+import { paneTheme } from "@stylistic/ui";
 import { renderTaskpaneShell } from "../main.helpers";
 
 /** Installs an Office double and returns a trigger for the callback the shell registers with onReady. */
-function installOffice(hostType?: { Word: string }) {
+function installOffice(hostType?: { Word: string }, officeTheme?: { isDarkTheme: boolean }) {
   const onReady = vi.fn();
-  (globalThis as { Office?: unknown }).Office = { onReady, HostType: hostType };
+  (globalThis as { Office?: unknown }).Office = {
+    onReady,
+    HostType: hostType,
+    context: { officeTheme },
+  };
   return (info: { host: string }) => onReady.mock.calls[0][0](info);
 }
 
@@ -39,6 +44,7 @@ describe("renderTaskpaneShell", () => {
     doubles.render.mockReset();
     (globalThis as { document?: unknown }).document = {
       getElementById: vi.fn().mockReturnValue({}),
+      body: { style: {} },
     };
   });
 
@@ -103,6 +109,33 @@ describe("renderTaskpaneShell", () => {
     const switchElement = renderWordCommentsSection(switchProps);
     expect(switchElement.type).toBe(WordCommentsSection);
     expect(switchElement.props).toEqual(switchProps);
+  });
+
+  it("draws the pane dark when Office's theme is dark, and light otherwise", () => {
+    const themeOf = (officeTheme?: { isDarkTheme: boolean }) => {
+      doubles.render.mockReset();
+      const onReady = installOffice({ Word: "Word" }, officeTheme);
+      renderTaskpaneShell();
+      onReady({ host: "Word" });
+      const provider = doubles.render.mock.calls[0][0] as React.ReactElement<{ theme: unknown }>;
+      const body = (
+        globalThis as unknown as { document: { body: { style: { backgroundColor?: string } } } }
+      ).document.body;
+      return { theme: provider.props.theme, background: body.style.backgroundColor };
+    };
+
+    expect(themeOf({ isDarkTheme: true })).toEqual({
+      theme: paneTheme(true).fluent,
+      background: paneTheme(true).background,
+    });
+    expect(themeOf({ isDarkTheme: false })).toEqual({
+      theme: paneTheme(false).fluent,
+      background: paneTheme(false).background,
+    });
+    expect(themeOf(undefined)).toEqual({
+      theme: paneTheme(false).fluent,
+      background: paneTheme(false).background,
+    });
   });
 
   it("recognizes Word through the host type constant when Office provides one", () => {

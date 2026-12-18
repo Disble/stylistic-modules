@@ -1,7 +1,7 @@
 import * as React from "react";
-import { FluentProvider, webLightTheme } from "@fluentui/react-components";
+import { FluentProvider } from "@fluentui/react-components";
 import { createRoot } from "react-dom/client";
-import { App } from "@stylistic/ui";
+import { App, paneTheme } from "@stylistic/ui";
 import { WordActionSections } from "./components/WordActionSections";
 import { WordCommentsSection } from "./components/WordCommentsSection";
 import { registerWordTaskQueue } from "./ResolutionQueueStore";
@@ -40,10 +40,17 @@ export function renderTaskpaneShell(): void {
       return;
     }
 
-    root?.render(
+    if (!root) {
+      return;
+    }
+
+    // The pane follows the Office theme the author picked (File > Account > Office Theme) when it opens.
+    const { fluent, background } = paneTheme(office.context?.officeTheme?.isDarkTheme === true);
+    document.body.style.backgroundColor = background;
+    root.render(
       React.createElement(
         FluentProvider,
-        { theme: webLightTheme },
+        { theme: fluent },
         React.createElement(App, {
           onAnalyze: handleAnalyze,
           onRetryAnalysis: handleAnalyze,

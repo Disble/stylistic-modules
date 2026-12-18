@@ -176,6 +176,7 @@ vi.mock("@fluentui/react-components", () => {
     Subtitle2: renderAs("h3", "Subtitle2"),
     Title2: renderAs("h2", "Title2"),
     webLightTheme: {},
+    webDarkTheme: {},
     makeStyles: () => () =>
       new Proxy(
         {},

@@ -1,5 +1,6 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 import { ENTER_EASING, RIPPLE_KEYFRAMES, WHEN_REDUCED_MOTION } from "../../AnalysisWaitingMotion";
+import { paneTokens } from "../../PaneTheme";
 
 /** Creates Griffel classes for the six-node journey; only the active node shows its label. */
 export const useAnalysisJourneyStyles = makeStyles({
@@ -66,7 +67,7 @@ export const useAnalysisJourneyStyles = makeStyles({
   circlePending: {
     backgroundColor: tokens.colorNeutralBackground1,
     border: "2px solid #8A8A8A",
-    color: "#707070",
+    color: paneTokens.stylisticPillMutedForeground,
   },
   ring: {
     position: "absolute",
