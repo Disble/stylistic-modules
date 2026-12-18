@@ -42,7 +42,8 @@ sends it with `hubAccess` (Obsidian's `requestUrl`, the only transport that reac
 
 The address is a constant, `http://127.0.0.1:41732` (the literal loopback address, never `localhost`): nothing in the
 vault, `data.json` included, can change it, so a synced or shared vault cannot send the token or a note elsewhere.
-`data.json` is read only for `token`; any other key is ignored.
+`data.json` is read only for `token`; any other key is ignored. The module requires the API `local-v1`, so a hub
+whose server does not serve this address refuses to install it.
 
 Before a request carries the token, the hub proves its identity: `GET /hub-proof?module=stylistic-obsidian&nonce=<64
 lowercase hex characters, from 32 random bytes>` with no `Authorization` header must answer 200 `{"proof": hex}`, where

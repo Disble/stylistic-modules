@@ -33,7 +33,8 @@
     "kind": "obsidian-plugin",
     "requires": {
       "api": [
-        "v1"
+        "v1",
+        "local-v1"
       ],
       "scopes": [
         "status",
