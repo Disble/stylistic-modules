@@ -26,3 +26,4 @@ export * from "./taskpane/components/App";
 export * from "./taskpane/components/SettingsView";
 export * from "./taskpane/components/SwitchSection";
 export * from "./taskpane/HostTaskQueue";
+export * from "./taskpane/PaneTheme";

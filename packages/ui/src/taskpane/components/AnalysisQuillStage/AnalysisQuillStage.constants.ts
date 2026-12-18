@@ -1,16 +1,17 @@
+import { paneTokens } from "../../PaneTheme";
 /** Colors of the illustration: the logo's blues and its amber star, which are art rather than UI chrome. */
 export const QUILL_ART = {
-  halo: "#F3F8FE",
-  paper: "#FFFFFF",
-  paperStroke: "#96C6FA",
-  fold: "#B4D6FA",
-  line: "#CFE4FA",
-  ink: "#0F6CBD",
+  halo: paneTokens.stylisticQuillHalo,
+  paper: paneTokens.stylisticQuillPaper,
+  paperStroke: paneTokens.stylisticQuillPaperStroke,
+  fold: paneTokens.stylisticQuillFold,
+  line: paneTokens.stylisticQuillLine,
+  ink: paneTokens.stylisticQuillInk,
   amber: "#D9984F",
-  quillFrom: "#0B47C2",
-  quillTo: "#4C9BF2",
-  swooshFrom: "#0F6CBD",
-  swooshTo: "#B4D6FA",
+  quillFrom: paneTokens.stylisticQuillFrom,
+  quillTo: paneTokens.stylisticQuillTo,
+  swooshFrom: paneTokens.stylisticSwooshFrom,
+  swooshTo: paneTokens.stylisticSwooshTo,
 } as const;
 
 /** The four lines of the page the quill inks while it writes: x, y of the line and its length. */

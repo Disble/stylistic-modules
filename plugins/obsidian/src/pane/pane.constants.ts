@@ -22,6 +22,9 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; background: #fafa
 #app-body { display: flex; flex-direction: column; box-sizing: border-box; padding: 20px 16px 0; height: 100%; overflow: hidden; }
 </style></head><body><div id="${CONTAINER_ID}"></div></body></html>`
 
+/** The class Obsidian puts on the window's body while it draws its dark theme. */
+export const DARK_THEME_CLASS = 'theme-dark'
+
 /** The ribbon icon's tooltip. */
 export const RIBBON_TITLE = 'Revisar la nota con Stylistic'
 /** The command's name. */

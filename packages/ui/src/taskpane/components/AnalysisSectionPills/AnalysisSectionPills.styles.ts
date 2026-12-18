@@ -1,5 +1,6 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 import { TWINKLE_KEYFRAMES, WHEN_REDUCED_MOTION } from "../../AnalysisWaitingMotion";
+import { paneTokens } from "../../PaneTheme";
 
 /** Creates Griffel classes for the section pills. */
 export const useAnalysisSectionPillsStyles = makeStyles({
@@ -18,7 +19,7 @@ export const useAnalysisSectionPillsStyles = makeStyles({
     paddingRight: "9px",
     borderRadius: "12px",
     backgroundColor: "transparent",
-    color: "#707070",
+    color: paneTokens.stylisticPillMutedForeground,
     fontSize: tokens.fontSizeBase200,
     lineHeight: tokens.lineHeightBase200,
     fontWeight: tokens.fontWeightRegular,
@@ -38,7 +39,7 @@ export const useAnalysisSectionPillsStyles = makeStyles({
     width: "6px",
     height: "6px",
     borderRadius: "3px",
-    backgroundColor: "#C7C7C7",
+    backgroundColor: paneTokens.stylisticPillDotBackground,
   },
   dotDone: {
     backgroundColor: tokens.colorBrandBackground,

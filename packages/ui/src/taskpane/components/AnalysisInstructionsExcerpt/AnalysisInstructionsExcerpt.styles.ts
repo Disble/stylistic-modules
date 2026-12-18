@@ -1,5 +1,6 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 import { ENTER_EASING, ENTER_KEYFRAMES, WHEN_REDUCED_MOTION } from "../../AnalysisWaitingMotion";
+import { paneTokens } from "../../PaneTheme";
 
 /** Creates Griffel classes for the instructions excerpt, clamped to two lines. */
 export const useAnalysisInstructionsExcerptStyles = makeStyles({
@@ -11,7 +12,7 @@ export const useAnalysisInstructionsExcerptStyles = makeStyles({
     paddingLeft: "10px",
     paddingRight: "10px",
     borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: "#F5F8FC",
+    backgroundColor: paneTokens.stylisticInstructionsBackground,
     animationName: ENTER_KEYFRAMES,
     animationDuration: "400ms",
     animationTimingFunction: ENTER_EASING,
