@@ -147,8 +147,8 @@ describe('session selection analysis', () => {
     expect(sent).toEqual([NOTE_TEXT, 'Llegamos tarde a la estación.'])
     expect(saved.review?.cards.map((card) => [card.id, card.status])).toEqual([['a', 'pending'], ['b', 'pending']])
     expect(selected.marks).toEqual([
-      { id: 'a', from: NOTE_TEXT.indexOf('largo'), to: NOTE_TEXT.indexOf('largo') + 5, severity: 'low' },
-      { id: 'b', from: NOTE_TEXT.indexOf('tarde'), to: NOTE_TEXT.indexOf('tarde') + 5, severity: 'low' }
+      { id: 'a', from: NOTE_TEXT.indexOf('largo'), to: NOTE_TEXT.indexOf('largo') + 5 },
+      { id: 'b', from: NOTE_TEXT.indexOf('tarde'), to: NOTE_TEXT.indexOf('tarde') + 5 }
     ])
   })
 
@@ -242,7 +242,7 @@ describe('session failed analysis', () => {
     expect(session.state().failure?.retry).toBe('query')
     await session.retry()
     expect(asked).toEqual(['an-1'])
-    expect(selected.marks).toEqual([{ id: 'b', from: NOTE_TEXT.indexOf('tarde'), to: NOTE_TEXT.indexOf('tarde') + 5, severity: 'low' }])
+    expect(selected.marks).toEqual([{ id: 'b', from: NOTE_TEXT.indexOf('tarde'), to: NOTE_TEXT.indexOf('tarde') + 5 }])
   })
 
   it('leaves a failure that cannot be retried as a message and drops the failure when another note comes to the front', async () => {

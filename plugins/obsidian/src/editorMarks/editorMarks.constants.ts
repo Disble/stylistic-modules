@@ -23,13 +23,13 @@ export const marksField = StateField.define<DecorationSet>({
     let next = marks.map(transaction.changes)
     for (const effect of transaction.effects) {
       if (effect.is(SET_MARKS)) {
-        next = Decoration.set(effect.value.map((mark) => markOf(MARK_CLASS, mark.id, mark.severity, false).range(mark.from, mark.to)), true)
+        next = Decoration.set(effect.value.map((mark) => markOf(MARK_CLASS, mark.id, false).range(mark.from, mark.to)), true)
       } else if (effect.is(REMOVE_MARK)) {
         next = next.update({ filter: (_from, _to, value) => value.spec.id !== effect.value })
       } else if (effect.is(SET_ACTIVE_MARK)) {
         const ranges: ReturnType<Decoration['range']>[] = []
         next.between(0, transaction.newDoc.length, (from, to, value) => {
-          ranges.push(markOf(MARK_CLASS, String(value.spec.id), value.spec.severity as Mark['severity'], value.spec.id === effect.value).range(from, to))
+          ranges.push(markOf(MARK_CLASS, String(value.spec.id), value.spec.id === effect.value).range(from, to))
         })
         next = Decoration.set(ranges, true)
       }

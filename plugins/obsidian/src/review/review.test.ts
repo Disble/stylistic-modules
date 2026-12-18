@@ -25,16 +25,9 @@ describe('startReview', () => {
     expect(review.cards.map((card) => card.status)).toEqual(['pending', 'pending', 'not-applied'])
     expect(review.cards[2]?.failure).toEqual({ reason: 'not-found', message: NOT_FOUND_MESSAGE, stage: 'context' })
     expect(marks).toEqual([
-      { id: 'a', from: NOTE.indexOf('largo'), to: NOTE.indexOf('largo') + 5, severity: 'low' },
-      { id: 'b', from: NOTE.indexOf('tarde'), to: NOTE.indexOf('tarde') + 5, severity: 'low' }
+      { id: 'a', from: NOTE.indexOf('largo'), to: NOTE.indexOf('largo') + 5 },
+      { id: 'b', from: NOTE.indexOf('tarde'), to: NOTE.indexOf('tarde') + 5 }
     ])
-  })
-
-  it('gives each mark the severity of its card, and medium to a card without one', () => {
-    const { review } = startReview('doc-1', [change('a', 'El viaje fue largo', 'largo', 'extenso'), { ...change('b', 'Llegamos tarde a la estación', 'tarde', 'temprano'), severity: 'high' }], NOTE)
-    const saved = { ...review, cards: review.cards.map((card) => (card.id === 'a' ? { ...card, severity: undefined } : card)) }
-    const { marks } = restoreReview(saved, NOTE)
-    expect(marks.map((mark) => [mark.id, mark.severity])).toEqual([['a', 'medium'], ['b', 'high']])
   })
 
   it('keeps the severity the hub gave each suggestion', () => {
@@ -88,8 +81,8 @@ describe('restoreReview', () => {
     const moved = 'Una línea nueva al principio.\n\n' + NOTE
     const again = restoreReview(started, moved)
     expect(again.marks).toEqual([
-      { id: 'a', from: moved.indexOf('largo'), to: moved.indexOf('largo') + 5, severity: 'low' },
-      { id: 'b', from: moved.indexOf('tarde'), to: moved.indexOf('tarde') + 5, severity: 'low' }
+      { id: 'a', from: moved.indexOf('largo'), to: moved.indexOf('largo') + 5 },
+      { id: 'b', from: moved.indexOf('tarde'), to: moved.indexOf('tarde') + 5 }
     ])
   })
 })
@@ -131,8 +124,8 @@ describe('startSelectionReview', () => {
     expect(review.cards.map((card) => [card.id, card.status])).toEqual([['a', 'pending'], ['b', 'pending'], ['c', 'not-applied']])
     expect(review.cards[1]?.original).toBe('tarde')
     expect(marks).toEqual([
-      { id: 'a', from: NOTE.indexOf('largo'), to: NOTE.indexOf('largo') + 5, severity: 'low' },
-      { id: 'b', from: NOTE.indexOf('tarde'), to: NOTE.indexOf('tarde') + 5, severity: 'low' }
+      { id: 'a', from: NOTE.indexOf('largo'), to: NOTE.indexOf('largo') + 5 },
+      { id: 'b', from: NOTE.indexOf('tarde'), to: NOTE.indexOf('tarde') + 5 }
     ])
   })
 })

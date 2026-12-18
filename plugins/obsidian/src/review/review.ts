@@ -1,6 +1,6 @@
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import { PARAGRAPH_CHANGED_MESSAGE } from '@stylistic/design'
-import { place, severityOf, toCard, withCard } from './review.helpers'
+import { place, toCard, withCard } from './review.helpers'
 import type { Acceptance, Discarded, KeptCard, Placement, RemovedCard, Review, Selection } from './review.types'
 
 /** A new review of `text` from the hub's suggestions: it replaces any earlier review of the note. */
@@ -15,7 +15,7 @@ export function startReview(documentId: string, suggestions: ReadonlyArray<HubSu
  */
 export function startSelectionReview(documentId: string, suggestions: ReadonlyArray<HubSuggestion>, selection: Selection, kept: ReadonlyArray<KeptCard>): Placement {
   const { cards, marks } = place(suggestions.map(toCard), selection.text, selection.from)
-  const keptMarks = kept.map(({ card, range }) => ({ id: card.id, from: range.from, to: range.to, severity: severityOf(card) }))
+  const keptMarks = kept.map(({ card, range }) => ({ id: card.id, from: range.from, to: range.to }))
   return { review: { documentId, cards: [...kept.map(({ card }) => card), ...cards] }, marks: [...keptMarks, ...marks] }
 }
 
