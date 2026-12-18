@@ -35,8 +35,23 @@ Each mini module is a folder (`x/x.ts`, `x/x.constants.ts`, `x/x.helpers.ts`, `x
 carry the behaviour and are tested directly: `review` (card state changes), `filters`, `analysis`, `diagnostics`,
 `feedback`, `session` (ties the review of the open note to its editor), `store` and `reviewsFile` (the plugin's own files,
 `reviews.json` and `preferences.json`), `noteText`. Obsidian-facing adapters stay thin and untested: `pane`, `notes`,
-`editorMarks`, `editorSelection`, `closeReviewModal`, `settingsTab`, `main`. Every hub call goes through `hubAccess`
-(Obsidian's `requestUrl`, the only transport that reaches the hub). The scopes the module asks for are in
+`editorMarks`, `editorSelection`, `closeReviewModal`, `settingsTab`, `main`. Every hub call goes through `hubGuard`, which
+sends it with `hubAccess` (Obsidian's `requestUrl`, the only transport that reaches the hub).
+
+## How the plugin reaches the hub
+
+The address is a constant, `http://127.0.0.1:41732` (the literal loopback address, never `localhost`): nothing in the
+vault, `data.json` included, can change it, so a synced or shared vault cannot send the token or a note elsewhere.
+`data.json` is read only for `token`; any other key is ignored.
+
+Before a request carries the token, the hub proves its identity: `GET /hub-proof?module=stylistic-obsidian&nonce=<64
+lowercase hex characters, from 32 random bytes>` with no `Authorization` header must answer 200 `{"proof": hex}`, where
+`proof` is the lowercase hex HMAC-SHA256 keyed with the module token as UTF-8 text over the message `"hub-proof:" +
+nonce`, compared in constant time. The proof is checked at the first request after the plugin loads or the token
+changes, and again, with a fresh nonce, before every request that sends text (analysis start, feedback, diagnostics,
+preferences). A wrong, missing or failed proof sends nothing else and shows the usual "No se pudo conectar con el hub"
+message. When the hub has no AI provider and model chosen (`no_model`), the pane shows "Elige un proveedor de IA y un
+modelo en Stylistic Hub." instead of the hub's English text. The scopes the module asks for are in
 `stylisticModule.requires.scopes` of `package.json`: status, analyses, diagnostics, feedback, preferences.
 
 ## Checks

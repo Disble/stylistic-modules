@@ -8,7 +8,9 @@ import { createFailureReporter } from '../diagnostics/diagnostics'
 import { marksField } from '../editorMarks/editorMarks.constants'
 import { selectionWatcher } from '../editorSelection/editorSelection'
 import { MISSING_TOKEN_MESSAGE } from '../hubAccess/hubAccess.constants'
-import { hubFor, sendWithObsidian } from '../hubAccess/hubAccess'
+import { sendWithObsidian } from '../hubAccess/hubAccess'
+import { createHubAccess } from '../hubGuard/hubGuard'
+import { tokenFrom } from '../hubGuard/hubGuard.helpers'
 import type { RequestFn } from '../hubAccess/hubAccess.types'
 import { createFeedback } from '../feedback/feedback'
 import { createNotes } from '../notes/notes'
@@ -26,6 +28,8 @@ import { OPEN_PANE_COMMAND_ID } from './main.constants'
 export default class StylisticPlugin extends Plugin {
   /** Sends every hub request. */
   request: RequestFn = sendWithObsidian
+  /** Checks the hub's identity before any request leaves with the token or a note's text. */
+  private readonly access = createHubAccess((request) => this.request(request))
   private token = ''
   private profile: AnalysisProfileId = DEFAULT_PROFILE
   private store!: Store
@@ -96,12 +100,11 @@ export default class StylisticPlugin extends Plugin {
   }
 
   private async readToken(): Promise<string> {
-    const data = (await this.loadData()) as { token?: unknown } | null
-    return typeof data?.token === 'string' ? data.token.trim() : ''
+    return tokenFrom(await this.loadData())
   }
 
   private hub(): Hub | undefined {
-    return this.token ? hubFor(this.token, (request) => this.request(request)) : undefined
+    return this.token ? this.access.hubFor(this.token) : undefined
   }
 
   private analysisDeps(cancelled: () => boolean): AnalysisDeps | undefined {

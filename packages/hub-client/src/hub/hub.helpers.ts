@@ -14,10 +14,21 @@ export function isVersionAtLeast(version: string | undefined, minimum: string): 
 }
 
 /** An error that carries the HTTP status. */
-export function hubError(message: string, status?: number): HubError {
+export function hubError(message: string, status?: number, code?: string): HubError {
   const error: HubError = new Error(message)
   if (status !== undefined) error.status = status
+  if (code) error.code = code
   return error
+}
+
+/** The problem code a refusal carries, or nothing when the body has none. */
+export function problemCode(response: HttpResponse): string | undefined {
+  try {
+    const code = JSON.parse(response.body).code
+    return typeof code === 'string' && code ? code : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** The hub answers refusals as problem+json; `detail` carries the cause. */

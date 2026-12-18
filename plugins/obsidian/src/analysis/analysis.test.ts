@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Hub, HubAnalysis } from '@stylistic/hub-client'
 import { ANALYSIS_CANCELLED_MESSAGE, EMPTY_DOCUMENT_MESSAGE, HUB_NOT_READY_MESSAGE, NO_SUGGESTIONS_MESSAGE, buildCancelFailedMessage } from '@stylistic/design'
+import { UNREACHABLE } from '@stylistic/hub-client'
+import { HubNotProven } from '../hubNotProven/hubNotProven'
 import { analyseNote, resumeAnalysis } from './analysis'
+import { NO_MODEL_MESSAGE } from './analysis.constants'
 import type { AnalysisDeps } from './analysis.types'
 
 /** An analysis as the hub returns it, with the given chunks. */
@@ -34,6 +37,19 @@ describe('analyseNote', () => {
     const polled = await analyseNote(depsWith({ start: async () => analysis('running', []), poll: boom }), INPUT)
     expect(started).toMatchObject({ ok: false, message: expect.stringContaining('caído'), retry: { kind: 'analysis' } })
     expect(polled).toMatchObject({ ok: false, message: expect.stringContaining('caído'), retry: { kind: 'query', analysisId: 'an-1' } })
+  })
+
+  it('shows its own Spanish message, not the hub English text, when the hub has no model chosen', async () => {
+    const noModel = async (): Promise<HubAnalysis> => Promise.reject(Object.assign(new Error('Choose an AI provider and a model in the Stylistic Hub first.'), { status: 409, code: 'no_model' }))
+    const result = await analyseNote(depsWith({ start: noModel }), INPUT)
+    expect(result).toMatchObject({ ok: false, message: 'Elige un proveedor de IA y un modelo en Stylistic Hub.', retry: { kind: 'analysis' } })
+    expect(NO_MODEL_MESSAGE).toBe('Elige un proveedor de IA y un modelo en Stylistic Hub.')
+  })
+
+  it('says the hub cannot be reached, never that a token is invalid, when the identity proof fails at the start', async () => {
+    const result = await analyseNote(depsWith({ start: async () => Promise.reject(new HubNotProven()) }), INPUT)
+    expect(result).toMatchObject({ ok: false, message: expect.stringMatching(new RegExp(`^${UNREACHABLE}`)) })
+    expect(JSON.stringify(result)).not.toMatch(/token/i)
   })
 
   it('offers no retry when the note is empty or the hub is not ready', async () => {
