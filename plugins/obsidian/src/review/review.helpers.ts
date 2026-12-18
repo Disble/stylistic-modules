@@ -20,7 +20,7 @@ export function toCard(suggestion: HubSuggestion): Card {
 }
 
 /** The card's severity, or the default for a card saved without one. */
-export function severityOf(card: Card): Mark['severity'] {
+export function severityOf(card: Card): NonNullable<Card['severity']> {
   return card.severity ?? DEFAULT_SEVERITY
 }
 
@@ -38,7 +38,7 @@ export function place(cards: Card[], text: string, offset = 0): { cards: Card[];
       delete rest.original
       return { ...rest, status: 'not-applied', failure: { reason: outcome?.reason ?? 'not-found', message: outcome?.message ?? '', ...(outcome?.stage ? { stage: outcome.stage } : {}) } }
     }
-    marks.push({ id: card.id, from: offset + outcome.from, to: offset + outcome.to, severity: severityOf(card) })
+    marks.push({ id: card.id, from: offset + outcome.from, to: offset + outcome.to })
     return { ...card, original: text.slice(outcome.from, outcome.to) }
   })
   return { cards: placed, marks }

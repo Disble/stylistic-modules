@@ -1,23 +1,13 @@
-/* The highlight of a pending suggestion in the editor, coloured by its severity (approved mockup). */
+/* The highlight of a pending suggestion in the editor: one colour for every card (approved mockup, option 1). */
 .stylistic-mark {
+  background-color: #efe3f7;
+  border-bottom: 2px solid #8e4bb8;
   border-radius: 2px;
 }
 
-.stylistic-mark-high {
-  background-color: #ffc9c9;
-}
-
-.stylistic-mark-medium {
-  background-color: #ffe9a8;
-}
-
-.stylistic-mark-low {
-  background-color: #d6e8ff;
-}
-
-/* The highlight of the card picked in the pane, drawn as selected text (Word selects a card's text). */
+/* The highlight of the card picked in the pane: a stronger tint of the same colour. */
 .stylistic-mark.stylistic-mark-active {
-  background-color: var(--text-selection);
+  background-color: #d9bdf0;
 }
 
 /* The pane draws itself in a frame (see `pane.constants.ts`); these two rules only make the frame fill its leaf. */
