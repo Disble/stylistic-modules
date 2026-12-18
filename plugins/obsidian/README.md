@@ -34,9 +34,13 @@ that keeps the review, tracked changes and Word comments (and their switch), the
 Each mini module is a folder (`x/x.ts`, `x/x.constants.ts`, `x/x.helpers.ts`, `x/x.types.ts`, `x/x.test.ts`). Plain modules
 carry the behaviour and are tested directly: `review` (card state changes), `filters`, `analysis`, `diagnostics`,
 `feedback`, `session` (ties the review of the open note to its editor), `store` and `reviewsFile` (the plugin's own files,
-`reviews.json` and `preferences.json`), `noteText`. Obsidian-facing adapters stay thin and untested: `pane`, `notes`,
+`reviews.json` and `preferences.json`), `noteText`, `selfUpdate`. Obsidian-facing adapters stay thin and untested: `pane`, `notes`,
 `editorMarks`, `editorSelection`, `closeReviewModal`, `settingsTab`, `main`. Every hub call goes through `hubGuard`, which
 sends it with `hubAccess` (Obsidian's `requestUrl`, the only transport that reaches the hub).
+
+## Updates
+
+The hub installs a new version by rewriting `manifest.json`, `main.js` and `styles.css` in the plugin's folder, and Obsidian does not notice. `selfUpdate` listens to the vault's `raw` event, waits one second after the last change to those three files, and when the `version` in `manifest.json` differs from the running one it makes Obsidian read the manifest again and disables and enables the plugin for this session (not saved to the enabled list). If an analysis is running it waits for it to end. Changes to `data.json` and `reviews.json` are ignored.
 
 ## How the plugin reaches the hub
 
