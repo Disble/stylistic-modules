@@ -31,7 +31,7 @@ S5. Same behavior in Obsidian, Word and Word before 2024 (ES5, IE11).
 - [x] T1 | S1-S3, S5 | worker | Client and shared session: sources, activity, permission | commit: the one that adds this file
 - [x] T2 | S1-S5 | worker | Modern panel in Word and Obsidian | commit: 4a10ade
 - [x] T3 | S1-S5 | worker | Word before 2024 | commit: 508f519, 797a801
-- [ ] T4 | S1-S5 | verifier | Independent review, Edge at 280, 320 and 420 px, `ui-review` | commit: pending
+- [x] T4 | S1-S5 | verifier | Independent review, Edge at 280, 320 and 420 px, `ui-review` | commit: dc1e44a
 
 ## Log
 
@@ -39,3 +39,4 @@ L1. User: «recupera la sesión y continúa; pero estamos un poco escasos de tok
 L2. T1 2a6da34, 8f9c491. T2 4a10ade. T3 508f519, 797a801. Edge with synthetic data found that the draft vanished while the web search ran; fixed before the commit.
 L3. T4 first review stopped by a provider quota without a verdict. The user changed the verifier to claude-bridge/claude-opus-5-6 and asked to launch it again. Verdict on 797a801: permission holds; two blockers. Fixed test-first: the web-pending flag was one slot shared by all cards; "Ver original" threw in modern Word without `openBrowserWindow`; a failed new question brought back the previous prompt; RAE dates (day first) were read as month first; repeated source numbers; different button styles; one outdated sentence and nine corrupted test lines. Left as before this feature: each panel places the error message in its own spot.
 L4. Not proved: real Word, Trident and Obsidian, a real model, and what Word Online does with the link.
+L5. T4 focused recheck of dc1e44a: every finding closed, no regressions, no blockers. Minor and accepted: IE11 ignores `noopener`, so a page opened from the old fallback keeps `window.opener`. Suites run on 797a801: 1,952 passed; after the fixes the changed packages passed again in the worker run (core 129, hub-client 29, UI 632, Word 784, Obsidian 146, legacy 237). Local commits only, nothing published.
