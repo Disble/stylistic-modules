@@ -37,6 +37,8 @@ interface Harness {
   calls: string[]
   asked: Asked[]
   probes: { count: number }
+  /** While set, Word does not confirm a resolution until it settles. */
+  wordBusy?: Promise<void>
 }
 
 /** Lets the pending promises finish. */
@@ -45,7 +47,7 @@ function settle(): Promise<void> {
 }
 
 /** Mounts the real pane over a fake flow and a fake inquiry transport; resolves once it is ready. */
-function mount(available = true): Promise<Harness> {
+function mount(available: boolean | Promise<boolean> = true): Promise<Harness> {
   const root = document.createElement('div')
   document.body.appendChild(root)
   const h: Harness = { root: root, push: function () {}, select: function () {}, calls: [], asked: [], probes: { count: 0 } }
@@ -60,7 +62,7 @@ function mount(available = true): Promise<Harness> {
     discardFailed: function () { h.calls.push('discard'); return function () {} },
     retryQuery: recorded('retry'),
     cancel: recorded('cancel'),
-    resolve: function (id, action) { return recorded('resolve ' + id + ' ' + action)() },
+    resolve: function (id, action) { return recorded('resolve ' + id + ' ' + action)().then(function () { return h.wordBusy }) },
     reveal: recorded('reveal')
   }
   mountApp(root, {
@@ -187,6 +189,41 @@ describe('the entry on a card', () => {
       return settle()
     }).then(function () {
       expect(root.querySelectorAll('.card-inquire').length).toBe(1)
+    })
+  })
+
+  it('shows up late without disturbing the feedback being typed, and only on the cards still pending', () => {
+    let allow: (available: boolean) => void = function () {}
+    return mount(new Promise<boolean>(function (resolve) { allow = resolve })).then(function (h) {
+      h.wordBusy = new Promise<void>(function () {})
+      h.push(review(item('a'), item('b'), item('c'), item('d', 'accepted'), item('f', 'failed')))
+      one(h, '[data-suggestion-id="b"] .btn-primary').click()
+      one(h, '[data-suggestion-id="a"] .btn-icon').click()
+      const list = one(h, '.results')
+      const typed = one<HTMLTextAreaElement>(h, '[data-suggestion-id="a"] textarea')
+      typed.focus()
+      typed.value = 'Too dry'
+      typed.dispatchEvent(new Event('input'))
+      typed.setSelectionRange(4, 7, 'backward')
+      expect(h.root.querySelector('.card-inquire')).toBeNull()
+      expect(h.root.textContent).not.toContain('Consultar')
+      allow(true)
+      return settle().then(function () {
+        expect(document.activeElement === typed).toBe(true)
+        expect(one(h, '[data-suggestion-id="a"] textarea')).toBe(typed)
+        expect(one(h, '.results')).toBe(list)
+        expect([typed.selectionStart, typed.selectionEnd, typed.selectionDirection]).toEqual([4, 7, 'backward'])
+        typed.setRangeText('long')
+        typed.dispatchEvent(new Event('input'))
+        expect(h.root.querySelectorAll('.card-inquire').length).toBe(2)
+        expect(h.root.querySelectorAll('[data-suggestion-id="a"] .card-inquire, [data-suggestion-id="c"] .card-inquire').length).toBe(2)
+        open(h, 'a')
+        expect(texts(h, '.inquiry-detail .diff-original')).toEqual(['Original: a'])
+        press(h, 27)
+        expect(one<HTMLTextAreaElement>(h, '[data-suggestion-id="a"] textarea').value).toBe('Too long')
+        expect(h.root.querySelectorAll('.card-inquire').length).toBe(2)
+        expect(h.probes.count).toBe(1)
+      })
     })
   })
 })

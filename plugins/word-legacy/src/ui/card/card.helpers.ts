@@ -203,7 +203,7 @@ export function footerOf(view: CardView, handlers: CardHandlers): HTMLElement | 
 }
 
 /** The entry to the editorial questions, on a card that is still pending; also when Word tracks its change itself. */
-export function inquireRow(view: CardView, handlers: CardHandlers): HTMLElement | undefined {
+export function inquireRow(view: Pick<CardView, 'canInquire' | 'resolving' | 'item'>, handlers: Pick<CardHandlers, 'onInquire'>): HTMLElement | undefined {
   if (!view.canInquire || view.resolving || view.item.status !== 'marked') return undefined
   const row = el('div', 'card-inquire')
   row.appendChild(createButton({ label: INQUIRE_LABEL, variant: 'subtle', onClick: function () { handlers.onInquire(view.item.suggestion.id) } }))

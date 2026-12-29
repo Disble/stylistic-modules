@@ -2,6 +2,7 @@ import { inquiryExcerpt, InquirySession } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
 import type { Item } from '../../domain/item/item.types'
 import type { Suggestion } from '../../domain/suggestion/suggestion.types'
+import { inquireRow } from '../card/card.helpers'
 import { createInquiryPanel } from '../inquiry/inquiry'
 import type { InquiryEntry } from './inquiryActions.types'
 
@@ -21,6 +22,18 @@ export function entryOf(ctx: AppContext, item: Item, onBack: () => void): Inquir
   const entry = { suggestion: suggestion, panel: createInquiryPanel({ item: item, session: session, onBack: onBack, onLayout: ctx.render }) }
   entries.push(entry)
   return entry
+}
+
+/** Adds the entry to the pending cards on screen. The rest of the pane is left alone: the author may be typing in it. */
+export function addEntries(ctx: AppContext, onInquire: (id: string) => void): void {
+  const cards = ctx.root.querySelectorAll('.card')
+  for (let i = 0; i < cards.length; i++) {
+    const card = cards[i] as HTMLElement
+    const id = card.getAttribute('data-suggestion-id') as string
+    const item = itemWhere(ctx, function (suggestion) { return suggestion.id === id })
+    const row = item && inquireRow({ canInquire: true, resolving: !!ctx.s.resolving[id], item: item }, { onInquire: onInquire })
+    if (row) card.appendChild(row)
+  }
 }
 
 /** Puts the focus on the button that opened a card's questions. */

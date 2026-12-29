@@ -1,5 +1,5 @@
 import type { AppContext } from '../app/app.types'
-import { entryOf, focusEntry, itemWhere } from './inquiryActions.helpers'
+import { addEntries, entryOf, focusEntry, itemWhere } from './inquiryActions.helpers'
 import type { InquiryState } from './inquiryActions.types'
 
 /** The questions of a pane that has just been opened: none, and no entry until the hub allows it. */
@@ -12,7 +12,7 @@ export function detectInquiries(ctx: AppContext): void {
   ctx.env.inquiries.canInquire().then(function (available) {
     if (!available) return
     ctx.inquiry.available = true
-    if (ctx.s.current.phase === 'done' && ctx.s.view === 'main') ctx.render()
+    addEntries(ctx, function (id) { openInquiry(ctx, id) })
   })
 }
 
