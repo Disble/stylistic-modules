@@ -19,10 +19,17 @@ export {
   dismissResultsPanelToast,
   showResultsPanelStrip,
   dismissResultsPanelStrip,
+  refreshResultsPanelInquiries,
+  openResultsPanelInquiry,
+  editResultsPanelInquiry,
+  sendResultsPanelInquiry,
+  closeResultsPanelInquiry,
+  clearResultsPanelInquiryReturn,
 } from "./ResultsPanelStore";
 export type {
   ResultsCardGroup,
   ResultsPanelCardState,
+  ResultsPanelInquiry,
   ResultsPanelState,
 } from "./ResultsPanelStore.types";
 export {

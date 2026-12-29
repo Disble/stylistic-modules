@@ -14,6 +14,7 @@ pane; the note's file changes only when the author accepts one. Every text the a
 | Cards with category, severity, original and proposed text, and the hub's justification. Click a pending card to scroll to its highlight. | Result cards |
 | **Aceptar** / **Rechazar** (**Entendido** / **Ignorar** for a comment-only suggestion). | Same buttons |
 | The speech-bubble button of a pending card opens an optional comment. It is sent to the hub with the accept or reject (`POST /feedback`), only when the accept applied or the reject happened. | Feedback on a suggestion |
+| **Consultar** on a pending card asks the hub about that suggestion. See [Questions about a card](#questions-about-a-card). | Same button and panel |
 | Chips filter the cards by severity (Alta, Media, Baja) or outcome (Aceptadas, Rechazadas, No aplicadas); a chip shows only while it has cards. A new analysis goes back to **Todas**. | Summary chips |
 | **Descartar** on a card that could not be placed, and **Descartar todas** on the "No aplicadas" group. Both offer **Deshacer** for six seconds. | Discard and discard all |
 | When an analysis fails the pane shows the title, the cause and a retry button: **Reintentar análisis** sends the note again, **Reintentar consulta** only reads again the analysis the hub already holds. | Analysis error screen |
@@ -21,6 +22,24 @@ pane; the note's file changes only when the author accepts one. Every text the a
 | Renaming a note keeps its saved review. The note's name is sent to the hub with the analysis. | Document title |
 | **Revisión terminada** and **Cerrar revisión** once no card is pending: closing erases the cards of the note. | Close review |
 | Settings: analysis profile, correction instructions (kept by the hub) and the failure-reporting switch. | Settings |
+
+## Questions about a card
+
+A question never accepts, rejects or changes the suggestion, and never writes to the note.
+
+- **When it is offered.** Only on pending cards, and only after `GET /api/v1/inquiries/availability` answers
+  `{"available": true}`. That request carries no card or note text and calls no model. It runs when the pane loads a
+  review's cards and when the hub changes the token, not once per card. Any other answer, such as 401 or 404, leaves
+  **Consultar** hidden.
+- **What is sent.** Opening the panel sends nothing. The first question goes to `POST /api/v1/inquiries` with the card and
+  the text around it in the card's own context; each follow-up sends only the thread id and the new question.
+- **When it fails.** The draft stays editable and the author sends it again; there is no automatic retry. The panel shows
+  "No se pudo obtener la respuesta. Puedes volver a intentarlo.", also when the hub's identity proof fails, or "Selecciona
+  un modelo para las consultas en Stylistic Hub." when the hub answers `no_model`.
+- **How long it lasts.** Each card has one thread while its review stays in the pane and the card is pending. The plugin
+  keeps it in memory only: opening another note or reloading the plugin forgets it.
+
+Answers are plain text. There are no specialist sources and no editing of the suggestion from the panel yet.
 
 ## Left out on purpose
 
@@ -35,8 +54,9 @@ Each mini module is a folder (`x/x.ts`, `x/x.constants.ts`, `x/x.helpers.ts`, `x
 carry the behaviour and are tested directly: `review` (card state changes), `filters`, `analysis`, `diagnostics`,
 `feedback`, `session` (ties the review of the open note to its editor), `store` and `reviewsFile` (the plugin's own files,
 `reviews.json` and `preferences.json`), `noteText`, `selfUpdate`. Obsidian-facing adapters stay thin and untested: `pane`, `notes`,
-`editorMarks`, `editorSelection`, `closeReviewModal`, `settingsTab`, `main`. Every hub call goes through `hubGuard`, which
-sends it with `hubAccess` (Obsidian's `requestUrl`, the only transport that reaches the hub).
+`editorMarks`, `editorSelection`, `closeReviewModal`, `settingsTab`. `main` wires everything together; its test covers a
+token change, which checks again whether questions are available. Every hub call goes through `hubGuard`, which sends it
+with `hubAccess` (Obsidian's `requestUrl`, the only transport that reaches the hub).
 
 ## Updates
 
@@ -54,10 +74,11 @@ lowercase hex characters, from 32 random bytes>` with no `Authorization` header 
 `proof` is the lowercase hex HMAC-SHA256 keyed with the module token as UTF-8 text over the message `"hub-proof:" +
 nonce`, compared in constant time. The proof is checked at the first request after the plugin loads or the token
 changes, and again, with a fresh nonce, before every request that sends text (analysis start, feedback, diagnostics,
-preferences). A wrong, missing or failed proof sends nothing else and shows the usual "No se pudo conectar con el hub"
-message. When the hub has no AI provider and model chosen (`no_model`), the pane shows "Elige un proveedor de IA y un
-modelo en Stylistic Hub." instead of the hub's English text. The scopes the module asks for are in
-`stylisticModule.requires.scopes` of `package.json`: status, analyses, diagnostics, feedback, preferences.
+preferences, questions about a card). A wrong, missing or failed proof sends nothing else and, outside the questions
+panel, shows the usual "No se pudo conectar con el hub" message. When an analysis finds that the hub has no AI provider
+and model chosen (`no_model`), the pane shows "Elige un proveedor de IA y un modelo en Stylistic Hub." instead of the
+hub's English text. The scopes the module asks for are in
+`stylisticModule.requires.scopes` of `package.json`: status, analyses, diagnostics, feedback, preferences, inquiries.
 
 ## Checks
 

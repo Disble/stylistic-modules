@@ -1,3 +1,4 @@
+import type { InquiryEntryActions } from "../InquiryEntry";
 import type { ResultsPanelCardState } from "../../ResultsPanelStore";
 import type { useResultSuggestionCardStyles } from "./ResultSuggestionCard.styles";
 
@@ -21,6 +22,8 @@ export type CardStateClassSlots = Readonly<
 /** Props required to render one suggestion card in the results panel. */
 export type ResultSuggestionCardProps = Readonly<{
   card: ResultsPanelCardState;
+  /** The inquiry entry; left out while the hub takes no questions. */
+  inquiry?: InquiryEntryActions;
   onAccept: (cardId: string) => Promise<void>;
   onDiscard: (cardId: string) => void;
   onFeedbackCommentChange: (cardId: string, feedbackComment: string) => void;

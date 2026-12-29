@@ -108,6 +108,14 @@ describe("ResultsPanel sections", () => {
     expect(markup).toContain('data-suggestion-id="f"');
   });
 
+  it("offers Consultar on the cards that wait, and on none without the inquiry entry", () => {
+    const cards = [card("a", "active"), card("p", "processed"), card("f", "failed")];
+    const inquiry = { onOpen: vi.fn(), onReturned: vi.fn() };
+
+    expect(show(cards, { inquiry }).match(/data-action="inquire"/g)).toHaveLength(1);
+    expect(show(cards)).not.toContain('data-action="inquire"');
+  });
+
   it("shows the toast with its action over the list", () => {
     const markup = show([card("a", "active")], {
       toast: {

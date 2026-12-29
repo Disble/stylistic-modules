@@ -1,3 +1,4 @@
+import type { InquirySession } from "@stylistic/core";
 import type { ProfileStatus } from "../../domain/analysis/Analysis.types";
 import type { SuggestionApplicationFailure } from "../../domain/DocumentApplication.types";
 import type { Suggestion, SuggestionState } from "../../domain/suggestion/Suggestion.types";
@@ -49,10 +50,24 @@ type ResultsPanelStrip = Readonly<{
   isFolding: boolean;
 }>;
 
+/** The conversation on screen: what its session held after the last change. */
+export type ResultsPanelInquiry = Readonly<
+  Pick<InquirySession, "card" | "draft" | "pending" | "error" | "canSend"> & {
+    /** The answered questions in order; an `id` stays with its exchange as more are added. */
+    turns: readonly (InquirySession["turns"][number] & { id: number })[];
+  }
+>;
+
 /** Root Zustand state for the taskpane results panel. */
 export type ResultsPanelState = Readonly<{
   activeFilter: ResultsPanelFilter;
+  /** Whether the hub takes questions from this module; false until it says so. */
+  canInquire: boolean;
   cards: readonly ResultsPanelCardState[];
+  /** The conversation that fills the pane, while one is open. */
+  inquiry?: ResultsPanelInquiry;
+  /** The card whose conversation was just closed, until its entry takes the focus back. */
+  inquiryReturnCardId?: string;
   summaryText: string;
   toast?: ResultsPanelToast;
   strip?: ResultsPanelStrip;
@@ -63,6 +78,12 @@ export type ResultsPanelState = Readonly<{
 export type ResultsPanelContext = {
   deps?: ResultsPanelDeps;
   isSelection: boolean;
+  /** Which review the cards belong to, for a host whose pane follows several documents. */
+  review?: string;
+  /** The conversations of the cards the author asked about, by card id. */
+  inquiries: Map<string, InquirySession>;
+  /** The latest check of whether the hub takes questions; the answer of any other is ignored. */
+  inquiryCheck?: Promise<boolean>;
   summaryModel?: SuggestionProgressSummaryModel;
 };
 
@@ -86,6 +107,8 @@ export type RestoreResultsPanelOptions = Readonly<{
   chunkErrors?: readonly string[];
   /** Shows the "disable Track Changes" CTA; left untouched when omitted. */
   disableTrackChangesCtaVisible?: boolean;
+  /** Which review the entries belong to; drawing the same one again keeps its conversations. */
+  review?: string;
 }>;
 
 /** Where a card was when the author clicked, so an unconfirmed resolution can put it back. */

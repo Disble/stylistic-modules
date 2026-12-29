@@ -1,4 +1,4 @@
-export type { ResultsPanelDeps } from "./SuggestionCardRenderer.types";
+export type { ResultsPanelDeps, ResultsPanelInquiries } from "./SuggestionCardRenderer.types";
 export {
   buildApplyStatusMessage,
   renderResultsPanel,

@@ -36,3 +36,21 @@ Do not expose the entry point before the Hub and all three clients agree on the 
 Capture the question, the card and the fixed surrounding text (before/after) as values. Preserve the id, type, category, severity when known, context, anchor, justification and optional suggestedText. Empty suggestedText means delete; absence means no replacement. Preserve formatting markup. Map Obsidian proposed to suggestedText and keep its observed original separately when available. Do not copy UI state, document handles, failure details or prior model turns.
 
 The Hub owns the eventual wire schema. Define the route there first, then update the generated hub-contract snapshot and gate the shared client on supported Hub versions. Do not hand-edit generated declarations. Keep inquiry separate from feedback; check module permissions before rollout. Start with a response all three transports can read, including Obsidian requestUrl and legacy XHR. Do not assume browser streaming support.
+
+## Current checkpoint: plain questions, read-only
+
+All three plugins have the code to ask about a pending card and follow up. Tests use synthetic cards and fake transports; this checkpoint claims no proof in a real Word or Obsidian, and no publication.
+
+| Topic | Implemented |
+| --- | --- |
+| Entry | **Consultar**, on pending cards only. Hidden until the Hub confirms access. |
+| Access | Each manifest requests the `inquiries` scope. `GET /api/v1/inquiries/availability` must answer `available: true`; it carries no card text and calls no model. A refusal, an older Hub or a failed check keeps the entry hidden. |
+| Question | Opening the panel sends nothing. The first `POST /api/v1/inquiries` carries the card snapshot and its local excerpt; follow-ups carry only the thread id and the question. Answers are plain text. |
+| Failure | The draft stays editable and the author retries by hand. |
+| Thread | One per card within the current review, held in memory by the plugin. |
+| Review | Opening, asking and returning do not resolve the card or write to the document. |
+
+Still future, from the deliveries above:
+
+- Delivery 1: reopening a saved conversation after its review leaves the pane, specialist sources and citations, open-web authorization, compared alternatives, model choice, cancelling a question, and acceptance runs in each real host.
+- Delivery 2: any change to the pending suggestion, including save and restore.

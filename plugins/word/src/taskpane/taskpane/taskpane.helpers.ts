@@ -106,6 +106,10 @@ export function createTaskpaneComposition(): TaskpaneComposition {
     rejectSuggestion: (s, comment) => recordingResolver.rejectSuggestion(s, comment),
     discardSuggestions: (ids) => reviewLedgerRepository.discard(ids),
     reinstateSuggestions: (discarded) => reviewLedgerRepository.reinstate(discarded),
+    inquiries: {
+      canInquire: () => hub.canInquire(),
+      inquire: (request) => hub.inquire(request),
+    },
   };
 
   const bootstrapRuntime: TaskpaneBootstrapRuntime = {

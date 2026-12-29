@@ -1,8 +1,10 @@
 import {
   acceptResultsPanelSuggestion,
+  clearResultsPanelInquiryReturn,
   discardResultsPanelFailures,
   discardResultsPanelSuggestion,
   navigateResultsPanelSuggestion,
+  openResultsPanelInquiry,
   rejectResultsPanelSuggestion,
   setResultsPanelFeedbackComment,
   setResultsPanelFilter,
@@ -16,6 +18,7 @@ import {
 import { useHostTasksSlow } from "../../HostTaskQueue";
 import { buildResultsPanelSections } from "./ResultsPanel.helpers";
 import { useResultsPanelStyles } from "./ResultsPanel.styles";
+import type { InquiryEntryActions } from "../InquiryEntry";
 import type { ResultsPanelClasses } from "./ResultsPanel.types";
 
 /** React hook for the results-panel store, derived selectors, and interaction commands. */
@@ -36,6 +39,14 @@ export function useResultsPanel() {
   const counts = computeResultsPanelChipCounts(state.cards);
   const visibleCards = selectResultsPanelVisibleCards(state.cards, state.activeFilter);
 
+  const inquiry: InquiryEntryActions | undefined = state.canInquire
+    ? {
+        returningCardId: state.inquiryReturnCardId,
+        onOpen: openResultsPanelInquiry,
+        onReturned: clearResultsPanelInquiryReturn,
+      }
+    : undefined;
+
   return {
     activeFilter: state.activeFilter,
     acceptSuggestion: acceptResultsPanelSuggestion,
@@ -44,6 +55,7 @@ export function useResultsPanel() {
     counts,
     discardFailures: discardResultsPanelFailures,
     discardSuggestion: discardResultsPanelSuggestion,
+    inquiry,
     isWordSlow,
     navigateToSuggestion: navigateResultsPanelSuggestion,
     rejectSuggestion: rejectResultsPanelSuggestion,

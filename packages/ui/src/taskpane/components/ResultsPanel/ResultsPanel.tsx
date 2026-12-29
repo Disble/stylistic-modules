@@ -22,6 +22,7 @@ export function ResultsPanel(): React.JSX.Element | null {
     counts,
     discardFailures,
     discardSuggestion,
+    inquiry,
     isWordSlow,
     navigateToSuggestion,
     rejectSuggestion,
@@ -105,6 +106,7 @@ export function ResultsPanel(): React.JSX.Element | null {
               {section.cards.map((card) => (
                 <ResultSuggestionCard
                   card={card}
+                  inquiry={inquiry}
                   key={card.suggestion.id}
                   onAccept={acceptSuggestion}
                   onDiscard={discardSuggestion}

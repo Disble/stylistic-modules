@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { UserCorrectionPreferencesError, getTaskpaneShellState, resetTaskpaneShellState } from '@stylistic/ui'
-import type { Hub } from '@stylistic/hub-client'
+import type { HttpRequest, Hub } from '@stylistic/hub-client'
+import { createHubAccess } from '../hubGuard/hubGuard'
+import { expectedProof } from '../hubGuard/hubGuard.helpers'
 import type { Card } from '../review/review.types'
 import type { Session, SessionState } from '../session/session.types'
 import { createPaneActions } from './paneActions'
@@ -65,6 +67,51 @@ describe('what the cards do', () => {
     expect(await actions.deps.discardSuggestions(['a', 'b'])).toEqual([])
     await actions.deps.reinstateSuggestions([])
     expect(calls).toEqual([['discard', ['a', 'b']], ['undoDiscard']])
+  })
+})
+
+describe('the questions about a card', () => {
+  /** A first question about an invented card. */
+  const question = { question: '¿Por qué?', card: { id: 'a', type: 'comment-only', category: 'estilo', context: 'c', anchor: 'a', justification: 'j' }, surrounding: { before: '', after: '' } } as const
+
+  /** The plugin's guarded hub client over a fake transport that proves itself only when told to. */
+  function guardedHub(isGenuine: boolean) {
+    const seen: string[] = []
+    const send = async (request: HttpRequest) => {
+      const url = new URL(request.url)
+      seen.push(`${request.method} ${url.pathname}`)
+      const proof = isGenuine ? await expectedProof('token', url.searchParams.get('nonce') ?? '') : 'no'
+      const body = url.pathname === '/hub-proof' ? { proof } : url.pathname.endsWith('/availability') ? { available: true } : { threadId: 't', answer: 'Sí.' }
+      return { status: 200, body: JSON.stringify(body) }
+    }
+    return { hub: createHubAccess(send).hubFor('token'), seen }
+  }
+
+  it('checks access and asks through the guarded client, which proves the hub before the text leaves', async () => {
+    const { hub, seen } = guardedHub(true)
+    const { inquiries } = setup({}, hub).actions.deps
+    expect(await inquiries?.canInquire()).toBe(true)
+    expect(await inquiries?.inquire(question)).toEqual({ threadId: 't', answer: 'Sí.' })
+    expect(seen).toEqual(['GET /hub-proof', 'GET /api/v1/inquiries/availability', 'GET /hub-proof', 'POST /api/v1/inquiries'])
+  })
+
+  it('offers nothing and sends nothing to a hub that does not prove itself, or without a token', async () => {
+    const { hub, seen } = guardedHub(false)
+    const unproven = setup({}, hub).actions.deps.inquiries
+    expect(await unproven?.canInquire()).toBe(false)
+    await expect(unproven?.inquire(question)).rejects.toThrow()
+    expect(new Set(seen)).toEqual(new Set(['GET /hub-proof']))
+
+    const tokenless = setup({}, null).actions.deps.inquiries
+    expect(await tokenless?.canInquire()).toBe(false)
+    await expect(tokenless?.inquire(question)).rejects.toThrow()
+  })
+
+  it('asks about the card of the review itself, with its own proposal and located text', () => {
+    const own = { ...card('a', 'pending'), original: 'Á' }
+    const { actions } = setup({ review: { documentId: 'd', cards: [own] } })
+    expect(actions.deps.inquiries?.cardOf?.('a')).toBe(own)
+    expect(actions.deps.inquiries?.cardOf?.('z')).toBeUndefined()
   })
 })
 

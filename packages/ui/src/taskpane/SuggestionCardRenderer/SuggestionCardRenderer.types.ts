@@ -1,9 +1,19 @@
+import type { AskInquiry, InquiryCard } from "@stylistic/core";
 import type { DiscardedLedgerEntry } from "../../domain/review/ReviewLedger";
 import type {
   Suggestion,
   SuggestionNavigationResult,
 } from "../../domain/suggestion/Suggestion.types";
 import type { SuggestionResolutionMediatorResult } from "../../domain/suggestion/SuggestionResolutionWorkflow";
+
+/** What a host needs to let the author ask about a pending card without resolving it. */
+export type ResultsPanelInquiries = {
+  /** Whether the hub takes questions from this module now; asking it spends no model call. */
+  canInquire: () => Promise<boolean>;
+  inquire: AskInquiry;
+  /** The host's own card, when it holds more than the suggestion shows; undefined when it is gone. */
+  cardOf?: (cardId: string) => (InquiryCard & { proposed?: string }) | undefined;
+};
 
 /** Business-layer capabilities needed to render and interact with cards. */
 export type ResultsPanelDeps = {
@@ -22,4 +32,6 @@ export type ResultsPanelDeps = {
   ) => Promise<readonly DiscardedLedgerEntry[]>;
   /** Puts back what `discardSuggestions` removed, unchanged, when the author undoes the discard. */
   reinstateSuggestions: (discarded: readonly DiscardedLedgerEntry[]) => Promise<void>;
+  /** Questions about a pending card; a host without them never offers the entry. */
+  inquiries?: ResultsPanelInquiries;
 };

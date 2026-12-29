@@ -18,7 +18,12 @@ export function createPaneActions({ session, hub, store, profile, setProfile }: 
       acceptSuggestion: async (target, comment) => (await session.accept(target.id, comment), resolutionOf(cardOf(target.id), 'accept')),
       rejectSuggestion: async (target, comment) => (await session.reject(target.id, comment), resolutionOf(cardOf(target.id), 'reject')),
       discardSuggestions: async (ids) => (await session.discard(ids), []),
-      reinstateSuggestions: () => session.undoDiscard()
+      reinstateSuggestions: () => session.undoDiscard(),
+      inquiries: {
+        canInquire: async () => (await hub()?.canInquire()) ?? false,
+        inquire: async (request) => hubOrRefuse().inquire(request),
+        cardOf
+      }
     },
     app: {
       onAnalyze: () => session.analyse(),

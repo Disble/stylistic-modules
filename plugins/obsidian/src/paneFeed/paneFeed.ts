@@ -65,7 +65,7 @@ export function createPaneFeed({ session, deps, noteTitle }: PaneFeedDeps): Pane
   /** Shows the review's cards; the panel is only replaced when it does not already show them. */
   function publishResults(state: SessionState, analysisEnded: boolean): void {
     const plan = resultsPlanOf(state, getResultsPanelState().cards, { ended: analysisEnded, reviewBefore })
-    if (plan.replace === 'restore') restoreResultsPanel(toLedgerEntries(state.review?.cards ?? []), deps)
+    if (plan.replace === 'restore') restoreResultsPanel(toLedgerEntries(state.review?.cards ?? []), deps, { review: state.review?.documentId })
     if (plan.replace === 'reset') resetResultsPanelState()
     if (plan.hidden) hideResultsPanel()
     else revealResultsPanel()

@@ -1,3 +1,4 @@
+import { inquiryExcerpt, InquirySession } from "@stylistic/core";
 import { buildDiscardToastMessage, UNDO_DISCARD_LABEL } from "@stylistic/design";
 import type { ProfileStatus } from "../../domain/analysis/Analysis.types";
 import type { ApplySuggestionsResult } from "../../domain/DocumentApplication.types";
@@ -6,7 +7,6 @@ import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
 import { enqueueHostTask, whenHostTasksIdle } from "../HostTaskQueue";
 import type { ResultsPanelFilter } from "../ResultsPanelFilters";
 import {
-  buildSuggestionProgressSummaryText,
   createSuggestionProgressSummaryModel,
   createSuggestionProgressSummaryModelFromLedger,
 } from "../SuggestionProgressSummary";
@@ -21,17 +21,22 @@ import {
   useResultsPanelStore,
 } from "./ResultsPanelStore.constants";
 import {
+  checkInquiryAccess,
   clearStripTimer,
   clearToastTimer,
   createCardsFromLedger,
   createInitialCards,
+  findInquirableCard,
+  findOpenInquiry,
   findResultsPanelCard,
   getNavigationNote,
   resolveResultsPanelSuggestion,
   restoreDiscardedCards,
   shiftFailedCounts,
-  sortCards,
+  showResultsPanelCards,
+  syncOpenInquiry,
   updateResultsPanelCards,
+  viewInquiry,
 } from "./ResultsPanelStore.helpers";
 import type {
   ResultsPanelState,
@@ -53,19 +58,10 @@ export function setResultsPanelData(
   deps: ResultsPanelDeps
 ): void {
   const summaryModel = createSuggestionProgressSummaryModel(suggestions, result, chunkErrors);
-  const cards = createInitialCards(suggestions, result.failedSuggestions);
 
-  RESULTS_PANEL_SESSION.context = { deps, isSelection, summaryModel };
-  clearToastTimer();
-  clearStripTimer();
-  useResultsPanelStore.setState(
-    {
-      activeFilter: "all",
-      cards: sortCards(cards),
-      summaryText: buildSuggestionProgressSummaryText(summaryModel, isSelection),
-      visible: true,
-    },
-    true
+  showResultsPanelCards(
+    { deps, isSelection, summaryModel },
+    createInitialCards(suggestions, result.failedSuggestions)
   );
 
   setTaskpaneDisableTrackChangesCtaVisible(
@@ -94,17 +90,9 @@ export function restoreResultsPanel(
     options.chunkErrors ?? []
   );
 
-  RESULTS_PANEL_SESSION.context = { deps, isSelection, summaryModel };
-  clearToastTimer();
-  clearStripTimer();
-  useResultsPanelStore.setState(
-    {
-      activeFilter: "all",
-      cards: sortCards(createCardsFromLedger(entries)),
-      summaryText: buildSuggestionProgressSummaryText(summaryModel, isSelection),
-      visible: true,
-    },
-    true
+  showResultsPanelCards(
+    { deps, isSelection, review: options.review, summaryModel },
+    createCardsFromLedger(entries)
   );
 
   if (options.disableTrackChangesCtaVisible !== undefined) {
@@ -114,7 +102,7 @@ export function restoreResultsPanel(
 
 /** Clears the panel back to its initial hidden state. */
 export function resetResultsPanelState(): void {
-  RESULTS_PANEL_SESSION.context = { isSelection: false };
+  RESULTS_PANEL_SESSION.context = { inquiries: new Map(), isSelection: false };
   clearToastTimer();
   clearStripTimer();
   useResultsPanelStore.setState(INITIAL_RESULTS_PANEL_STATE, true);
@@ -246,6 +234,64 @@ export async function acceptResultsPanelSuggestion(cardId: string): Promise<void
 /** Handles a reject action while preserving legacy workflow semantics. */
 export async function rejectResultsPanelSuggestion(cardId: string): Promise<void> {
   await resolveResultsPanelSuggestion(cardId, "reject");
+}
+
+/** Asks again whether the hub takes questions, when the host starts using another hub token. */
+export function refreshResultsPanelInquiries(): void {
+  void checkInquiryAccess();
+}
+
+/** Opens the conversation of a card that waits for the author, where it was left; asks nothing. */
+export function openResultsPanelInquiry(cardId: string): void {
+  const { context } = RESULTS_PANEL_SESSION;
+  const suggestion = findInquirableCard(cardId)?.suggestion;
+  const host = context.deps?.inquiries;
+  if (!suggestion || !host) {
+    return;
+  }
+  const source = host.cardOf ? host.cardOf(cardId) : suggestion;
+  if (!source) {
+    return;
+  }
+  const session =
+    context.inquiries.get(cardId) ??
+    new InquirySession(source, inquiryExcerpt(source), (request) => host.inquire(request));
+  context.inquiries.set(cardId, session);
+  useResultsPanelStore.setState({ inquiry: viewInquiry(session) });
+}
+
+/** Keeps what the author writes in the open conversation. */
+export function editResultsPanelInquiry(draft: string): void {
+  const session = findOpenInquiry();
+  if (session) {
+    session.edit(draft);
+    syncOpenInquiry(session);
+  }
+}
+
+/** Sends the written question. A failure leaves it in place for the author to send again. */
+export async function sendResultsPanelInquiry(): Promise<void> {
+  const session = findOpenInquiry();
+  const sent = session?.send();
+  if (!session || !sent) {
+    return;
+  }
+  syncOpenInquiry(session);
+  await sent;
+  syncOpenInquiry(session);
+}
+
+/** Leaves the open conversation and says which card the author goes back to. */
+export function closeResultsPanelInquiry(): void {
+  useResultsPanelStore.setState(({ inquiry }) => ({
+    inquiry: undefined,
+    inquiryReturnCardId: inquiry?.card.id,
+  }));
+}
+
+/** The author is back on the card, so nothing else takes the focus. */
+export function clearResultsPanelInquiryReturn(): void {
+  useResultsPanelStore.setState({ inquiryReturnCardId: undefined });
 }
 
 /**

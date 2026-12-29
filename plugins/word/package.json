@@ -115,7 +115,8 @@
         "analyses",
         "feedback",
         "preferences",
-        "diagnostics"
+        "diagnostics",
+        "inquiries"
       ]
     }
   }

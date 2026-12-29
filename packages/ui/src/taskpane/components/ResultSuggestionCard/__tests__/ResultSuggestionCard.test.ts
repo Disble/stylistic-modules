@@ -13,6 +13,7 @@ vi.mock("../ResultSuggestionCard.styles", async () => {
 
 import type { ResultsPanelCardState } from "../../../ResultsPanelStore";
 import { ResultSuggestionCard } from "../ResultSuggestionCard";
+import { InquiryEntry, type InquiryEntryActions } from "../../InquiryEntry";
 
 /** Builds a pending, track-change card; any field can be overridden. */
 function makeCard(overrides: Partial<ResultsPanelCardState> = {}): ResultsPanelCardState {
@@ -40,7 +41,7 @@ function makeCard(overrides: Partial<ResultsPanelCardState> = {}): ResultsPanelC
 }
 
 /** Renders the card with spy callbacks and returns the tree and the spies. */
-function render(card: ResultsPanelCardState) {
+function render(card: ResultsPanelCardState, inquiry?: InquiryEntryActions) {
   const handlers = {
     onAccept: vi.fn().mockResolvedValue(undefined),
     onDiscard: vi.fn(),
@@ -49,7 +50,7 @@ function render(card: ResultsPanelCardState) {
     onReject: vi.fn().mockResolvedValue(undefined),
     onToggleFeedback: vi.fn(),
   };
-  const view = ResultSuggestionCard({ card, ...handlers }) as AnyElement;
+  const view = ResultSuggestionCard({ card, inquiry, ...handlers }) as AnyElement;
   return { view, ...handlers };
 }
 
@@ -118,6 +119,33 @@ describe("ResultSuggestionCard", () => {
     expect(textarea.props.value).toBe("Ya");
     expect(getByTestId(view, "card-feedback-toggle").props["aria-label"]).toBe("Cerrar feedback");
     expect(onFeedbackCommentChange).toHaveBeenCalledWith("s1", "Ya lo vi");
+  });
+
+  it("offers the inquiry only to a card that waits, and only when the hub takes questions", () => {
+    const inquiry = { onOpen: vi.fn(), onReturned: vi.fn() };
+    const entriesOf = (view: AnyElement) =>
+      findElements(view, (element) => element.type === InquiryEntry);
+
+    expect(entriesOf(render(makeCard(), inquiry).view)[0].props).toEqual({
+      cardId: "s1",
+      ...inquiry,
+    });
+    expect(entriesOf(render(makeCard()).view)).toHaveLength(0);
+    expect(entriesOf(render(makeCard({ hideActions: true }), inquiry).view)).toHaveLength(0);
+  });
+
+  it("keeps the feedback field in its place when the inquiry entry appears late", () => {
+    const card = makeCard({ feedbackOpen: true, feedbackComment: "A medias" });
+    const placeOf = (view: AnyElement) => {
+      const [footer] = findElements(view, (element) => element.props.className === "footer");
+      return footer.props.children.findIndex(
+        (child: AnyElement | null) => child?.props["data-testid"] === "card-feedback-textarea"
+      );
+    };
+    const late = render(card, { onOpen: vi.fn(), onReturned: vi.fn() }).view;
+
+    expect(placeOf(late)).toBe(placeOf(render(card).view));
+    expect(getByTestId(late, "card-feedback-textarea").props.value).toBe("A medias");
   });
 
   it("keeps the feedback closed by default", () => {

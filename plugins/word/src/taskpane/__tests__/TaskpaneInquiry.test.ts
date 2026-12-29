@@ -1,0 +1,137 @@
+/* global RequestInit */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ReviewLedger } from "@stylistic/ui";
+import {
+  createOffice,
+  createTaskpaneDocument,
+  getTaskpaneMocks,
+  makeSuggestion,
+  resetTaskpaneHarness,
+  teardownTaskpaneHarness,
+} from "./TaskpaneTestHelper";
+import { flushTaskpaneWork, importTaskpaneRuntime } from "./TaskpaneRuntimeTestHelper";
+
+/** Address the fake hub serves the pane from. */
+const HUB_ORIGIN = "https://hub.test:41730";
+
+/** Answers a request as the hub does: a status and a JSON body. */
+function reply(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status });
+}
+
+describe("taskpane inquiry wiring", () => {
+  const mocks = getTaskpaneMocks();
+  const fetchStub = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
+
+  beforeEach(() => {
+    resetTaskpaneHarness();
+    for (const method of ["log", "warn", "error"] as const) {
+      vi.spyOn(console, method).mockImplementation(() => {});
+    }
+    const officeHarness = createOffice();
+    vi.stubGlobal("fetch", fetchStub);
+    vi.stubGlobal("location", { origin: HUB_ORIGIN });
+    (globalThis as any).document = createTaskpaneDocument();
+    (globalThis as any).Office = officeHarness.office;
+    (globalThis as any).triggerReady = officeHarness.triggerReady;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    teardownTaskpaneHarness();
+  });
+
+  /** Opens the pane on a document whose saved review has two pending suggestions. */
+  async function openTaskpane() {
+    const review = ReviewLedger.empty().recordAnalysis({
+      analysisId: "a1",
+      isSelection: false,
+      recordedAt: "2026-12-08T09:00:00.000Z",
+      suggestions: [makeSuggestion({ id: "s-1" }), makeSuggestion({ id: "s-2" })],
+      failures: [],
+    });
+    mocks.ledgerLoad.mockResolvedValue({ status: "loaded", snapshot: review.toSnapshot() });
+    mocks.getPendingSuggestionIds.mockResolvedValue(new Set(["s-1", "s-2"]));
+    await importTaskpaneRuntime();
+    (globalThis as any).triggerReady({ host: "Word" });
+    await flushTaskpaneWork(40);
+    return import("@stylistic/ui");
+  }
+
+  /** The requests the pane sent to the inquiry routes. */
+  function inquiryRequests() {
+    return fetchStub.mock.calls.flatMap(([url, init]) =>
+      url.includes("/inquiries")
+        ? {
+            url,
+            method: init.method,
+            token: (init.headers as Record<string, string>).Authorization,
+            body: init.body === undefined ? undefined : JSON.parse(init.body as string),
+          }
+        : []
+    );
+  }
+
+  it("asks the hub about a pending card with the pane's token, and leaves the review as it was", async () => {
+    fetchStub.mockImplementation(async (url) =>
+      url.endsWith("/availability")
+        ? reply(200, { available: true })
+        : reply(200, { threadId: "t-1", answer: "Porque se repite." })
+    );
+    const ui = await openTaskpane();
+    expect(ui.getResultsPanelState().canInquire).toBe(true);
+    const { cards } = ui.getResultsPanelState();
+
+    ui.openResultsPanelInquiry("s-1");
+    ui.editResultsPanelInquiry("¿Por qué?");
+    await ui.sendResultsPanelInquiry();
+
+    expect(ui.getResultsPanelState().inquiry?.turns).toMatchObject([
+      { question: "¿Por qué?", answer: "Porque se repite." },
+    ]);
+    ui.closeResultsPanelInquiry();
+    expect(inquiryRequests()).toEqual([
+      {
+        url: `${HUB_ORIGIN}/api/v1/inquiries/availability`,
+        method: "GET",
+        token: "Bearer hub-token-de-prueba",
+        body: undefined,
+      },
+      {
+        url: `${HUB_ORIGIN}/api/v1/inquiries`,
+        method: "POST",
+        token: "Bearer hub-token-de-prueba",
+        body: {
+          question: "¿Por qué?",
+          card: makeSuggestion({ id: "s-1" }),
+          surrounding: { before: "Contexto con ", after: "." },
+        },
+      },
+    ]);
+    expect(ui.getResultsPanelState().cards).toBe(cards);
+    for (const untouched of [
+      mocks.acceptSuggestion,
+      mocks.rejectSuggestion,
+      mocks.navigateToText,
+      mocks.feedbackSendFeedback,
+      mocks.ledgerSave,
+    ]) {
+      expect(untouched).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([401, 404])("offers no inquiry when the hub answers %i", async (status) => {
+    fetchStub.mockImplementation(async () => reply(status, { detail: "no" }));
+
+    const ui = await openTaskpane();
+    ui.openResultsPanelInquiry("s-1");
+
+    expect(ui.getResultsPanelState().visible).toBe(true);
+    expect(ui.getResultsPanelState().canInquire).toBe(false);
+    expect(ui.getResultsPanelState().inquiry).toBeUndefined();
+    expect(inquiryRequests()).toHaveLength(1);
+  });
+});

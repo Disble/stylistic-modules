@@ -4,6 +4,7 @@ import type { ResultsPanelSession, ResultsPanelState } from "./ResultsPanelStore
 /** Initial hidden state for the taskpane results panel store. */
 export const INITIAL_RESULTS_PANEL_STATE: ResultsPanelState = {
   activeFilter: "all",
+  canInquire: false,
   cards: [],
   summaryText: "",
   visible: false,
@@ -23,7 +24,7 @@ export const useResultsPanelStore = create<ResultsPanelState>()(() => INITIAL_RE
 
 /** Mutable bookkeeping the panel actions share: current context, toast and strip timers and counters. */
 export const RESULTS_PANEL_SESSION: ResultsPanelSession = {
-  context: { isSelection: false },
+  context: { inquiries: new Map(), isSelection: false },
   toastTimer: undefined,
   toastCounter: 0,
   stripTimer: undefined,

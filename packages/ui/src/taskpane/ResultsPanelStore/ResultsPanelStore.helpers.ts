@@ -1,3 +1,4 @@
+import type { InquirySession } from "@stylistic/core";
 import {
   NAVIGATION_NOTE,
   RESOLUTION_NOTES,
@@ -33,6 +34,7 @@ import type {
   ResultsCardGroup,
   ResultsPanelCardState,
   ResultsPanelContext,
+  ResultsPanelInquiry,
 } from "./ResultsPanelStore.types";
 
 /** Builds the cards of a fresh analysis: failed applies are inert, the rest await the author. */
@@ -240,6 +242,89 @@ export function clearStripTimer(): void {
   if (RESULTS_PANEL_SESSION.stripTimer !== undefined) {
     clearTimeout(RESULTS_PANEL_SESSION.stripTimer);
     RESULTS_PANEL_SESSION.stripTimer = undefined;
+  }
+}
+
+/** Whether the card still waits for the author's decision. */
+function isAwaitingAuthor(card: ResultsPanelCardState): boolean {
+  return !card.hideActions && !card.isResolving;
+}
+
+/**
+ * Replaces the panel with the cards of a review. Drawing the same review again keeps
+ * the conversations of the cards that still wait; those of any other are forgotten.
+ */
+export function showResultsPanelCards(
+  context: Omit<ResultsPanelContext, "inquiries"> &
+    Required<Pick<ResultsPanelContext, "summaryModel">>,
+  cards: readonly ResultsPanelCardState[]
+): void {
+  const previous = RESULTS_PANEL_SESSION.context;
+  const inquiries: ResultsPanelContext["inquiries"] = new Map();
+  if (previous.review === context.review) {
+    for (const card of cards) {
+      const session = previous.inquiries.get(card.suggestion.id);
+      if (session && isAwaitingAuthor(card)) {
+        inquiries.set(card.suggestion.id, session);
+      }
+    }
+  }
+  const { inquiry } = useResultsPanelStore.getState();
+
+  RESULTS_PANEL_SESSION.context = { ...context, inquiries };
+  clearToastTimer();
+  clearStripTimer();
+  useResultsPanelStore.setState(
+    {
+      activeFilter: "all",
+      canInquire: false,
+      cards: sortCards(cards),
+      inquiry: inquiry && inquiries.has(inquiry.card.id) ? inquiry : undefined,
+      summaryText: buildSuggestionProgressSummaryText(context.summaryModel, context.isSelection),
+      visible: true,
+    },
+    true
+  );
+  void checkInquiryAccess();
+}
+
+/** Offers questions only once the hub the host uses now says it takes them. */
+export async function checkInquiryAccess(): Promise<void> {
+  const { context } = RESULTS_PANEL_SESSION;
+  const check = context.deps?.inquiries?.canInquire();
+  context.inquiryCheck = check;
+  useResultsPanelStore.setState({ canInquire: false });
+  const isAvailable = await check?.catch(() => false);
+  if (isAvailable && RESULTS_PANEL_SESSION.context.inquiryCheck === check) {
+    useResultsPanelStore.setState({ canInquire: true });
+  }
+}
+
+/** Finds the card the author can ask about now, or undefined when questions are not offered for it. */
+export function findInquirableCard(cardId: string): ResultsPanelCardState | undefined {
+  const card = findResultsPanelCard(cardId);
+  return useResultsPanelStore.getState().canInquire && card && isAwaitingAuthor(card)
+    ? card
+    : undefined;
+}
+
+/** The session behind the conversation on screen, if one is open. */
+export function findOpenInquiry(): InquirySession | undefined {
+  const { inquiry } = useResultsPanelStore.getState();
+  return inquiry && RESULTS_PANEL_SESSION.context.inquiries.get(inquiry.card.id);
+}
+
+/** Copies what a session holds, so the pane sees each change as a new value. */
+export function viewInquiry(session: InquirySession): ResultsPanelInquiry {
+  const { card, draft, pending, error, canSend } = session;
+  const turns = session.turns.map((turn, id) => ({ ...turn, id }));
+  return { card, draft, pending, error, canSend, turns };
+}
+
+/** Shows what the session holds now, unless the pane left its conversation meanwhile. */
+export function syncOpenInquiry(session: InquirySession): void {
+  if (findOpenInquiry() === session) {
+    useResultsPanelStore.setState({ inquiry: viewInquiry(session) });
   }
 }
 

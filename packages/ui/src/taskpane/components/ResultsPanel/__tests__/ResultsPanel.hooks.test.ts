@@ -14,6 +14,8 @@ const stores = vi.hoisted(() => ({
     setResultsPanelFeedbackComment: vi.fn(),
     setResultsPanelFilter: vi.fn(),
     toggleResultsPanelFeedback: vi.fn(),
+    openResultsPanelInquiry: vi.fn(),
+    clearResultsPanelInquiryReturn: vi.fn(),
   },
 }));
 
@@ -116,6 +118,18 @@ describe("useResultsPanel", () => {
     stores.queue = { isWordSlow: true };
 
     expect(useResultsPanel().isWordSlow).toBe(true);
+  });
+
+  it("offers the inquiry entry only while the hub takes questions", () => {
+    expect(useResultsPanel().inquiry).toBeUndefined();
+
+    stores.panel = { ...stores.panel, canInquire: true, inquiryReturnCardId: "a" };
+
+    expect(useResultsPanel().inquiry).toEqual({
+      returningCardId: "a",
+      onOpen: stores.commands.openResultsPanelInquiry,
+      onReturned: stores.commands.clearResultsPanelInquiryReturn,
+    });
   });
 
   it("hands out the store commands for the card and chip actions", () => {

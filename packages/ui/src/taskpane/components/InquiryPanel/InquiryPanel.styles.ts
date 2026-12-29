@@ -1,0 +1,92 @@
+import { makeStyles, tokens } from "@fluentui/react-components";
+
+/** Creates Griffel classes for the full-pane inquiry. */
+export const useInquiryPanelStyles = makeStyles({
+  root: {
+    display: "flex",
+    flexDirection: "column",
+    flex: 1,
+    minHeight: 0,
+  },
+  header: {
+    display: "grid",
+    gridTemplateColumns: "32px 1fr 32px",
+    alignItems: "center",
+    flexShrink: 0,
+    paddingBottom: tokens.spacingVerticalS,
+    borderBottomWidth: "1px",
+    borderBottomStyle: "solid",
+    borderBottomColor: tokens.colorNeutralStroke2,
+  },
+  title: {
+    margin: 0,
+    textAlign: "center",
+    fontSize: tokens.fontSizeBase400,
+    lineHeight: tokens.lineHeightBase400,
+    fontWeight: tokens.fontWeightSemibold,
+    color: tokens.colorNeutralForeground1,
+  },
+  conversation: {
+    display: "flex",
+    flexDirection: "column",
+    rowGap: tokens.spacingVerticalL,
+    // Reach the pane's side edges so the scrollbar sits at the edge (matches #app-body).
+    marginLeft: "-16px",
+    marginRight: "-16px",
+    paddingTop: tokens.spacingVerticalM,
+    paddingRight: "16px",
+    paddingBottom: tokens.spacingVerticalM,
+    paddingLeft: "16px",
+    flex: 1,
+    minHeight: 0,
+    overflowX: "hidden",
+    overflowY: "auto",
+    color: tokens.colorNeutralForeground1,
+  },
+  exchange: {
+    display: "flex",
+    flexDirection: "column",
+    flexShrink: 0,
+    rowGap: tokens.spacingVerticalM,
+    overflowWrap: "anywhere",
+    whiteSpace: "pre-wrap",
+  },
+  question: {
+    alignSelf: "flex-end",
+    maxWidth: "88%",
+    margin: 0,
+    paddingTop: tokens.spacingVerticalS,
+    paddingRight: tokens.spacingHorizontalM,
+    paddingBottom: tokens.spacingVerticalS,
+    paddingLeft: tokens.spacingHorizontalM,
+    borderTopLeftRadius: tokens.borderRadiusXLarge,
+    borderTopRightRadius: tokens.borderRadiusXLarge,
+    borderBottomRightRadius: tokens.borderRadiusXLarge,
+    borderBottomLeftRadius: tokens.borderRadiusXLarge,
+    backgroundColor: tokens.colorBrandBackground2,
+  },
+  answer: {
+    margin: 0,
+  },
+  hint: {
+    margin: 0,
+    color: tokens.colorNeutralForeground2,
+  },
+  composer: {
+    display: "flex",
+    flexDirection: "column",
+    flexShrink: 0,
+    rowGap: tokens.spacingVerticalS,
+    paddingTop: tokens.spacingVerticalM,
+    paddingBottom: tokens.spacingVerticalM,
+    borderTopWidth: "1px",
+    borderTopStyle: "solid",
+    borderTopColor: tokens.colorNeutralStroke2,
+  },
+  error: {
+    color: tokens.colorPaletteRedForeground1,
+  },
+  send: {
+    alignSelf: "flex-end",
+  },
+});

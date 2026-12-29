@@ -10,7 +10,7 @@ const stores = vi.hoisted(() => ({
     progress: { visible: false },
   } as Record<string, unknown>,
   view: { view: "main" },
-  results: { visible: false, cards: [] as unknown[] },
+  results: { visible: false, cards: [] as unknown[] } as Record<string, unknown>,
   setTaskpaneView: vi.fn(),
 }));
 
@@ -94,6 +94,18 @@ describe("useApp", () => {
 
     expect(result.current.isReviewFinished).toBe(true);
     expect(result.current.isIdle).toBe(false);
+  });
+
+  it("gives the pane to an open inquiry, but never over a running analysis", () => {
+    stores.results = { visible: true, cards: [], inquiry: {} };
+    expect(renderHook(() => useApp()).result.current.isInquiryOpen).toBe(true);
+
+    stores.shell = { ...stores.shell, isAnalyzeLoading: true };
+    expect(renderHook(() => useApp()).result.current.isInquiryOpen).toBe(false);
+
+    stores.shell = { ...stores.shell, isAnalyzeLoading: false };
+    stores.results = { visible: true, cards: [] };
+    expect(renderHook(() => useApp()).result.current.isInquiryOpen).toBe(false);
   });
 
   it("opens and closes the settings view through the view store", () => {

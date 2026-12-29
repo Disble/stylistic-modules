@@ -3,6 +3,7 @@ import { AnalysisErrorState } from "../AnalysisErrorState";
 import { AnalysisProgressHero } from "../AnalysisProgressHero";
 import { AnalyzeSection } from "../AnalyzeSection";
 import { HeroEmptyState } from "../HeroEmptyState";
+import { InquiryPanel } from "../InquiryPanel";
 import { ResultsPanel } from "../ResultsPanel";
 import { ReviewRestoringSkeleton } from "../ReviewRestoringSkeleton";
 import { SelectionPreview, useSelectionPreview } from "../SelectionPreview";
@@ -22,6 +23,8 @@ import { useApp, useAppClasses } from "./App.hooks";
  * - `isHeroProgress` → `AnalysisProgressHero` while analyzing, with or without earlier cards
  * - `isHeroError` → `AnalysisErrorState` when an analysis attempt failed
  * - otherwise → analyze CTA + results list
+ *
+ * An open inquiry about one of the results takes the whole pane until the author returns.
  *
  * Preserves the legacy `#app-body` DOM anchor so `taskpane.css` can keep owning the
  * outer flex layout (height chain + padding) without a port through Griffel.
@@ -43,6 +46,7 @@ export function App({
     shellState,
     viewState,
     idleStatusMessage,
+    isInquiryOpen,
     isReviewFinished,
     surface,
     handleOpenSettings,
@@ -62,6 +66,14 @@ export function App({
           renderWordCommentsSection={renderWordCommentsSection}
           savePreferences={savePreferences}
         />
+      </main>
+    );
+  }
+
+  if (isInquiryOpen) {
+    return (
+      <main id="app-body">
+        <InquiryPanel />
       </main>
     );
   }

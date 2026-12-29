@@ -29,6 +29,7 @@ import {
   FEEDBACK_COPY,
   NAVIGATE_ARIA_LABEL,
 } from "@stylistic/design";
+import { InquiryEntry } from "../InquiryEntry";
 import { STATUS_ICON_LABEL } from "./ResultSuggestionCard.constants";
 import { getFailedSuggestionCopy, getFailureDetail } from "./ResultSuggestionCard.helpers";
 import type { CardVisualState, ResultSuggestionCardProps } from "./ResultSuggestionCard.types";
@@ -37,6 +38,7 @@ import { useResultSuggestionCard } from "./ResultSuggestionCard.hooks";
 /** Renders one suggestion card with Fluent UI v9 components. */
 export function ResultSuggestionCard({
   card,
+  inquiry,
   onAccept,
   onDiscard,
   onFeedbackCommentChange,
@@ -201,6 +203,8 @@ export function ResultSuggestionCard({
           value={card.feedbackComment}
         />
       ) : null}
+
+      {inquiry ? <InquiryEntry cardId={card.suggestion.id} {...inquiry} /> : null}
     </div>
   );
 

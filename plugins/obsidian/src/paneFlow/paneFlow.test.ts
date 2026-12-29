@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Hub } from '@stylistic/hub-client'
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import {
   acceptResultsPanelSuggestion,
   clearTaskpaneAsyncAnalysisSession,
+  closeResultsPanelInquiry,
   discardResultsPanelSuggestion,
+  editResultsPanelInquiry,
   getResultsPanelState,
+  openResultsPanelInquiry,
   resetResultsPanelState,
   resetTaskpaneShellState,
+  sendResultsPanelInquiry,
   setSelectionPreviewSnapshot,
   useResultsPanelStore
 } from '@stylistic/ui'
@@ -25,12 +30,15 @@ function change(id: string, context: string, anchor: string, suggestedText: stri
 }
 
 /** The pane over the real session, feed and actions, with a note, a store and a hub that are in memory. */
-function pane(suggestions: HubSuggestion[]) {
+function pane(suggestions: HubSuggestion[], hub?: Partial<Hub>) {
   let text = TEXT
   const marks: Mark[] = []
   const saved: { review?: Review } = {}
+  let path = 'a.md'
   const note: NoteHandle = {
-    path: 'a.md',
+    get path() {
+      return path
+    },
     title: 'a',
     text: () => text,
     selection: () => undefined,
@@ -53,9 +61,16 @@ function pane(suggestions: HubSuggestion[]) {
     hasToken: () => true
   } as unknown as SessionPorts
   const session = createSession(ports)
-  const actions = createPaneActions({ session, hub: () => undefined, store: { saveProfile: async () => undefined, saveReportFailures: async () => undefined, loadReportFailures: async () => true }, profile: () => 'general', setProfile: () => undefined })
+  const actions = createPaneActions({ session, hub: () => hub as Hub | undefined, store: { saveProfile: async () => undefined, saveReportFailures: async () => undefined, loadReportFailures: async () => true }, profile: () => 'general', setProfile: () => undefined })
   createPaneFeed({ session, deps: actions.deps, noteTitle: () => note.title }).start()
-  return { session, ports, text: () => text, saved }
+  /** Shows another note, with its own review and text. */
+  const showNote = async (next: { path: string; review: Review; text: string }): Promise<void> => {
+    path = next.path
+    text = next.text
+    saved.review = next.review
+    await session.restore()
+  }
+  return { session, ports, text: () => text, type: (typed: string) => void (text = typed), saved, showNote }
 }
 
 beforeEach(() => {
@@ -97,6 +112,56 @@ describe('the pane over the real session', () => {
     toast?.action?.run()
     await vi.waitFor(() => expect(saved.review?.cards.map((card) => card.id)).toEqual(['a', 'z']))
     expect(getResultsPanelState().cards.map((card) => card.suggestion.id).sort()).toEqual(['a', 'z'])
+  })
+
+  describe('an inquiry', () => {
+    /** Two suggestions of the note, and a hub that takes questions and records them. */
+    const suggestions = [change('a', 'Ellas llego tarde.', 'llego', 'llegaron'), change('b', 'Marta nadie dijo nada.', 'Marta nadie', '')]
+    const answering = () => {
+      const inquire = vi.fn<Hub['inquire']>(async () => ({ threadId: 't', answer: 'Sí.' }))
+      return { canInquire: async () => true, inquire }
+    }
+
+    /** Analyses the note and waits until the hub said that it takes questions. */
+    async function analysed(hub: Partial<Hub>) {
+      const shown = pane(suggestions, hub)
+      await shown.session.analyse()
+      await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(true))
+      return shown
+    }
+
+    it('sends the note card with its empty proposal, and changes neither the note nor the review', async () => {
+      const hub = answering()
+      const { saved, text, ports } = await analysed(hub)
+      const before = structuredClone(saved.review)
+      openResultsPanelInquiry('b')
+      editResultsPanelInquiry('¿Por qué?')
+      await sendResultsPanelInquiry()
+      closeResultsPanelInquiry()
+      expect(hub.inquire).toHaveBeenCalledWith({
+        question: '¿Por qué?',
+        card: { id: 'b', type: 'track-change', category: 'estilo', severity: 'low', context: 'Marta nadie dijo nada.', anchor: 'Marta nadie', original: 'Marta nadie', suggestedText: '', justification: 'Mejora el texto.' },
+        surrounding: { before: '', after: ' dijo nada.' }
+      })
+      expect(text()).toBe(TEXT)
+      expect(saved.review).toEqual(before)
+      expect(ports.feedback).not.toHaveBeenCalled()
+    })
+
+    it('stays open when an edit of the note takes another card out, and forgets it on another note', async () => {
+      const { session, type, showNote } = await analysed(answering())
+      openResultsPanelInquiry('a')
+      editResultsPanelInquiry('A medias')
+      type('Ellas llego tarde.\n')
+      await session.restore()
+      await vi.waitFor(() => expect(getResultsPanelState().cards.find((card) => card.suggestion.id === 'b')?.isFailed).toBe(true))
+      expect(getResultsPanelState().inquiry?.draft).toBe('A medias')
+
+      const other: Review = { documentId: 'doc-2', cards: [{ id: 'a', category: 'estilo', type: 'track-change', context: 'Otra nota.', anchor: 'Otra', proposed: 'La otra', justification: 'j', status: 'pending' }] }
+      await showNote({ path: 'b.md', review: other, text: 'Otra nota.\n' })
+      await vi.waitFor(() => expect(getResultsPanelState().cards).toHaveLength(1))
+      expect(getResultsPanelState().inquiry).toBeUndefined()
+    })
   })
 
   it('closes the review, which empties the pane', async () => {
