@@ -107,6 +107,17 @@ describe('the questions about a card', () => {
     await expect(tokenless?.inquire(question)).rejects.toThrow()
   })
 
+  it('opens an original source in the system browser from the host window', () => {
+    const open = vi.fn()
+    vi.stubGlobal('window', { open })
+    try {
+      setup().actions.deps.inquiries?.openExternal?.('https://example.org/a')
+      expect(open).toHaveBeenCalledWith('https://example.org/a', '_blank', 'noopener,noreferrer')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('asks about the card of the review itself, with its own proposal and located text', () => {
     const own = { ...card('a', 'pending'), original: 'Á' }
     const { actions } = setup({ review: { documentId: 'd', cards: [own] } })

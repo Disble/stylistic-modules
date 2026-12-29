@@ -123,6 +123,91 @@ describe("taskpane inquiry wiring", () => {
     }
   });
 
+  it("opens sources in the system browser and repeats the question with web permission", async () => {
+    const openBrowserWindow = vi.fn();
+    (globalThis as any).Office.context = { ui: { openBrowserWindow } };
+    fetchStub.mockImplementation(async (url, init) => {
+      if (url.endsWith("/availability")) {
+        return reply(200, { available: true });
+      }
+      const body = JSON.parse(init.body as string) as { allowWeb?: true };
+      if (body.allowWeb) {
+        return reply(200, {
+          threadId: "t-1",
+          answer: "Con la web [1].",
+          sources: [
+            {
+              number: 1,
+              title: "Página sintética",
+              url: "http://example.org/page",
+              kind: "web",
+            },
+          ],
+          activity: [{ tool: "search_web", query: "dato", outcome: "ok", durationMs: 8 }],
+        });
+      }
+      return reply(200, {
+        threadId: "t-1",
+        answer: "Razón [1].",
+        sources: [
+          {
+            number: 1,
+            title: "Manual sintético",
+            url: "https://example.org/manual",
+            kind: "specialist",
+          },
+        ],
+        activity: [{ tool: "search_rae", query: "palabra", outcome: "ok", durationMs: 5 }],
+        webSuggested: true,
+      });
+    });
+    const ui = await openTaskpane();
+    ui.openResultsPanelInquiry("s-1");
+    ui.editResultsPanelInquiry("¿Por qué?");
+    await ui.sendResultsPanelInquiry();
+
+    expect(ui.getResultsPanelState().inquiry).toMatchObject({
+      canAllowWeb: true,
+      turns: [
+        {
+          sources: [{ title: "Manual sintético", kind: "specialist" }],
+          activity: [{ tool: "search_rae", query: "palabra" }],
+          webSuggested: true,
+        },
+      ],
+    });
+    ui.openResultsPanelSource("https://example.org/manual");
+    ui.openResultsPanelSource("javascript:alert(1)");
+    expect(openBrowserWindow.mock.calls).toEqual([["https://example.org/manual"]]);
+
+    ui.editResultsPanelInquiry(" borrador ");
+    const allowed = ui.allowResultsPanelInquiryWeb();
+    expect(ui.getResultsPanelState().inquiry).toMatchObject({
+      pending: true,
+      draft: " borrador ",
+    });
+    await allowed;
+
+    expect(ui.getResultsPanelState().inquiry).toMatchObject({
+      draft: " borrador ",
+      turns: [{ webAllowed: false }, { answer: "Con la web [1].", webAllowed: true }],
+    });
+    const sentBodies: unknown[] = [];
+    for (const request of inquiryRequests()) {
+      if (request.method === "POST") {
+        sentBodies.push(request.body);
+      }
+    }
+    expect(sentBodies).toEqual([
+      {
+        question: "¿Por qué?",
+        card: makeSuggestion({ id: "s-1" }),
+        surrounding: { before: "Contexto con ", after: "." },
+      },
+      { threadId: "t-1", question: "¿Por qué?", allowWeb: true },
+    ]);
+  });
+
   it.each([401, 404])("offers no inquiry when the hub answers %i", async (status) => {
     fetchStub.mockImplementation(async () => reply(status, { detail: "no" }));
 

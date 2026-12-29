@@ -37,20 +37,25 @@ Capture the question, the card and the fixed surrounding text (before/after) as 
 
 The Hub owns the eventual wire schema. Define the route there first, then update the generated hub-contract snapshot and gate the shared client on supported Hub versions. Do not hand-edit generated declarations. Keep inquiry separate from feedback; check module permissions before rollout. Start with a response all three transports can read, including Obsidian requestUrl and legacy XHR. Do not assume browser streaming support.
 
-## Current checkpoint: plain questions, read-only
+## Current checkpoint: questions with sources, activity and web permission
 
-All three plugins have the code to ask about a pending card and follow up. Tests use synthetic cards and fake transports; this checkpoint claims no proof in a real Word or Obsidian, and no publication.
+All three plugins have the code to ask about a pending card and follow up. Modern Word and Obsidian show citations, sources, activity and the web prompt; Word before 2024 keeps plain questions until its panel is updated. Tests use synthetic cards and fake transports; this checkpoint claims no proof in a real Word or Obsidian, and no publication.
 
 | Topic | Implemented |
 | --- | --- |
 | Entry | **Consultar**, on pending cards only. Hidden until the Hub confirms access. |
 | Access | Each manifest requests the `inquiries` scope. `GET /api/v1/inquiries/availability` must answer `available: true`; it carries no card text and calls no model. A refusal, an older Hub or a failed check keeps the entry hidden. |
-| Question | Opening the panel sends nothing. The first `POST /api/v1/inquiries` carries the card snapshot and its local excerpt; follow-ups carry only the thread id and the question. Answers are plain text. |
+| Question | Opening the panel sends nothing. The first `POST /api/v1/inquiries` carries the card snapshot and its local excerpt; follow-ups carry only the thread id and the question. Answers stay plain text: no Markdown or HTML from the Hub is rendered. |
+| Citations and sources | Each turn carries optional numbered sources. A `[n]` with a matching source is a button named **Ver fuente N: <title>**; activating it opens that turn's **Fuentes (N)** list, which starts collapsed, and moves focus to the source. Each source shows its number, title, kind (**Fuente especializada** or **Página web**), consultation date when present, and **Ver original**. Only `http` and `https` links open, in the system browser through the host's own window. A `[n]` without a matching source stays plain text. |
+| Activity | Each turn carries optional tool activity. **Actividad (N)** starts collapsed and lists one line per tool from the shared `inquiryActivityLabel`; a failed tool says "No se pudo completar: ..." in the text, not by color alone. |
+| Web permission | When the last reply has `webSuggested: true`, the panel asks **¿Quieres que busque en la web?** with **Buscar en la web**, **No buscar**, and the note that the permission covers only this question and the search is sent to Exa. **Buscar en la web** checks current access like sending and repeats the same question with `{threadId, question, allowWeb: true}` in the same thread; the draft stays untouched and the panel shows the usual waiting state. **No buscar** only hides the prompt and sends nothing. Permission is never stored as a preference. Asking something else hides the prompt; after a failed search the prompt is offered again. The allowed turn shows "Permitiste buscar en la web para esta pregunta." instead of repeating the question. |
+| What reaches Exa | Only after the author permits it, the Hub offers the web search tool backed by Exa's hosted MCP endpoint. Only the search query leaves the computer to Exa; the client sends no card or excerpt again, the query is kept general (at most 300 characters, never long passages of the manuscript), and found URLs are not fetched. Without permission the web tool is not offered and no request reaches Exa. |
 | Failure | The draft stays editable and the author retries by hand. |
 | Thread | One per card within the current review, held in memory by the plugin. |
 | Review | Opening, asking and returning do not resolve the card or write to the document. |
+| Older Hub | A reply without `sources`, `activity` or `webSuggested` shows the turn as before; an older Hub never receives `allowWeb`. |
 
 Still future, from the deliveries above:
 
-- Delivery 1: reopening a saved conversation after its review leaves the pane, specialist sources and citations, open-web authorization, compared alternatives, model choice, cancelling a question, and acceptance runs in each real host.
+- Delivery 1: reopening a saved conversation after its review leaves the pane, compared alternatives, model choice, cancelling a question, and acceptance runs in each real host.
 - Delivery 2: any change to the pending suggestion, including save and restore.

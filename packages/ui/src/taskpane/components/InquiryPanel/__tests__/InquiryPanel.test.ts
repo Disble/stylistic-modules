@@ -1,13 +1,8 @@
 import type { AskInquiry } from "@stylistic/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  findByTestId,
-  findElements,
-  getByTestId,
-  type AnyElement,
-} from "../../../__tests__/ElementTreeTestHelper";
-import { flushPromises, renderHook } from "../../../__tests__/HookRuntimeTestHelper";
-import { deferred, makeSuggestion } from "../../../__tests__/TaskpaneTestHelper";
+import { findByTestId, findElements, getByTestId } from "../../../__tests__/ElementTreeTestHelper";
+import { flushPromises } from "../../../__tests__/HookRuntimeTestHelper";
+import { deferred } from "../../../__tests__/TaskpaneTestHelper";
 
 // The real store and its actions; only the React subscription is replaced by a plain read.
 vi.mock("../../../ResultsPanelStore", async (importOriginal) => {
@@ -25,72 +20,8 @@ import {
   openResultsPanelInquiry,
   refreshResultsPanelInquiries,
   resetResultsPanelState,
-  restoreResultsPanel,
 } from "../../../ResultsPanelStore";
-import type { ResultsPanelDeps } from "../../../SuggestionCardRenderer";
-import { InquiryReference } from "../../InquiryReference";
-import { InquiryPanel } from "../InquiryPanel";
-
-/** Shows a review with one pending card and opens its inquiry over the given transport. */
-async function open(
-  inquire: AskInquiry,
-  canInquire: () => Promise<boolean> = () => Promise.resolve(true)
-): Promise<void> {
-  const inquiries = { canInquire, inquire };
-  restoreResultsPanel(
-    [
-      {
-        analysisId: "analysis-1",
-        recordedAt: "2026-12-09T10:00:00.000Z",
-        isSelection: false,
-        suggestion: makeSuggestion({ id: "a" }),
-        review: { kind: "pending" },
-      },
-    ],
-    { inquiries } as unknown as ResultsPanelDeps
-  );
-  await flushPromises();
-  openResultsPanelInquiry("a");
-}
-
-/** Renders the panel as the store is now. */
-function render() {
-  return renderHook(() => InquiryPanel() as AnyElement).result;
-}
-
-/** The reference to the card inside a rendered panel. */
-function referenceOf(tree: AnyElement): AnyElement {
-  const [reference] = findElements(tree, (element) => element.type === InquiryReference);
-  return reference;
-}
-
-/** Writes a question in the panel. */
-function write(question: string): void {
-  getByTestId(render().current, "inquiry-question").props.onChange({}, { value: question });
-}
-
-/** Presses a key in the question field and says whether the browser's own action was stopped. */
-function press(key: string, shiftKey = false): boolean {
-  const preventDefault = vi.fn();
-  getByTestId(render().current, "inquiry-question").props.onKeyDown({
-    key,
-    shiftKey,
-    preventDefault,
-  });
-  return preventDefault.mock.calls.length > 0;
-}
-
-/** Writes a question, sends it with Enter and waits for the hub's answer. */
-async function ask(question: string): Promise<void> {
-  write(question);
-  press("Enter");
-  await flushPromises();
-}
-
-/** The text of every part with the given test id. */
-function textsOf(testId: string): unknown[] {
-  return findByTestId(render().current, testId).map((element) => element.props.children);
-}
+import { ask, open, press, referenceOf, render, textsOf, write } from "./InquiryPanelTestHelper";
 
 describe("InquiryPanel", () => {
   beforeEach(() => {

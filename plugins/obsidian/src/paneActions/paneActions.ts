@@ -22,7 +22,10 @@ export function createPaneActions({ session, hub, store, profile, setProfile }: 
       inquiries: {
         canInquire: async () => (await hub()?.canInquire()) ?? false,
         inquire: async (request) => hubOrRefuse().inquire(request),
-        cardOf
+        cardOf,
+        openExternal: (url) => {
+          window.open(url, '_blank', 'noopener,noreferrer')
+        }
       }
     },
     app: {

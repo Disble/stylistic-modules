@@ -1,9 +1,9 @@
-/** Ref callback that puts the author in a field as soon as it appears. */
-export function focusOnMount(element: HTMLElement | null): void {
-  element?.focus();
-}
+import type { InquiryPanelSelection } from "./InquiryPanel.types";
 
-/** Ref callback that brings a new part of the conversation into view, from its start when it does not fit. */
-export function revealOnMount(element: HTMLElement | null): void {
-  element?.scrollIntoView({ block: "nearest" });
+/** The source number chosen for a turn, when the selection belongs to it. */
+export function selectedSourceNumber(
+  selection: InquiryPanelSelection | undefined,
+  turnId: number
+): number | undefined {
+  return selection?.turnId === turnId ? selection.number : undefined;
 }

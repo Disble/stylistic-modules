@@ -6,6 +6,7 @@ export const useInquiryPanelStyles = makeStyles({
     display: "flex",
     flexDirection: "column",
     flex: 1,
+    minWidth: 0,
     minHeight: 0,
   },
   header: {
@@ -38,16 +39,18 @@ export const useInquiryPanelStyles = makeStyles({
     paddingBottom: tokens.spacingVerticalM,
     paddingLeft: "16px",
     flex: 1,
+    minWidth: 0,
     minHeight: 0,
     overflowX: "hidden",
     overflowY: "auto",
     color: tokens.colorNeutralForeground1,
   },
-  exchange: {
+  waiting: {
     display: "flex",
     flexDirection: "column",
     flexShrink: 0,
     rowGap: tokens.spacingVerticalM,
+    minWidth: 0,
     overflowWrap: "anywhere",
     whiteSpace: "pre-wrap",
   },
@@ -65,8 +68,21 @@ export const useInquiryPanelStyles = makeStyles({
     borderBottomLeftRadius: tokens.borderRadiusXLarge,
     backgroundColor: tokens.colorBrandBackground2,
   },
-  answer: {
+  permission: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    rowGap: tokens.spacingVerticalS,
+    width: "100%",
+    minWidth: 0,
+  },
+  permissionActions: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: tokens.spacingHorizontalS,
+  },
+  note: {
     margin: 0,
+    color: tokens.colorNeutralForeground2,
   },
   hint: {
     margin: 0,

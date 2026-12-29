@@ -109,6 +109,9 @@ export function createTaskpaneComposition(): TaskpaneComposition {
     inquiries: {
       canInquire: () => hub.canInquire(),
       inquire: (request) => hub.inquire(request),
+      openExternal: (url) => {
+        Office.context.ui.openBrowserWindow(url);
+      },
     },
   };
 

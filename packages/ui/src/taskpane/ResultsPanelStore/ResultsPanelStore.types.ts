@@ -52,7 +52,12 @@ type ResultsPanelStrip = Readonly<{
 
 /** The conversation on screen: what its session held after the last change. */
 export type ResultsPanelInquiry = Readonly<
-  Pick<InquirySession, "card" | "draft" | "pending" | "error" | "canSend"> & {
+  Pick<InquirySession, "card" | "draft" | "pending" | "error"> & {
+    canSend: boolean;
+    /** Whether the last answer suggested the web and current access still allows asking. */
+    canAllowWeb: boolean;
+    /** The pending answer repeats the last question because the author allowed the web. */
+    pendingWeb: boolean;
     /** The answered questions in order; an `id` stays with its exchange as more are added. */
     turns: readonly (InquirySession["turns"][number] & { id: number })[];
   }
@@ -86,6 +91,8 @@ export type ResultsPanelContext = {
   inquiries: Map<string, InquirySession>;
   /** The latest check of whether the hub takes questions; the answer of any other is ignored. */
   inquiryCheck?: Promise<boolean>;
+  /** The session waiting on a permitted web search, so its pending state does not show the draft as sent. */
+  pendingWeb?: InquirySession;
   summaryModel?: SuggestionProgressSummaryModel;
 };
 

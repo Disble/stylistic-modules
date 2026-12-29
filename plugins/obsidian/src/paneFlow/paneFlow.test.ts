@@ -3,6 +3,7 @@ import type { Hub } from '@stylistic/hub-client'
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import {
   acceptResultsPanelSuggestion,
+  allowResultsPanelInquiryWeb,
   clearTaskpaneAsyncAnalysisSession,
   closeResultsPanelInquiry,
   discardResultsPanelSuggestion,
@@ -146,6 +147,41 @@ describe('the pane over the real session', () => {
       expect(text()).toBe(TEXT)
       expect(saved.review).toEqual(before)
       expect(ports.feedback).not.toHaveBeenCalled()
+    })
+
+    it('repeats the question with web permission when the author allows it, keeping the draft and the note', async () => {
+      const inquire = vi
+        .fn<Hub['inquire']>()
+        .mockResolvedValueOnce({
+          threadId: 't',
+          answer: 'Razón [1].',
+          sources: [{ number: 1, title: 'Manual sintético', url: 'https://example.org/1', kind: 'specialist' }],
+          activity: [{ tool: 'search_rae', query: 'palabra', outcome: 'ok', durationMs: 5 }],
+          webSuggested: true
+        })
+        .mockResolvedValueOnce({
+          threadId: 't',
+          answer: 'Con la web [1].',
+          sources: [{ number: 1, title: 'Página sintética', url: 'http://example.org/2', kind: 'web' }]
+        })
+      const { saved, text } = await analysed({ canInquire: async () => true, inquire })
+      const before = structuredClone(saved.review)
+      openResultsPanelInquiry('a')
+      editResultsPanelInquiry('¿Por qué?')
+      await sendResultsPanelInquiry()
+      editResultsPanelInquiry(' borrador ')
+
+      const allowed = allowResultsPanelInquiryWeb()
+      expect(getResultsPanelState().inquiry).toMatchObject({ pending: true, draft: ' borrador ' })
+      await allowed
+
+      expect(inquire.mock.calls[1]).toEqual([{ threadId: 't', question: '¿Por qué?', allowWeb: true }])
+      expect(getResultsPanelState().inquiry).toMatchObject({
+        draft: ' borrador ',
+        turns: [{ webSuggested: true }, { answer: 'Con la web [1].', webAllowed: true }]
+      })
+      expect(text()).toBe(TEXT)
+      expect(saved.review).toEqual(before)
     })
 
     it('stays open when an edit of the note takes another card out, and forgets it on another note', async () => {

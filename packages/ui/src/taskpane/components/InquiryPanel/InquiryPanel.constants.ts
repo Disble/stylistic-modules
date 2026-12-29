@@ -10,4 +10,8 @@ export const INQUIRY_PANEL_COPY = {
   waiting: "Esperando la respuesta…",
   question: "Pregunta sobre este cambio",
   send: "Enviar",
+  webQuestion: "¿Quieres que busque en la web?",
+  webAllow: "Buscar en la web",
+  webDecline: "No buscar",
+  webNote: "El permiso vale solo para esta pregunta. La búsqueda se envía a Exa.",
 };

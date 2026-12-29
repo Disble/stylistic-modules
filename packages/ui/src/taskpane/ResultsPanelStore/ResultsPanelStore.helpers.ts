@@ -272,8 +272,12 @@ export function showResultsPanelCards(
   const { inquiry } = useResultsPanelStore.getState();
   const keptInquiry =
     inquiry && inquiries.has(inquiry.card.id) ? { ...inquiry, canSend: false } : undefined;
+  const pendingWeb =
+    previous.pendingWeb && inquiries.get(previous.pendingWeb.card.id) === previous.pendingWeb
+      ? previous.pendingWeb
+      : undefined;
 
-  RESULTS_PANEL_SESSION.context = { ...context, inquiries };
+  RESULTS_PANEL_SESSION.context = { ...context, inquiries, ...(pendingWeb ? { pendingWeb } : {}) };
   clearToastTimer();
   clearStripTimer();
   useResultsPanelStore.setState(
@@ -331,8 +335,21 @@ export function viewInquiry(session: InquirySession): ResultsPanelInquiry {
   const { card, draft, pending, error } = session;
   const turns = session.turns.map((turn, id) => ({ ...turn, id }));
   // A revoked or undecided hub answers no question, whatever the session itself would allow.
-  const canSend = session.canSend && useResultsPanelStore.getState().canInquire;
-  return { card, draft, pending, error, canSend, turns };
+  const canInquire = useResultsPanelStore.getState().canInquire;
+  const canSend = session.canSend && canInquire;
+  const canAllowWeb = session.canAllowWeb && canInquire;
+  const pendingWeb = pending && RESULTS_PANEL_SESSION.context.pendingWeb === session;
+  return { card, draft, pending, error, canSend, canAllowWeb, pendingWeb, turns };
+}
+
+/** Whether a link may leave the panel: only http and https addresses open. */
+export function isOpenableLink(url: string): boolean {
+  try {
+    const protocol = new URL(url).protocol;
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 /** Shows what the session holds now, unless the pane left its conversation meanwhile. */

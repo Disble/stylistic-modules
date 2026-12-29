@@ -23,6 +23,9 @@ export {
   openResultsPanelInquiry,
   editResultsPanelInquiry,
   sendResultsPanelInquiry,
+  allowResultsPanelInquiryWeb,
+  declineResultsPanelInquiryWeb,
+  openResultsPanelSource,
   closeResultsPanelInquiry,
   clearResultsPanelInquiryReturn,
 } from "./ResultsPanelStore";

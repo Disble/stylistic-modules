@@ -30,6 +30,7 @@ import {
   findOpenInquiry,
   findResultsPanelCard,
   getNavigationNote,
+  isOpenableLink,
   resolveResultsPanelSuggestion,
   restoreDiscardedCards,
   shiftFailedCounts,
@@ -282,6 +283,43 @@ export async function sendResultsPanelInquiry(): Promise<void> {
   syncOpenInquiry(session);
   await sent;
   syncOpenInquiry(session);
+}
+
+/** Repeats the last question with web permission in the same thread; current access is checked first. */
+export async function allowResultsPanelInquiryWeb(): Promise<void> {
+  const session = findOpenInquiry();
+  if (!session || !useResultsPanelStore.getState().canInquire) {
+    return;
+  }
+  const allowed = session.allowWeb();
+  if (!allowed) {
+    return;
+  }
+  const { context } = RESULTS_PANEL_SESSION;
+  context.pendingWeb = session;
+  syncOpenInquiry(session);
+  await allowed;
+  if (context.pendingWeb === session) {
+    delete context.pendingWeb;
+  }
+  syncOpenInquiry(session);
+}
+
+/** Hides the web prompt for the last answer; nothing is sent. */
+export function declineResultsPanelInquiryWeb(): void {
+  const session = findOpenInquiry();
+  if (!session) {
+    return;
+  }
+  session.declineWeb();
+  syncOpenInquiry(session);
+}
+
+/** Opens one source's original page through the host, only for http and https addresses. */
+export function openResultsPanelSource(url: string): void {
+  if (isOpenableLink(url)) {
+    RESULTS_PANEL_SESSION.context.deps?.inquiries?.openExternal?.(url);
+  }
 }
 
 /** Leaves the open conversation and says which card the author goes back to. */

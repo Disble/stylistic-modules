@@ -1,0 +1,1 @@
+export { InquiryAnswer } from "./InquiryAnswer";

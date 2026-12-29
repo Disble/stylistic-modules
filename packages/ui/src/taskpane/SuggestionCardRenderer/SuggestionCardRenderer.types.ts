@@ -13,6 +13,8 @@ export type ResultsPanelInquiries = {
   inquire: AskInquiry;
   /** The host's own card, when it holds more than the suggestion shows; undefined when it is gone. */
   cardOf?: (cardId: string) => (InquiryCard & { proposed?: string }) | undefined;
+  /** Opens an http or https link in the system browser from the host's own window. */
+  openExternal?: (url: string) => void;
 };
 
 /** Business-layer capabilities needed to render and interact with cards. */

@@ -33,13 +33,29 @@ A question never accepts, rejects or changes the suggestion, and never writes to
   **Consultar** hidden.
 - **What is sent.** Opening the panel sends nothing. The first question goes to `POST /api/v1/inquiries` with the card and
   the text around it in the card's own context; each follow-up sends only the thread id and the new question.
+- **Citations and sources.** Answers stay plain text (no Markdown or HTML from the hub is rendered). A `[n]` with a
+  matching source is a button named `Ver fuente N: <title>`; activating it opens that turn's collapsed `Fuentes (N)` list
+  and moves focus to the source. Each source shows its number, title, kind (`Fuente especializada` or `Página web`),
+  consultation date when present, and `Ver original`. Only `http` and `https` links open, in the system browser from
+  Obsidian's own window. A `[n]` without a matching source stays plain text.
+- **Activity.** `Actividad (N)` starts collapsed and lists one line per tool, named by the shared activity helper. A
+  failed tool says `No se pudo completar: ...` in the text, so it does not rely on color.
+- **Web permission.** When the last answer suggests the web (`webSuggested: true`), the panel asks
+  "¿Quieres que busque en la web?" with **Buscar en la web**, **No buscar** and the note that the permission covers only
+  this question and that the search is sent to Exa. **Buscar en la web** checks current access like sending and repeats
+  the same question in the same thread with `{threadId, question, allowWeb: true}`; the draft stays untouched and the
+  panel shows the usual waiting state. **No buscar** only hides the prompt and sends nothing. Permission is never stored
+  as a preference; asking another question hides the prompt, and after a failed search the prompt is offered again.
+  The allowed turn shows "Permitiste buscar en la web para esta pregunta." instead of repeating the question.
+- **What is sent to Exa.** Only after the author allows it, the hub offers its web search tool backed by Exa's hosted
+  MCP endpoint. Only the search query leaves the computer to Exa; the note and card are not sent again with the
+  permission, the query is kept general (at most 300 characters, never long passages of the note), and found URLs are
+  not fetched. Without permission no request reaches Exa. A hub that omits these fields keeps showing answers as before.
 - **When it fails.** The draft stays editable and the author sends it again; there is no automatic retry. The panel shows
   "No se pudo obtener la respuesta. Puedes volver a intentarlo.", also when the hub's identity proof fails, or "Selecciona
   un modelo para las consultas en Stylistic Hub." when the hub answers `no_model`.
 - **How long it lasts.** Each card has one thread while its review stays in the pane and the card is pending. The plugin
   keeps it in memory only: opening another note or reloading the plugin forgets it.
-
-Answers are plain text. There are no specialist sources and no editing of the suggestion from the panel yet.
 
 ## Left out on purpose
 

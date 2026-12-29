@@ -3,11 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 
 import type { LedgerEntry } from "../../domain/review/ReviewLedger";
 import {
+  allowResultsPanelInquiryWeb,
   clearResultsPanelInquiryReturn,
   closeResultsPanelInquiry,
+  declineResultsPanelInquiryWeb,
   editResultsPanelInquiry,
   getResultsPanelState,
   openResultsPanelInquiry,
+  openResultsPanelSource,
   refreshResultsPanelInquiries,
   resetResultsPanelState,
   restoreResultsPanel,
@@ -21,6 +24,32 @@ import { deferred, makeSuggestion } from "./TaskpaneTestHelper";
 
 /** What the fake hub answers to any question. */
 const REPLY = { threadId: "thread-1", answer: "Porque se repite." };
+
+/** A synthetic sourced reply with activity and a web suggestion. */
+const SOURCED_REPLY = {
+  threadId: "thread-1",
+  answer: "Raz�n [1] y [2].",
+  sources: [
+    {
+      number: 1,
+      title: "Manual sint�tico",
+      url: "https://example.org/manual",
+      kind: "specialist" as const,
+    },
+    {
+      number: 2,
+      title: "P�gina sint�tica",
+      url: "http://example.org/page",
+      kind: "web" as const,
+      consultedAt: "2026-02-03T00:00:00.000Z",
+    },
+  ],
+  activity: [
+    { tool: "search_rae", query: "palabra", outcome: "ok" as const, durationMs: 10 },
+    { tool: "search_web", query: "dato", outcome: "error" as const, durationMs: 20 },
+  ],
+  webSuggested: true,
+};
 
 /** Builds a ledger entry for one invented suggestion with the given outcome. */
 function entry(id: string, review: LedgerEntry["review"] = { kind: "pending" }): LedgerEntry {
@@ -321,6 +350,156 @@ describe("results panel inquiries", () => {
     for (const action of Object.values(actions)) {
       expect(action).not.toHaveBeenCalled();
     }
+  });
+
+  describe("sources, activity and web permission", () => {
+    it("carries sources and activity into the visible turns and opens only http and https links in the host", async () => {
+      const openExternal = vi.fn();
+      const { deps } = makeDeps({
+        inquire: vi.fn<AskInquiry>().mockResolvedValue(SOURCED_REPLY),
+        openExternal,
+      });
+      await show(deps);
+      draft("a", "�Por qu�?");
+      await sendResultsPanelInquiry();
+
+      expect(getResultsPanelState().inquiry).toMatchObject({
+        canAllowWeb: true,
+        turns: [
+          {
+            sources: SOURCED_REPLY.sources,
+            activity: SOURCED_REPLY.activity,
+            webSuggested: true,
+            webAllowed: false,
+          },
+        ],
+      });
+
+      openResultsPanelSource("https://example.org/a");
+      openResultsPanelSource("http://example.org/b");
+      openResultsPanelSource("javascript:alert(1)");
+      openResultsPanelSource("ftp://example.org/c");
+      openResultsPanelSource("no es una url");
+
+      expect(openExternal.mock.calls).toEqual([
+        ["https://example.org/a"],
+        ["http://example.org/b"],
+      ]);
+    });
+
+    it("sends web permission through the same pending state without touching the draft, gated by current access", async () => {
+      const allowedReply = { ...SOURCED_REPLY, answer: "Con la web [2].", webSuggested: false };
+      let deny: (allowed: boolean) => void = () => undefined;
+      let regrant: (allowed: boolean) => void = () => undefined;
+      const check = vi
+        .fn<() => Promise<boolean>>()
+        .mockResolvedValueOnce(true)
+        .mockReturnValueOnce(new Promise<boolean>((resolve) => (deny = resolve)))
+        .mockReturnValueOnce(new Promise<boolean>((resolve) => (regrant = resolve)));
+      const inquire = vi
+        .fn<AskInquiry>()
+        .mockResolvedValueOnce(SOURCED_REPLY)
+        .mockResolvedValueOnce(allowedReply);
+      const { deps } = makeDeps({ canInquire: check, inquire });
+      await show(deps, [entry("a")]);
+      draft("a", "�Por qu�?");
+      await sendResultsPanelInquiry();
+      editResultsPanelInquiry(" borrador ");
+
+      refreshResultsPanelInquiries();
+      expect(getResultsPanelState().inquiry).toMatchObject({
+        canAllowWeb: false,
+        draft: " borrador ",
+      });
+      await allowResultsPanelInquiryWeb();
+      expect(inquire).toHaveBeenCalledTimes(1);
+      expect(getResultsPanelState().inquiry).toMatchObject({ pending: false, draft: " borrador " });
+
+      deny(false);
+      await flushPromises();
+      await allowResultsPanelInquiryWeb();
+      expect(inquire).toHaveBeenCalledTimes(1);
+
+      refreshResultsPanelInquiries();
+      expect(getResultsPanelState().inquiry).toMatchObject({
+        canAllowWeb: false,
+        draft: " borrador ",
+      });
+      await allowResultsPanelInquiryWeb();
+      expect(inquire).toHaveBeenCalledTimes(1);
+
+      regrant(true);
+      await flushPromises();
+      expect(getResultsPanelState().inquiry?.canAllowWeb).toBe(true);
+      const allowed = allowResultsPanelInquiryWeb();
+      expect(getResultsPanelState().inquiry).toMatchObject({
+        pending: true,
+        pendingWeb: true,
+        draft: " borrador ",
+        canAllowWeb: false,
+        canSend: false,
+      });
+      await allowed;
+
+      expect(inquire.mock.calls[1]).toStrictEqual([
+        { threadId: "thread-1", question: "�Por qu�?", allowWeb: true },
+      ]);
+      expect(getResultsPanelState().inquiry).toMatchObject({
+        pending: false,
+        pendingWeb: false,
+        draft: " borrador ",
+        canAllowWeb: false,
+        turns: [{ webAllowed: false }, { answer: "Con la web [2].", webAllowed: true }],
+      });
+    });
+
+    it("offers the web prompt again after a failed search without losing the draft", async () => {
+      const inquire = vi
+        .fn<AskInquiry>()
+        .mockResolvedValueOnce(SOURCED_REPLY)
+        .mockRejectedValueOnce({ code: "no_model" })
+        .mockResolvedValueOnce({ ...SOURCED_REPLY, answer: "Con la web.", webSuggested: false });
+      const { deps } = makeDeps({ inquire });
+      await show(deps);
+      draft("a", "�Por qu�?");
+      await sendResultsPanelInquiry();
+      editResultsPanelInquiry(" borrador ");
+
+      await allowResultsPanelInquiryWeb();
+      expect(getResultsPanelState().inquiry).toMatchObject({
+        pending: false,
+        error: "Selecciona un modelo para las consultas en Stylistic Hub.",
+        canAllowWeb: true,
+        draft: " borrador ",
+      });
+      expect(getResultsPanelState().inquiry?.turns).toHaveLength(1);
+
+      await allowResultsPanelInquiryWeb();
+      expect(inquire).toHaveBeenCalledTimes(3);
+      expect(inquire.mock.calls[2]).toStrictEqual([
+        { threadId: "thread-1", question: "�Por qu�?", allowWeb: true },
+      ]);
+      expect(getResultsPanelState().inquiry?.turns[1]).toMatchObject({ webAllowed: true });
+    });
+
+    it("hides the web prompt on decline without sending or losing the draft", async () => {
+      const inquire = vi.fn<AskInquiry>().mockResolvedValue(SOURCED_REPLY);
+      const { deps } = makeDeps({ inquire });
+      await show(deps);
+      draft("a", "�Por qu�?");
+      await sendResultsPanelInquiry();
+      editResultsPanelInquiry(" borrador ");
+      expect(getResultsPanelState().inquiry?.canAllowWeb).toBe(true);
+
+      declineResultsPanelInquiryWeb();
+
+      expect(getResultsPanelState().inquiry).toMatchObject({
+        canAllowWeb: false,
+        draft: " borrador ",
+      });
+      expect(inquire).toHaveBeenCalledTimes(1);
+      expect(getResultsPanelState().inquiry?.turns).toHaveLength(1);
+    });
   });
 
   describe("isolation", () => {

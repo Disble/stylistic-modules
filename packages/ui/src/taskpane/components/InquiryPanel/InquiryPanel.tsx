@@ -2,8 +2,9 @@ import * as React from "react";
 import { Button, Caption1, Field, Spinner, Textarea } from "@fluentui/react-components";
 import { ArrowLeftRegular } from "@fluentui/react-icons";
 import { InquiryReference } from "../InquiryReference";
+import { InquiryTurn, revealOnMount } from "../InquiryTurn";
 import { INQUIRY_PANEL_COPY, INQUIRY_QUESTION_MAX_LENGTH } from "./InquiryPanel.constants";
-import { focusOnMount, revealOnMount } from "./InquiryPanel.helpers";
+import { selectedSourceNumber } from "./InquiryPanel.helpers";
 import { useInquiryPanel } from "./InquiryPanel.hooks";
 
 /**
@@ -13,7 +14,7 @@ import { useInquiryPanel } from "./InquiryPanel.hooks";
  */
 export function InquiryPanel(): React.JSX.Element | null {
   const view = useInquiryPanel();
-  const { classes, inquiry } = view;
+  const { classes, inquiry, selection } = view;
 
   if (!inquiry) {
     return null;
@@ -53,25 +54,45 @@ export function InquiryPanel(): React.JSX.Element | null {
           <p className={classes.hint}>{INQUIRY_PANEL_COPY.empty}</p>
         ) : null}
         {inquiry.turns.map((turn) => (
-          <div
-            className={classes.exchange}
-            data-testid="inquiry-exchange"
+          <InquiryTurn
             key={turn.id}
-            ref={revealOnMount}
-          >
-            <p className={classes.question} data-testid="inquiry-asked">
-              {turn.question}
-            </p>
-            <p className={classes.answer} data-testid="inquiry-answer">
-              {turn.answer}
-            </p>
-          </div>
+            turn={turn}
+            isSourcesOpen={view.isSourcesOpen(turn.id)}
+            isActivityOpen={view.isActivityOpen(turn.id)}
+            selectedSource={selectedSourceNumber(selection, turn.id)}
+            selectionFocus={selection?.focus}
+            onOpenCitation={(number) => view.onOpenCitation(turn.id, number)}
+            onOpenOriginal={view.onOpenOriginal}
+            onToggleActivity={() => view.onToggleActivity(turn.id)}
+            onToggleSources={() => view.onToggleSources(turn.id)}
+          />
         ))}
+        {inquiry.canAllowWeb ? (
+          <div className={classes.permission} data-testid="inquiry-web-prompt">
+            <p>{INQUIRY_PANEL_COPY.webQuestion}</p>
+            <div className={classes.permissionActions}>
+              <Button
+                appearance="primary"
+                data-testid="inquiry-allow-web"
+                onClick={view.onAllowWeb}
+                type="button"
+              >
+                {INQUIRY_PANEL_COPY.webAllow}
+              </Button>
+              <Button data-testid="inquiry-decline-web" onClick={view.onDeclineWeb} type="button">
+                {INQUIRY_PANEL_COPY.webDecline}
+              </Button>
+            </div>
+            <Caption1 className={classes.note}>{INQUIRY_PANEL_COPY.webNote}</Caption1>
+          </div>
+        ) : null}
         {inquiry.pending ? (
-          <div className={classes.exchange} data-testid="inquiry-waiting" ref={revealOnMount}>
-            <p className={classes.question} data-testid="inquiry-asked">
-              {inquiry.draft.trim()}
-            </p>
+          <div className={classes.waiting} data-testid="inquiry-waiting" ref={revealOnMount}>
+            {!inquiry.pendingWeb ? (
+              <p className={classes.question} data-testid="inquiry-asked">
+                {inquiry.draft.trim()}
+              </p>
+            ) : null}
             <Spinner label={INQUIRY_PANEL_COPY.waiting} labelPosition="after" size="extra-tiny" />
           </div>
         ) : null}
@@ -91,8 +112,8 @@ export function InquiryPanel(): React.JSX.Element | null {
             onKeyDown={view.onQuestionKeyDown}
             // Read-only instead of disabled, so the keyboard stays in the panel while the hub answers.
             readOnly={inquiry.pending}
-            ref={focusOnMount}
-            value={inquiry.pending ? "" : inquiry.draft}
+            ref={view.onQuestionRef}
+            value={inquiry.pending && !inquiry.pendingWeb ? "" : inquiry.draft}
           />
         </Field>
         <Button
