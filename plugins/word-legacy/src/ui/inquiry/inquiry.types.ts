@@ -16,6 +16,18 @@ export interface Reference {
   collapse: () => void
 }
 
+/** What the conversation needs to do when the author acts in it. */
+export interface ConversationActions {
+  /** Whether the pending exchange is a web search repeating the last question. */
+  isWebPending: () => boolean
+  /** Repeats the last question with web permission. */
+  allowWeb: () => void
+  /** Hides the web prompt without sending anything. */
+  declineWeb: () => void
+  /** Opens a source link outside the pane when it is http or https. */
+  openOriginal: (url: string) => void
+}
+
 /** The questions and answers so far. */
 export interface Conversation {
   node: HTMLElement

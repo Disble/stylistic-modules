@@ -35,3 +35,17 @@ Imports point one way: `lib` <- `domain` <- `hub`, `word` <- `flow` <- `ui` <- `
 
 The generic widgets are in `src/ui/kit/` (see its README). Their styles and the names of colours, sizes and spacing are CSS files there;
 `bun run build` joins them with `src/taskpane/taskpane.css` and resolves the names (`postcss-custom-properties`), because Internet Explorer 11 has no CSS variables.
+
+## Editorial inquiries
+
+After the author asks about a card, the panel shows the answer as plain text with its `[n]` citations as buttons. A citation
+opens that turn's collapsed "Fuentes (N)" list and moves the focus to the source, which shows its number, title, kind,
+consulted date when the Hub sends one, and "Ver original". "Ver original" opens only http and https links in the system
+browser. "Actividad (N)" starts collapsed and lists what the investigator did, marking failed steps in text as well as
+colour.
+
+When the last answer offers open-web research, the panel asks "¿Quieres que busque en la web?" with "Buscar en la web"
+and "No buscar". "No buscar" sends nothing. "Buscar en la web" repeats the same question in the same thread with web
+permission and keeps the draft in the box; the repeated turn says "Permitiste buscar en la web para esta pregunta."
+instead of showing the question again, and a failure brings the prompt back. Only the web search query leaves the computer,
+to Exa's hosted endpoint: the card and document are not sent, and the URLs found are not fetched.

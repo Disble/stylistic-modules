@@ -3,14 +3,20 @@ import { createButton } from '../kit/button/button'
 import { el } from '../kit/dom/dom'
 import { createTextArea } from '../kit/textarea/textarea'
 import { INQUIRY_COPY, QUESTION_MAX_LENGTH } from './inquiry.constants'
-import { createConversation, createHead, createReference } from './inquiry.helpers'
+import { createConversation, createHead, createReference, openOriginalLink } from './inquiry.helpers'
 import type { InquiryPanel, InquiryPanelOptions } from './inquiry.types'
 
 /** The panel of one card: the way back, the card for reference, the conversation and the question box. */
 export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
   const session = options.session
   const reference = createReference(options.item, options.onLayout)
-  const conversation = createConversation(session)
+  let webPending = false
+  const conversation = createConversation(session, {
+    isWebPending: function () { return webPending },
+    allowWeb: function () { allowWeb() },
+    declineWeb: function () { declineWeb() },
+    openOriginal: openOriginalLink
+  })
   const label = el('label', 'field-label', INQUIRY_COPY.question)
   label.setAttribute('for', 'inquiry-question')
   const box = createTextArea({
@@ -33,7 +39,7 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
   /** While a question is on its way the conversation shows it and the box is empty; a failure gives it back. */
   function draw(): void {
     conversation.draw()
-    box.value = session.pending ? '' : session.draft
+    box.value = session.pending && !webPending ? '' : session.draft
     box.readOnly = session.pending
     send.disabled = !session.canSend
   }
@@ -52,6 +58,32 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
       draw()
       if (follow) conversation.showLatest()
     })
+  }
+
+  /** Repeats the last question with web permission; the draft stays untouched in the box. */
+  function allowWeb(): void {
+    const sent = session.allowWeb()
+    if (!sent) return
+    webPending = true
+    draw()
+    options.onLayout()
+    conversation.showLatest()
+    // The prompt button has just been removed: the focus goes to the box.
+    box.focus()
+    void sent.then(function () {
+      webPending = false
+      const follow = conversation.isAtEnd()
+      draw()
+      if (follow) conversation.showLatest()
+    })
+  }
+
+  /** Hides the web prompt without sending anything and keeps the focus in the panel. */
+  function declineWeb(): void {
+    if (!session.canAllowWeb) return
+    session.declineWeb()
+    draw()
+    box.focus()
   }
 
   box.addEventListener('keydown', function (event) {
