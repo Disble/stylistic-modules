@@ -23,9 +23,9 @@ T2 | S1–S4 | inline: implement and test the shared initial-question payload ag
 T3 | S1–S4 | inline: shared hub-client `inquire()` and its word-legacy wrapper | done | 4426059
 T4 | S1–S5 | inline: shared ES5 card conversation for the approved panel | done | 6fa1ae4
 T5 | S2, S5 | detect scoped availability without spending a question | done | f325e62, Hub a76fa9c
-T6 | S1–S5 | parallel: shared Word and Obsidian panel + host wiring | done | 1a69705
+T6 | S1–S5 | parallel: shared Word and Obsidian panel + host wiring | done | 1a69705, e895dd8
 T7 | S1–S5 | parallel: Word before 2024 panel + host wiring | done | e730316, f7b7c7d
-T8 | S2, S4, S5 | integration and independent verification | local checks passed; blocked on verifier authentication (three 401 responses) | a76fa9c, f7b7c7d verified; 1a69705 pending
+T8 | S2, S4, S5 | integration and independent verification | done: independent checks passed | a76fa9c, f7b7c7d, e895dd8, bc20f84
 
 ## Log
 L1. actualimente stylistic-modules es de dónde salen las releases; así que ya sabes. Bueno, si no hay más que definir, a documentar y empezar.
@@ -52,3 +52,9 @@ L21. «el verificador tiene la misma credencia que tu, si tu puedes responder el
 L22. Authorized recheck my90uw2w-f-yc0q also returned provider 401 before a verdict. Cause unconfirmed; no secret inspection, provider switch or further retry. Modern verification still pending; earlier Hub and legacy evidence unaffected.
 L23. «prueba de nuevo». One further attempt for the missing modern review only. The two earlier attempts ended before running probes; no production changes since 1a69705.
 L24. Attempt my90xbxz-g-jfl8 failed with provider 401 before any review or test. No change to previously passing evidence. No automatic retries; the credential routing cause has not been diagnosed.
+L25. «revisa bien, porque lo he cambiado, revisa que este actualizado a codex-astra, que es el mismo provider tuyo y lanza de nuevo». Verified the configured gentle-ai-verify model matches the parent runtime, openai-codex/gpt-6.3-astra. New attempt limited to the outstanding modern panel review.
+L26. my910242-h-bxnz confirmed openai-codex/gpt-6.3-astra from runtime metadata. 193 tests and all modern lint/typechecks passed. S5 blockers by inspection: equal card IDs/statuses on different Obsidian documents can bypass restoration; an open panel can send while renewed access is undecided or denied. Reproduce both before correction; server authorization is not implicated.
+L27. Both S5 issues reproduced before the fix. Obsidian kept matching card IDs/statuses without comparing the note; now the visible review identity must match too. The shared send action and button now require current access, not just a previously open panel. Edge RED: Enter sent one request while permission was pending; GREEN: zero pending and denied, unchanged draft after regrant and no auto-send. 26 targeted Obsidian and 27 shared UI tests passed. The correction worker reported a transient /tmp/m.bak copy of a test outside its assigned paths, removed by the worker.
+L28. e895dd8 (230 changed lines): Word 782, Obsidian 144 and UI 618 tests passed; types and hooks passed. Recheck just the two findings and their direct regressions.
+L29. Focused verifier passed both production fixes (53 tests), flagged fixture count mismatch. bc20f84 explicitly asserts identical pending ID/status arrays before and after switching. A scratch baseline run initially hit a types-only module alias and then a 25s timeout. After removing that alias and allowing the run to finish, the corrected scenario failed on e1a0499 (kept the first context); the adjacent case passed. Current paneFlow: 7/7 and Obsidian hooks passed. No production changes after e895dd8.
+L30. Astra confirmed the exact identical-card regression in bc20f84 (7/7) and closed S5 without remaining blockers. T8 complete for the read-only plain-conversation checkpoint only. This is not delivery 1 acceptance: no live hosts, model quality, sources or alternatives checked. Slice boundaries: e49daa3, f325e62, f7b7c7d, 1a69705, bc20f84. No publishing.
