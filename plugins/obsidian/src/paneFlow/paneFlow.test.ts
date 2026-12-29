@@ -169,7 +169,12 @@ describe('the pane over the real session', () => {
         answer = resolve
       })
       const hub = { canInquire: async () => true, inquire: vi.fn(() => inquiry) }
-      const { showNote } = await analysed(hub)
+      const { session, showNote } = pane(suggestions.slice(0, 1), hub)
+      await session.analyse()
+      await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(true))
+      const cardsShown = () => getResultsPanelState().cards.map((card) => [card.suggestion.id, card.state])
+      expect(cardsShown()).toEqual([['a', 'pending']])
+      const idsAndStatuses = cardsShown()
       openResultsPanelInquiry('a')
       editResultsPanelInquiry('¿Nota uno?')
       const sending = sendResultsPanelInquiry()
@@ -177,6 +182,7 @@ describe('the pane over the real session', () => {
       const second: Review = { documentId: 'doc-2', cards: [{ id: 'a', category: 'ortografia', type: 'track-change', context: 'La casa vino.', anchor: 'vino', proposed: 'viene', justification: 'Otra razón.', original: 'viejo', status: 'pending' }] }
       await showNote({ path: 'b.md', review: second, text: 'La casa vino.\n' })
       await vi.waitFor(() => expect(getResultsPanelState()).toMatchObject({ canInquire: true, cards: [{ suggestion: { context: 'La casa vino.' } }] }))
+      expect(cardsShown()).toEqual(idsAndStatuses)
       expect(getResultsPanelState().cards[0]?.suggestion).toMatchObject({ id: 'a', anchor: 'vino', context: 'La casa vino.', justification: 'Otra razón.' })
       expect(getResultsPanelState().inquiry).toBeUndefined()
 
