@@ -62,6 +62,52 @@ describe('hub client', () => {
     })
   })
 
+  it('asks a first question with the card and excerpt, and the next one with the thread only', async () => {
+    const answered = { threadId: 't1', answer: 'It repeats.' }
+    const t = hubWith(() => reply(200, answered))
+    const first = {
+      question: 'Why?',
+      card: {
+        id: '0123456789abcdef',
+        type: 'track-change' as const,
+        category: 'Style',
+        context: 'A quiet lake.',
+        anchor: 'quiet',
+        // Empty deletes the anchor; it must reach the hub.
+        suggestedText: '',
+        justification: 'Repeated.'
+      },
+      surrounding: { before: '', after: 'Dusk.' }
+    }
+    const next = { threadId: 't1', question: 'And if I keep it?' }
+
+    expect(await t.hub.inquire(first)).toEqual(answered)
+    expect(await t.hub.inquire(next)).toEqual(answered)
+
+    expect(t.seen.map((sent) => [sent.method, sent.url, sent.headers['Authorization']])).toEqual([
+      ['POST', 'https://hub/api/v1/inquiries', 'Bearer tok'],
+      ['POST', 'https://hub/api/v1/inquiries', 'Bearer tok']
+    ])
+    expect(t.seen.map((sent) => JSON.parse(sent.body as string))).toEqual([first, next])
+  })
+
+  it('never repeats a question by itself, because each one spends a model call', async () => {
+    const question = { threadId: 't1', question: 'Why?' }
+    const failed = hubWith(() => reply(500, { code: 'internal_error', detail: 'The model failed' }))
+    const offline = hubWith(() => new Error('offline'))
+    const noModel = hubWith(() => reply(409, { code: 'no_model', detail: 'Choose a model' }))
+
+    await expect(failed.hub.inquire(question)).rejects.toMatchObject({ status: 500, message: 'The model failed' })
+    await expect(offline.hub.inquire(question)).rejects.toThrow('offline')
+    await expect(noModel.hub.inquire(question)).rejects.toMatchObject({ status: 409, code: 'no_model' })
+
+    expect([failed, offline, noModel].map((t) => [t.seen.length, t.waits.length])).toEqual([
+      [1, 0],
+      [1, 0],
+      [1, 0]
+    ])
+  })
+
   it('sends no Authorization header when the pane has no token', () => {
     const transport = fake(function () {
       return reply(200, { correctionInstructions: null, correctionInstructionsMaxLength: 2000 })

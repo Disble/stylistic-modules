@@ -18,6 +18,35 @@ export type HubAnalysis = ContractAnalysis
 /** `GET` and `PUT /preferences`: the hub's copy of what the user keeps across documents. */
 export type UserPreferences = HubPreferences
 
+/**
+ * `POST /inquiries` request body: a first question with its card and excerpt, or the next one of a thread.
+ * Written by hand while no released server has the route; then it comes from `@stylistic/hub-contract`.
+ */
+export type InquiryRequest =
+  | {
+      question: string
+      card: {
+        id: string
+        type: 'track-change' | 'comment-only'
+        category: string
+        severity?: 'low' | 'medium' | 'high'
+        context: string
+        anchor: string
+        original?: string
+        /** Required by the hub in a track-change, where an empty text deletes; refused in a comment-only. */
+        suggestedText?: string
+        justification: string
+      }
+      surrounding: { before: string; after: string }
+    }
+  | { threadId: string; question: string }
+
+/** `POST /inquiries` response: the answer, and the thread to ask the next question in. */
+export interface InquiryReply {
+  threadId: string
+  answer: string
+}
+
 /** A request the client sends. */
 export interface HttpRequest {
   method: 'GET' | 'POST' | 'PUT'
@@ -58,6 +87,8 @@ export interface Hub {
   cancel(analysisId: string): Promise<void>
   /** The author's comment is trimmed and left out when empty; the contract allows 4000 characters. */
   feedback(suggestionId: string, action: 'accept' | 'reject', comment?: string): Promise<void>
+  /** Asks about a suggestion without resolving it. One request, never retried: each one spends a model call. Needs the `inquiries` scope. */
+  inquire(body: InquiryRequest): Promise<InquiryReply>
   /** Reads the user's preferences. Needs the `preferences` scope. */
   preferences(): Promise<UserPreferences>
   /** Saves the correction instructions (null clears them) and returns what the hub kept. */

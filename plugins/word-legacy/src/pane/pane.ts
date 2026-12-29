@@ -23,6 +23,7 @@ export function startPane(): void {
     poll: function (id) { return getHub().poll(id) },
     cancel: function (id) { return getHub().cancel(id) },
     feedback: function (id, action, comment) { return getHub().feedback(id, action, comment) },
+    inquire: function (body) { return getHub().inquire(body) },
     preferences: function () { return getHub().preferences() },
     savePreferences: function (text) { return getHub().savePreferences(text) },
     reportApplyFailure: function (body) { return getHub().reportApplyFailure(body) }

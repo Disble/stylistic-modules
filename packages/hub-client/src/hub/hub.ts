@@ -1,7 +1,7 @@
 // Stylistic Hub API v1 for every plugin. The transport is injected, so each host sends requests its own way; the
 // default is XMLHttpRequest, because Internet Explorer 11 has no fetch. This package must stay ES5: the plugin for
 // old Word bundles it.
-import type { HubOptions, Hub, HttpRequest, HubError, Readiness, HubStatus, HubAnalysis, HubAnalysisRequestBody, UserPreferences } from './hub.types'
+import type { HubOptions, Hub, HttpRequest, HubError, Readiness, HubStatus, HubAnalysis, HubAnalysisRequestBody, UserPreferences, InquiryReply } from './hub.types'
 import { RETRY_WAITS, TITLE_MIN_VERSION, TITLE_MAX_LENGTH, TOKEN_META_NAME, UNREACHABLE } from './hub.constants'
 import { xhrRequest, sleep, hubError, problemCode, problemDetail, isVersionAtLeast } from './hub.helpers'
 
@@ -80,6 +80,9 @@ export function createHub(options: HubOptions): Hub {
       return call<HubAnalysis>('POST', '/analyses/' + encodeURIComponent(analysisId) + '/cancel').then(function () {
         return undefined
       })
+    },
+    inquire: function (body) {
+      return call<InquiryReply>('POST', '/inquiries', body)
     },
     preferences: function () {
       return call<UserPreferences>('GET', '/preferences')
