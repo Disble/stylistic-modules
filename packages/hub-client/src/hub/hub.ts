@@ -81,6 +81,12 @@ export function createHub(options: HubOptions): Hub {
         return undefined
       })
     },
+    canInquire: function () {
+      return call<{ available: boolean }>('GET', '/inquiries/availability').then(
+        function (result) { return result?.available === true },
+        function () { return false }
+      )
+    },
     inquire: function (body) {
       return call<InquiryReply>('POST', '/inquiries', body)
     },

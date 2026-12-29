@@ -15,6 +15,7 @@ describe('analysis flow', () => {
         poll: function () { throw new Error('no') },
         cancel: function () { throw new Error('no') },
         feedback: function () { throw new Error('no') },
+        canInquire: function () { throw new Error('no') },
         inquire: function () { throw new Error('no') },
         preferences: function () { throw new Error('no') },
         savePreferences: function () { throw new Error('no') },

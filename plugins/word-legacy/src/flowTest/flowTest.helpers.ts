@@ -61,6 +61,7 @@ export function setup(overrides: Partial<Ports> = {}, result: HubAnalysis = done
         calls.push('feedback ' + id + ' ' + action + (comment !== undefined ? ' ' + comment : ''))
         return Promise.resolve()
       },
+      canInquire: function () { return Promise.resolve(false) },
       inquire: function () {
         return Promise.reject(new Error('The analysis flow asks no questions'))
       },

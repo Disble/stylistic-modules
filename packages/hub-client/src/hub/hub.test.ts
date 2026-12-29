@@ -46,6 +46,23 @@ const analysis = { id: 'a1', documentId: 'd', status: 'running', chunks: [], pro
 const body = { genre: 'general' as const, title: 'My book', chunks: [{ id: '0', text: 'Hola' }] }
 
 describe('hub client', () => {
+  it('checks the current bearer once without sending card data or a question', async () => {
+    const t = hubWith(() => reply(200, { available: true }))
+    expect(await t.hub.canInquire()).toBe(true)
+    expect(t.seen).toStrictEqual([{
+      method: 'GET', url: 'https://hub/api/v1/inquiries/availability',
+      headers: { Accept: 'application/json', Authorization: 'Bearer tok' }
+    }])
+  })
+
+  it('hides inquiries for older or unreachable hubs, missing permission and unrecognized replies', async () => {
+    for (const result of [reply(404, {}), reply(401, {}), new Error('offline'), reply(200, { available: 'true' })]) {
+      const t = hubWith(() => result)
+      expect(await t.hub.canInquire()).toBe(false)
+      expect(t.seen).toHaveLength(1)
+    }
+  })
+
   it('sends the bearer token and a JSON body when it starts an analysis', () => {
     const t = hubWith(function (req) {
       return req.url.indexOf('/status') >= 0 ? reply(200, { version: '1.3.0', analysis: { ready: true } }) : reply(200, analysis)

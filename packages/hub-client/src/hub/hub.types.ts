@@ -89,6 +89,8 @@ export interface Hub {
   feedback(suggestionId: string, action: 'accept' | 'reject', comment?: string): Promise<void>
   /** Asks about a suggestion without resolving it. One request, never retried: each one spends a model call. Needs the `inquiries` scope. */
   inquire(body: InquiryRequest): Promise<InquiryReply>
+  /** Whether this caller has inquiry access on this server; not a model readiness check. */
+  canInquire(): Promise<boolean>
   /** Reads the user's preferences. Needs the `preferences` scope. */
   preferences(): Promise<UserPreferences>
   /** Saves the correction instructions (null clears them) and returns what the hub kept. */
