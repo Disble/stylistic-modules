@@ -25,7 +25,7 @@ T4 | S1–S5 | inline: shared ES5 card conversation for the approved panel | don
 T5 | S2, S5 | detect scoped availability without spending a question | done | f325e62, Hub a76fa9c
 T6 | S1–S5 | parallel: shared Word and Obsidian panel + host wiring | done | 1a69705
 T7 | S1–S5 | parallel: Word before 2024 panel + host wiring | done | e730316, f7b7c7d
-T8 | S2, S4, S5 | integration and independent verification | local checks passed; blocked on verifier provider authentication (two 401 responses) | a76fa9c, f7b7c7d verified; 1a69705 pending
+T8 | S2, S4, S5 | integration and independent verification | local checks passed; blocked on verifier authentication (three 401 responses) | a76fa9c, f7b7c7d verified; 1a69705 pending
 
 ## Log
 L1. actualimente stylistic-modules es de dónde salen las releases; así que ya sabes. Bueno, si no hay más que definir, a documentar y empezar.
@@ -50,3 +50,5 @@ L19. T8 modern verifier my90pysm-e-jy8e returned provider auth 401 (invalid API 
 L20. Final seam check 1a69705: 1,909/1,909 in 39s (118 core, 24 client, 228 legacy, 615 UI, 782 Word, 142 Obsidian). Hub 3,208/3,208. Git diff --check passed. The coverage run warned that the Fluent test mock passes iconPosition to a DOM button; real Fluent in Edge passed. Builds, real Word/Obsidian, live models and publishing not run.
 L21. «el verificador tiene la misma credencia que tu, si tu puedes responder el verificador no tiene problemas de credencial, prueba de nuevo». New attempt my90uw2w-f-yc0q for the missing modern review only; no assumption about the cause of the previous 401.
 L22. Authorized recheck my90uw2w-f-yc0q also returned provider 401 before a verdict. Cause unconfirmed; no secret inspection, provider switch or further retry. Modern verification still pending; earlier Hub and legacy evidence unaffected.
+L23. «prueba de nuevo». One further attempt for the missing modern review only. The two earlier attempts ended before running probes; no production changes since 1a69705.
+L24. Attempt my90xbxz-g-jfl8 failed with provider 401 before any review or test. No change to previously passing evidence. No automatic retries; the credential routing cause has not been diagnosed.
