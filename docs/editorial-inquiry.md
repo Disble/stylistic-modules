@@ -1,0 +1,38 @@
+# Editorial inquiry across Obsidian and both Word plugins
+
+An author can ask why a suggestion was made, check sources and compare wording without changing a pending review. The first usable release requires the same outcome in Obsidian, Word and Word before 2024. A working Word prototype alone does not qualify.
+
+## Who owns what
+
+- **stylistic-modules** ships all three plugins. Reuse its contract, client, shared domain and UI packages where hosts share behavior. Keep host document reads and future writes in their own plugins. Support the legacy ES5 host. Do not develop against the archived stylistic-addon.
+- **stylistic-hub** runs the independent investigator. Reuse Pi credentials, model handling, persistence infrastructure and existing observability. The investigator sees the selected card and a fixed local excerpt, not the corrector's private history or tools to browse the document.
+- **Workspace OpenSpec** records the cross-project boundary. The approved interaction references are in stylistic-hub/design/editorial-query (06–11); never package their example text as test data.
+
+## Delivery 1 — investigate, do not edit
+
+Each increment is an implementation checkpoint, not a separate public release.
+
+1. Ask from one pending card. Send a fixed snapshot and a question to the Hub; return to the same review without resolving it.
+2. Continue a persisted conversation for that card. Record model usage, cost and inquiry activity through normal observability. No conversation-history browser.
+3. Consult specialist sources automatically. Request explicit authorization before open-web research. Show actual tool activity, a summary, numbered citations and inspectable sources. Prefer providers requiring no additional credentials.
+4. When wording is at issue, compare alternatives with the original and the initial suggestion. No apply, save or restore control in this release.
+5. Configure the default in Workflow → On Request. Allow a temporary model choice and manual retry without dropping context or drafts. No automatic model switch.
+6. Run identical acceptance scenarios in each plugin, including cancellation, unavailable sources and provider errors. Record actual host evidence separately from unit tests.
+
+## Delivery 2 — update a pending suggestion
+
+Keep the logical suggestion, analysis and conversation. Save changes the pending representation, not the editorial resolution. Restore initial wording separately. Accept/reject stays binary; record inquiry and wording origin separately, preserving investigator origin after manual edits. Use normal feedback only on terminal resolution.
+
+Before enabling writes, verify a durable previous/proposed checkpoint and an independent location identity per host. Recover before normal reconciliation. Preserve an existing old or new pending mark; restore the old mark only on a proven intact base. Missing identity or external changes mean conflict without writes. Retire completed operations; never force a manuscript save.
+
+The earlier Office.js lab used archived code. It observed lost wrappers, stale ledger text and one intermittent location failure. Repeat validation against current plugins; do not assume identical document storage or recovery.
+
+## Rollback
+
+Do not expose the entry point before the Hub and all three clients agree on the contract. Revert the new entry point independently of review commands; retain saved conversations. No existing review payload or document format changes in delivery 1.
+
+## First implementation boundary: local snapshot, not an HTTP route
+
+Capture the question, the card and the fixed surrounding text (before/after) as values. Preserve the id, type, category, severity when known, context, anchor, justification and optional suggestedText. Empty suggestedText means delete; absence means no replacement. Preserve formatting markup. Map Obsidian proposed to suggestedText and keep its observed original separately when available. Do not copy UI state, document handles, failure details or prior model turns.
+
+The Hub owns the eventual wire schema. Define the route there first, then update the generated hub-contract snapshot and gate the shared client on supported Hub versions. Do not hand-edit generated declarations. Keep inquiry separate from feedback; check module permissions before rollout. Start with a response all three transports can read, including Obsidian requestUrl and legacy XHR. Do not assume browser streaming support.
