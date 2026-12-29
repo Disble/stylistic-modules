@@ -9,7 +9,7 @@ Monorepo of the modules (plugins) the Stylistic Hub installs. Bun workspaces: `p
 - **Lowest host first.** A package that `plugins/word-legacy` consumes must run in Internet Explorer 11: ES5 library only (no `Map`, `Set`, `Object.assign`, `String.startsWith`, `fetch`), checked by that plugin's `tsc` type check.
 - **Packages are internal.** They export TypeScript source and are never published; each plugin bundles them with its own build.
 - **A module keeps its identity.** Component id, Office id and manifest URLs are fixed by the hub ([add-in contract](https://github.com/Disble/stylistic-hub/blob/main/docs/addin-contract.md)); the plugin's `package.json` declares them under `stylisticModule`.
-- **Type checking.** `bun check` everywhere except `plugins/word-legacy`, which keeps `tsc`: `bun check` has no ES5 target and does not reject ES2015 library calls.
+- **Type checking.** `bun check` everywhere except the ES5 workspaces (`plugins/word-legacy`, `packages/core`, `packages/design`, `packages/hub-client`), which keep `tsc`: `bun check` has no ES5 target and does not reject ES2015 library calls. Their `bun-controls.json` turns `bun check` off in `dharness check` (1.17.1 or later); a new ES5 workspace needs its own.
 - **Do not name a script `check`.** `bun check` runs a script of that name instead of the type checker. The aggregate script is `verify`.
 
 ## Working here
