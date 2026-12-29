@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { inquiryExcerpt, InquirySession, splitCitations } from '../index'
+import { inquiryActivityLabel, inquiryExcerpt, InquirySession, splitCitations } from '../index'
 
 const card = {
   id: '0123456789abcdef', type: 'track-change' as const, category: 'Style',
@@ -239,5 +239,21 @@ describe('splitCitations', () => {
       { type: 'citation', number: 3, source: sources[1] },
       { type: 'text', text: ' fin' }
     ])
+  })
+})
+
+describe('inquiryActivityLabel', () => {
+  const activity = (tool: string, outcome: 'ok' | 'error' = 'ok') => ({ tool, query: 'solo', outcome, durationMs: 1200 })
+
+  it('names each tool for the author and says when it failed', () => {
+    expect(inquiryActivityLabel(activity('search_rae'))).toBe('Buscó «solo» en la RAE')
+    expect(inquiryActivityLabel(activity('read_rae_entry'))).toBe('Leyó «solo» en el Diccionario panhispánico de dudas')
+    expect(inquiryActivityLabel(activity('search_web'))).toBe('Buscó «solo» en la web')
+    expect(inquiryActivityLabel(activity('search_web', 'error'))).toBe('No se pudo completar: buscar «solo» en la web')
+    expect(inquiryActivityLabel(activity('read_rae_entry', 'error'))).toBe('No se pudo completar: leer «solo» en el Diccionario panhispánico de dudas')
+  })
+
+  it('keeps a tool from a newer hub visible', () => {
+    expect(inquiryActivityLabel(activity('otra'))).toBe('Consultó «solo» en otra fuente')
   })
 })

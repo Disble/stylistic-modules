@@ -1,4 +1,4 @@
-import type { InquiryAnswerPart, InquirySource } from './inquirySession.types'
+import type { InquiryActivity, InquiryAnswerPart, InquirySource } from './inquirySession.types'
 
 /**
  * Splits an answer into text and `[n]` citations. Only a number that exists in the turn's sources becomes a
@@ -28,4 +28,20 @@ export function splitCitations(answer: string, sources: readonly InquirySource[]
   }
   if (start < answer.length) parts.push({ type: 'text', text: answer.slice(start) })
   return parts
+}
+
+/** What each hub tool did: done, attempted, and where. Unknown tools of a newer hub use the last entry. */
+const TOOLS: { [tool: string]: [string, string, string] } = {
+  search_rae: ['Buscó', 'buscar', 'en la RAE'],
+  read_rae_entry: ['Leyó', 'leer', 'en el Diccionario panhispánico de dudas'],
+  search_web: ['Buscó', 'buscar', 'en la web'],
+  other: ['Consultó', 'consultar', 'en otra fuente']
+}
+
+/** One line that tells the author what the investigator consulted, the same in every panel. */
+export function inquiryActivityLabel(activity: InquiryActivity): string {
+  const known = Object.prototype.hasOwnProperty.call(TOOLS, activity.tool)
+  const words = TOOLS[known ? activity.tool : 'other'] as [string, string, string]
+  const failed = activity.outcome === 'error'
+  return (failed ? 'No se pudo completar: ' + words[1] : words[0]) + ' «' + activity.query + '» ' + words[2]
 }

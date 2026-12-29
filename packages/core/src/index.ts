@@ -46,7 +46,7 @@ export { DOCUMENT_UUID_SETTINGS_KEY, UUID_PATTERN, STYLISTIC_TAG_PREFIX } from '
 export { suggestionTag } from './identity/identity'
 
 export { InquirySession, inquiryExcerpt } from './inquirySession/inquirySession'
-export { splitCitations } from './inquirySession/inquirySession.helpers'
+export { inquiryActivityLabel, splitCitations } from './inquirySession/inquirySession.helpers'
 export type {
   AskInquiry,
   InquiryActivity,

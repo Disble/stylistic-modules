@@ -15,7 +15,6 @@ S5. Same behavior in Obsidian, Word and Word before 2024 (ES5, IE11).
 
 - Request, both variants: optional `allowWeb: true`. Sent only after a reply with `webSuggested`, never by default, so an older Hub never sees it.
 - Reply, all optional: `sources: [{number, title, url, kind: 'specialist' | 'web', consultedAt?}]`, `activity: [{tool, query, outcome: 'ok' | 'error', durationMs}]`, `webSuggested: true`. An older Hub omits them and the panel looks as it does today.
-- Tools: `packages/hub-client` maps tool names to nothing; the panels name them for the author.
 
 ## Design
 
@@ -23,6 +22,9 @@ S5. Same behavior in Obsidian, Word and Word before 2024 (ES5, IE11).
 - The prompt belongs to the last turn. Asking something else also leaves it unanswered and hides it.
 - Only http and https links open, in the system browser. A `[n]` without a matching source stays plain text.
 - The answer stays plain text otherwise; no Markdown or HTML from the Hub is rendered.
+- Shared pieces in core: `splitCitations`, `inquiryActivityLabel`, `InquirySession.canAllowWeb`, `allowWeb()`, `declineWeb()`.
+- Same words in every panel: "Fuentes (N)"; kind "Fuente especializada" / "Página web"; "Ver original"; citation button named "Ver fuente N: <title>"; activity summary "Actividad (N)"; prompt "¿Quieres que busque en la web?" with "Buscar en la web", "No buscar" and "El permiso vale solo para esta pregunta. La búsqueda se envía a Exa."; repeated question shown as "Permitiste buscar en la web para esta pregunta."
+- A citation button opens the sources list and moves focus to that source. "Fuentes" and "Actividad" start collapsed.
 
 ## Tasks
 
