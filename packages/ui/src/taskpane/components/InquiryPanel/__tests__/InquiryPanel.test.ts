@@ -23,6 +23,7 @@ vi.mock("../../../ResultsPanelStore", async (importOriginal) => {
 import {
   getResultsPanelState,
   openResultsPanelInquiry,
+  refreshResultsPanelInquiries,
   resetResultsPanelState,
   restoreResultsPanel,
 } from "../../../ResultsPanelStore";
@@ -31,8 +32,11 @@ import { InquiryReference } from "../../InquiryReference";
 import { InquiryPanel } from "../InquiryPanel";
 
 /** Shows a review with one pending card and opens its inquiry over the given transport. */
-async function open(inquire: AskInquiry): Promise<void> {
-  const inquiries = { canInquire: () => Promise.resolve(true), inquire };
+async function open(
+  inquire: AskInquiry,
+  canInquire: () => Promise<boolean> = () => Promise.resolve(true)
+): Promise<void> {
+  const inquiries = { canInquire, inquire };
   restoreResultsPanel(
     [
       {
@@ -164,6 +168,47 @@ describe("InquiryPanel", () => {
     expect(inquire).not.toHaveBeenCalled();
 
     expect(press("Enter")).toBe(true);
+    expect(inquire).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables Enviar and ignores Enter or clicks while access is undecided or refused, then sends only on request after a regrant", async () => {
+    const inquire = vi.fn<AskInquiry>().mockResolvedValue({ threadId: "t", answer: "Sí." });
+    let deny: (allowed: boolean) => void = () => undefined;
+    let regrant: (allowed: boolean) => void = () => undefined;
+    const canInquire = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValueOnce(true)
+      .mockReturnValueOnce(new Promise<boolean>((resolve) => (deny = resolve)))
+      .mockReturnValueOnce(new Promise<boolean>((resolve) => (regrant = resolve)));
+    await open(inquire, canInquire);
+    write("¿Por qué?");
+
+    refreshResultsPanelInquiries();
+    const pending = render();
+    expect(getByTestId(pending.current, "inquiry-send").props.disabledFocusable).toBe(true);
+    press("Enter");
+    getByTestId(pending.current, "inquiry-send").props.onClick();
+    expect(inquire).not.toHaveBeenCalled();
+
+    deny(false);
+    await flushPromises();
+    const denied = render();
+    expect(getByTestId(denied.current, "inquiry-send").props.disabledFocusable).toBe(true);
+    press("Enter");
+    getByTestId(denied.current, "inquiry-send").props.onClick();
+    expect(inquire).not.toHaveBeenCalled();
+    expect(getByTestId(denied.current, "inquiry-question").props.value).toBe("¿Por qué?");
+
+    refreshResultsPanelInquiries();
+    press("Enter");
+    expect(inquire).not.toHaveBeenCalled();
+    regrant(true);
+    await flushPromises();
+    const granted = render();
+    expect(getByTestId(granted.current, "inquiry-send").props.disabledFocusable).toBe(false);
+    expect(getByTestId(granted.current, "inquiry-question").props.value).toBe("¿Por qué?");
+    expect(inquire).not.toHaveBeenCalled();
+    getByTestId(granted.current, "inquiry-send").props.onClick();
     expect(inquire).toHaveBeenCalledTimes(1);
   });
 

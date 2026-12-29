@@ -20,9 +20,10 @@ export function failureKeyOf(failure: SessionState['failure']): string | undefin
 }
 
 /** What to do with the results panel so it shows the review: replace it only when it does not already show it, hide it behind the error screen of a query retry, and say how many suggestions the analysis placed. */
-export function resultsPlanOf(state: SessionState, panel: ReadonlyArray<ResultsPanelCardState>, analysis: { ended: boolean; reviewBefore: SessionState['review'] }): ResultsPlan {
+export function resultsPlanOf(state: SessionState, panel: ReadonlyArray<ResultsPanelCardState>, analysis: { ended: boolean; reviewBefore: SessionState['review']; shownReview?: string }): ResultsPlan {
   const cards = state.review?.cards ?? []
-  const replace = cardsMatchPanel(cards, panel) ? 'keep' : cards.length > 0 ? 'restore' : 'reset'
+  const sameReview = analysis.shownReview === state.review?.documentId
+  const replace = sameReview && cardsMatchPanel(cards, panel) ? 'keep' : cards.length > 0 ? 'restore' : 'reset'
   const isNewReview = analysis.ended && !state.failure && state.review !== analysis.reviewBefore
   return { replace, hidden: state.failure?.retry === 'query', placed: isNewReview ? cards.filter((card) => card.status !== 'not-applied').length : 0 }
 }

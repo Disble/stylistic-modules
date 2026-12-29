@@ -63,6 +63,8 @@ export type ResultsPanelState = Readonly<{
   activeFilter: ResultsPanelFilter;
   /** Whether the hub takes questions from this module; false until it says so. */
   canInquire: boolean;
+  /** Which review the cards belong to, when the host names it. */
+  review?: string;
   cards: readonly ResultsPanelCardState[];
   /** The conversation that fills the pane, while one is open. */
   inquiry?: ResultsPanelInquiry;

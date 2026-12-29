@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HttpRequest } from '@stylistic/hub-client'
-import { getResultsPanelState, resetResultsPanelState, restoreResultsPanel } from '@stylistic/ui'
+import { editResultsPanelInquiry, getResultsPanelState, openResultsPanelInquiry, resetResultsPanelState, restoreResultsPanel, sendResultsPanelInquiry } from '@stylistic/ui'
 import type { ResultsPanelDeps } from '@stylistic/ui'
+import { makeSuggestion } from '@stylistic/ui/testing'
 import { expectedProof } from '../hubGuard/hubGuard.helpers'
 
 /** What the plugin registered with the fake Obsidian. */
@@ -28,19 +29,24 @@ vi.mock('obsidian', () => {
 
 import StylisticPlugin from './main'
 
-/** Loads the plugin over a hub that takes questions only from the token `new-token`. */
-async function load() {
+/** Loads the plugin over a hub that takes questions only with the accepted token. */
+async function load(accepted = 'new-token') {
   const plugin = new (StylisticPlugin as unknown as new () => StylisticPlugin)()
   const asked: Array<string | undefined> = []
+  const sent: string[] = []
   plugin.request = async (request: HttpRequest) => {
     const url = new URL(request.url)
     if (url.pathname === '/hub-proof') return { status: 200, body: JSON.stringify({ proof: await expectedProof(registered.data.token, url.searchParams.get('nonce') ?? '') }) }
     asked.push(request.headers['Authorization'])
-    return { status: 200, body: JSON.stringify({ available: request.headers['Authorization'] === 'Bearer new-token' }) }
+    if (url.pathname.endsWith('/inquiries')) {
+      sent.push(url.pathname)
+      return { status: 200, body: JSON.stringify({ threadId: 't', answer: 'Sí.' }) }
+    }
+    return { status: 200, body: JSON.stringify({ available: request.headers['Authorization'] === `Bearer ${accepted}` }) }
   }
   await plugin.onload()
   const { deps } = (registered.pane as { actions: { deps: ResultsPanelDeps } }).actions
-  return { plugin, asked, deps }
+  return { plugin, asked, sent, deps }
 }
 
 beforeEach(() => {
@@ -60,5 +66,31 @@ describe('the hub token', () => {
 
     await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(true))
     expect(asked).toEqual(['Bearer old-token', 'Bearer new-token'])
+  })
+
+  it('sends nothing through a new token after the hub stops taking questions, keeps the draft and sends only when asked after access returns', async () => {
+    const { plugin, sent, deps } = await load('old-token')
+    const { canInquire, inquire } = deps.inquiries!
+    // The inquiry uses the plugin's guarded client; only the session's own card lookup is left out here.
+    const panelDeps = { ...deps, inquiries: { canInquire, inquire } }
+    restoreResultsPanel([{ analysisId: 'a1', recordedAt: '', isSelection: false, suggestion: makeSuggestion({ id: 'a' }), review: { kind: 'pending' } }], panelDeps, { review: 'doc-1' })
+    await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(true))
+    openResultsPanelInquiry('a')
+    editResultsPanelInquiry('¿Por qué?')
+
+    registered.data = { token: 'new-token' }
+    plugin.onExternalSettingsChange()
+    await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(false))
+    await sendResultsPanelInquiry()
+    expect(sent).toEqual([])
+    expect(getResultsPanelState().inquiry).toMatchObject({ draft: '¿Por qué?', canSend: false })
+
+    registered.data = { token: 'old-token' }
+    plugin.onExternalSettingsChange()
+    await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(true))
+    expect(sent).toEqual([])
+    expect(getResultsPanelState().inquiry).toMatchObject({ draft: '¿Por qué?', canSend: true })
+    await sendResultsPanelInquiry()
+    expect(sent).toEqual(['/api/v1/inquiries'])
   })
 })

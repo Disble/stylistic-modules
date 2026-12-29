@@ -134,6 +134,81 @@ describe("results panel inquiries", () => {
     });
   });
 
+  describe("access while a conversation is open", () => {
+    it("sends nothing while renewed access is undecided or refused, keeps the draft, and sends only when the author asks after a regrant", async () => {
+      const check = vi
+        .fn<() => Promise<boolean>>()
+        .mockResolvedValueOnce(true)
+        .mockReturnValueOnce(new Promise<boolean>(() => undefined));
+      const { deps, inquire } = makeDeps({ canInquire: check });
+      await show(deps, [entry("a")]);
+      draft("a", "¿Por qué?");
+
+      refreshResultsPanelInquiries();
+      await sendResultsPanelInquiry();
+
+      expect(inquire).not.toHaveBeenCalled();
+      expect(getResultsPanelState().inquiry).toMatchObject({
+        draft: "¿Por qué?",
+        pending: false,
+        canSend: false,
+      });
+
+      let deny: (allowed: boolean) => void = () => undefined;
+      check.mockReturnValueOnce(new Promise<boolean>((resolve) => (deny = resolve)));
+      refreshResultsPanelInquiries();
+      deny(false);
+      await flushPromises();
+      await sendResultsPanelInquiry();
+
+      expect(inquire).not.toHaveBeenCalled();
+      expect(getResultsPanelState()).toMatchObject({
+        canInquire: false,
+        inquiry: { draft: "¿Por qué?", pending: false, canSend: false },
+      });
+
+      let regrant: (allowed: boolean) => void = () => undefined;
+      check.mockReturnValueOnce(new Promise<boolean>((resolve) => (regrant = resolve)));
+      refreshResultsPanelInquiries();
+      await sendResultsPanelInquiry();
+      regrant(true);
+      await flushPromises();
+
+      expect(inquire).not.toHaveBeenCalled();
+      expect(getResultsPanelState().inquiry).toMatchObject({ draft: "¿Por qué?", canSend: true });
+      await sendResultsPanelInquiry();
+
+      expect(inquire).toHaveBeenCalledTimes(1);
+      expect(inquire.mock.calls[0][0]).toMatchObject({ question: "¿Por qué?" });
+    });
+
+    it("ignores a late grant from an earlier check while the latest check is still pending", async () => {
+      let earlier: (allowed: boolean) => void = () => undefined;
+      let latest: (allowed: boolean) => void = () => undefined;
+      const check = vi
+        .fn<() => Promise<boolean>>()
+        .mockResolvedValueOnce(true)
+        .mockReturnValueOnce(new Promise<boolean>((resolve) => (earlier = resolve)))
+        .mockReturnValueOnce(new Promise<boolean>((resolve) => (latest = resolve)));
+      const { deps, inquire } = makeDeps({ canInquire: check });
+      await show(deps, [entry("a")]);
+      draft("a", "¿Por qué?");
+
+      refreshResultsPanelInquiries();
+      refreshResultsPanelInquiries();
+      earlier(true);
+      await flushPromises();
+      await sendResultsPanelInquiry();
+
+      expect(inquire).not.toHaveBeenCalled();
+      expect(getResultsPanelState().canInquire).toBe(false);
+      latest(true);
+      await flushPromises();
+      expect(getResultsPanelState().canInquire).toBe(true);
+      expect(getResultsPanelState().inquiry?.canSend).toBe(true);
+    });
+  });
+
   describe("one card", () => {
     it("opens from a card waiting for the author and from no other", async () => {
       const { deps } = makeDeps();

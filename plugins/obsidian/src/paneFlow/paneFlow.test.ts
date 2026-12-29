@@ -162,6 +162,31 @@ describe('the pane over the real session', () => {
       await vi.waitFor(() => expect(getResultsPanelState().cards).toHaveLength(1))
       expect(getResultsPanelState().inquiry).toBeUndefined()
     })
+
+    it('shows a second note with the same pending card ids instead of keeping the first note conversations', async () => {
+      let answer: (reply: { threadId: string; answer: string }) => void = () => undefined
+      const inquiry = new Promise<{ threadId: string; answer: string }>((resolve) => {
+        answer = resolve
+      })
+      const hub = { canInquire: async () => true, inquire: vi.fn(() => inquiry) }
+      const { showNote } = await analysed(hub)
+      openResultsPanelInquiry('a')
+      editResultsPanelInquiry('¿Nota uno?')
+      const sending = sendResultsPanelInquiry()
+
+      const second: Review = { documentId: 'doc-2', cards: [{ id: 'a', category: 'ortografia', type: 'track-change', context: 'La casa vino.', anchor: 'vino', proposed: 'viene', justification: 'Otra razón.', original: 'viejo', status: 'pending' }] }
+      await showNote({ path: 'b.md', review: second, text: 'La casa vino.\n' })
+      await vi.waitFor(() => expect(getResultsPanelState()).toMatchObject({ canInquire: true, cards: [{ suggestion: { context: 'La casa vino.' } }] }))
+      expect(getResultsPanelState().cards[0]?.suggestion).toMatchObject({ id: 'a', anchor: 'vino', context: 'La casa vino.', justification: 'Otra razón.' })
+      expect(getResultsPanelState().inquiry).toBeUndefined()
+
+      openResultsPanelInquiry('a')
+      editResultsPanelInquiry('¿Nota dos?')
+      answer({ threadId: 't-uno', answer: 'Respuesta de la primera nota.' })
+      await sending
+      await vi.waitFor(() => expect(getResultsPanelState().inquiry?.card.context).toBe('La casa vino.'))
+      expect(getResultsPanelState().inquiry).toMatchObject({ draft: '¿Nota dos?', turns: [] })
+    })
   })
 
   it('closes the review, which empties the pane', async () => {

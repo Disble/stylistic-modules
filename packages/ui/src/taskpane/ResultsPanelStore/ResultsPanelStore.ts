@@ -272,8 +272,11 @@ export function editResultsPanelInquiry(draft: string): void {
 /** Sends the written question. A failure leaves it in place for the author to send again. */
 export async function sendResultsPanelInquiry(): Promise<void> {
   const session = findOpenInquiry();
-  const sent = session?.send();
-  if (!session || !sent) {
+  if (!session || !useResultsPanelStore.getState().canInquire) {
+    return;
+  }
+  const sent = session.send();
+  if (!sent) {
     return;
   }
   syncOpenInquiry(session);

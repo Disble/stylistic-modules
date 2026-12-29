@@ -270,6 +270,8 @@ export function showResultsPanelCards(
     }
   }
   const { inquiry } = useResultsPanelStore.getState();
+  const keptInquiry =
+    inquiry && inquiries.has(inquiry.card.id) ? { ...inquiry, canSend: false } : undefined;
 
   RESULTS_PANEL_SESSION.context = { ...context, inquiries };
   clearToastTimer();
@@ -279,7 +281,8 @@ export function showResultsPanelCards(
       activeFilter: "all",
       canInquire: false,
       cards: sortCards(cards),
-      inquiry: inquiry && inquiries.has(inquiry.card.id) ? inquiry : undefined,
+      inquiry: keptInquiry,
+      review: context.review,
       summaryText: buildSuggestionProgressSummaryText(context.summaryModel, context.isSelection),
       visible: true,
     },
@@ -288,15 +291,24 @@ export function showResultsPanelCards(
   void checkInquiryAccess();
 }
 
+/** Records whether the hub takes questions and brings the open conversation in line, never sending by itself. */
+function publishInquiryAccess(isAvailable: boolean): void {
+  useResultsPanelStore.setState({ canInquire: isAvailable });
+  const session = findOpenInquiry();
+  if (session) {
+    syncOpenInquiry(session);
+  }
+}
+
 /** Offers questions only once the hub the host uses now says it takes them. */
 export async function checkInquiryAccess(): Promise<void> {
   const { context } = RESULTS_PANEL_SESSION;
   const check = context.deps?.inquiries?.canInquire();
   context.inquiryCheck = check;
-  useResultsPanelStore.setState({ canInquire: false });
+  publishInquiryAccess(false);
   const isAvailable = await check?.catch(() => false);
   if (isAvailable && RESULTS_PANEL_SESSION.context.inquiryCheck === check) {
-    useResultsPanelStore.setState({ canInquire: true });
+    publishInquiryAccess(true);
   }
 }
 
@@ -316,8 +328,10 @@ export function findOpenInquiry(): InquirySession | undefined {
 
 /** Copies what a session holds, so the pane sees each change as a new value. */
 export function viewInquiry(session: InquirySession): ResultsPanelInquiry {
-  const { card, draft, pending, error, canSend } = session;
+  const { card, draft, pending, error } = session;
   const turns = session.turns.map((turn, id) => ({ ...turn, id }));
+  // A revoked or undecided hub answers no question, whatever the session itself would allow.
+  const canSend = session.canSend && useResultsPanelStore.getState().canInquire;
   return { card, draft, pending, error, canSend, turns };
 }
 
