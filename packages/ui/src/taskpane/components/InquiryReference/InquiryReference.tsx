@@ -27,7 +27,7 @@ export function InquiryReference({
     >
       <Button
         appearance="transparent"
-        aria-controls="inquiry-detail"
+        aria-controls={isOpen ? "inquiry-detail" : undefined}
         aria-expanded={isOpen}
         className={classes.toggle}
         icon={<Chevron aria-hidden="true" />}

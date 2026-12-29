@@ -101,6 +101,18 @@ describe("InquiryReference", () => {
     expect(html).toContain("Eliminar este texto");
   });
 
+  it("points aria-controls to the detail only while it is rendered", () => {
+    const openHtml = markup(CARD, true);
+    expect(openHtml).toContain('aria-expanded="true"');
+    expect(openHtml).toContain('aria-controls="inquiry-detail"');
+    expect(openHtml).toContain('id="inquiry-detail"');
+
+    const foldedHtml = markup(CARD, false);
+    expect(foldedHtml).toContain('aria-expanded="false"');
+    expect(foldedHtml).not.toContain("aria-controls");
+    expect(foldedHtml).not.toContain('id="inquiry-detail"');
+  });
+
   it("asks to fold or unfold from the whole header row", () => {
     const onToggle = vi.fn();
     const tree = InquiryReference({ card: CARD, isOpen: true, onToggle }) as AnyElement;
