@@ -45,5 +45,7 @@ export type { MarkdownFormatting } from './formatting/formatting'
 export { DOCUMENT_UUID_SETTINGS_KEY, UUID_PATTERN, STYLISTIC_TAG_PREFIX } from './identity/identity.constants'
 export { suggestionTag } from './identity/identity'
 
+export { InquirySession, inquiryExcerpt } from './inquirySession/inquirySession'
+export type { AskInquiry } from './inquirySession/inquirySession.types'
 export { captureEditorialInquiry } from './editorialInquiry/editorialInquiry'
 export type { EditorialInquiry, InquiryCard } from './editorialInquiry/editorialInquiry.types'
