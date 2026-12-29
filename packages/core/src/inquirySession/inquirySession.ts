@@ -15,6 +15,7 @@ export class InquirySession {
   private readonly snapshot: EditorialInquiry
   private threadId?: string
   private webDeclined = false
+  private webPending = false
   readonly turns: InquiryTurn[] = []
   draft = ''
   pending = false
@@ -30,6 +31,11 @@ export class InquirySession {
 
   get card(): Readonly<InquiryCard> {
     return this.snapshot.card
+  }
+
+  /** Whether the pending answer is a web search repeating the last question. */
+  get pendingWeb(): boolean {
+    return this.webPending
   }
 
   get canSend(): boolean {
@@ -57,6 +63,7 @@ export class InquirySession {
     const request = this.threadId ? { threadId: this.threadId, question } : { ...this.snapshot, question }
     this.pending = true
     this.error = ''
+    this.webDeclined = true
     return this.ask(request).then(reply => {
       this.threadId = reply.threadId
       this.addTurn(question, reply, false)
@@ -75,10 +82,12 @@ export class InquirySession {
     const question = last.question
     const threadId = this.threadId as string
     this.pending = true
+    this.webPending = true
     this.error = ''
     return this.ask({ threadId, question, allowWeb: true }).then(reply => {
       this.threadId = reply.threadId
       this.addTurn(question, reply, true)
+      this.webPending = false
       this.pending = false
     }, (error: unknown) => {
       this.fail(error)
@@ -107,6 +116,7 @@ export class InquirySession {
   }
 
   private fail(error: unknown): void {
+    this.webPending = false
     this.pending = false
     this.error = (error as { code?: string } | null)?.code === 'no_model'
       ? 'Selecciona un modelo para las consultas en Stylistic Hub.'

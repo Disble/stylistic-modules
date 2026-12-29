@@ -34,7 +34,7 @@ export const SOURCED_REPLY = {
       title: "Página sintética",
       url: "http://example.org/2",
       kind: "web" as const,
-      consultedAt: "2026-02-03T00:00:00.000Z",
+      consultedAt: "10/03/2026",
     },
   ],
   activity: [

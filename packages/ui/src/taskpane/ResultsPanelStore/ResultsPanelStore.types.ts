@@ -91,8 +91,6 @@ export type ResultsPanelContext = {
   inquiries: Map<string, InquirySession>;
   /** The latest check of whether the hub takes questions; the answer of any other is ignored. */
   inquiryCheck?: Promise<boolean>;
-  /** The session waiting on a permitted web search, so its pending state does not show the draft as sent. */
-  pendingWeb?: InquirySession;
   summaryModel?: SuggestionProgressSummaryModel;
 };
 

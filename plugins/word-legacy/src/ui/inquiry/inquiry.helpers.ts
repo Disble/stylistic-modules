@@ -24,16 +24,7 @@ export function openOriginalLink(url: string): void {
     Office.context.ui.openBrowserWindow(url)
     return
   }
-  window.open(url, '_blank')
-}
-
-/** A consulted date shown as the date part when it is a valid timestamp, otherwise as it came. */
-function consultedDate(value: string): string {
-  const date = new Date(value)
-  if (isNaN(date.getTime())) return value
-  const month = date.getUTCMonth() + 1
-  const day = date.getUTCDate()
-  return date.getUTCFullYear() + '-' + (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day
+  window.open(url, '_blank', 'noopener')
 }
 
 /** The way back and the title. */
@@ -142,7 +133,7 @@ function createSources(turn: InquiryTurn, turnIndex: number, actions: Conversati
     const main = el('div', 'inquiry-source-main')
     main.appendChild(el('p', 'inquiry-source-title', source.title))
     main.appendChild(el('p', 'inquiry-source-kind', source.kind === 'web' ? INQUIRY_COPY.sourceKindWeb : INQUIRY_COPY.sourceKindSpecialist))
-    if (source.consultedAt) main.appendChild(el('p', 'inquiry-source-date', INQUIRY_COPY.sourceConsulted + consultedDate(source.consultedAt)))
+    if (source.consultedAt) main.appendChild(el('p', 'inquiry-source-date', INQUIRY_COPY.sourceConsulted + source.consultedAt))
     main.appendChild(createOriginalButton(source, actions))
     item.appendChild(main)
     list.appendChild(item)
@@ -232,7 +223,7 @@ function createWebPrompt(actions: ConversationActions): HTMLElement {
   node.appendChild(el('p', 'inquiry-permission-text', INQUIRY_COPY.permissionQuestion))
   const row = el('div', 'inquiry-permission-actions')
   row.appendChild(createButton({ label: INQUIRY_COPY.permissionAllow, onClick: actions.allowWeb }))
-  row.appendChild(createButton({ label: INQUIRY_COPY.permissionDecline, variant: 'subtle', onClick: actions.declineWeb }))
+  row.appendChild(createButton({ label: INQUIRY_COPY.permissionDecline, onClick: actions.declineWeb }))
   node.appendChild(row)
   node.appendChild(el('p', 'inquiry-permission-note', INQUIRY_COPY.permissionNote))
   return node
@@ -254,7 +245,7 @@ export function createConversation(session: InquirySession, actions: Conversatio
   /** The lines after the answered exchanges: the question on its way, the failure, the web prompt or the invitation. */
   function looseLines(): HTMLElement[] {
     if (session.pending) {
-      if (actions.isWebPending()) return [waitingLine()]
+      if (session.pendingWeb) return [waitingLine()]
       return [labelled('div', 'inquiry-mine', INQUIRY_COPY.mine, session.draft.trim()), waitingLine()]
     }
     const lines: HTMLElement[] = []

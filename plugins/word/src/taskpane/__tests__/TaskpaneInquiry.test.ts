@@ -208,6 +208,35 @@ describe("taskpane inquiry wiring", () => {
     ]);
   });
 
+  it("opens sources with window.open and noopener when the host has no browser window", async () => {
+    const open = vi.fn();
+    vi.stubGlobal("window", { open });
+    (globalThis as any).Office.context = { ui: {} };
+    fetchStub.mockImplementation(async (url) =>
+      url.endsWith("/availability")
+        ? reply(200, { available: true })
+        : reply(200, {
+            threadId: "t-1",
+            answer: "Razón [1].",
+            sources: [
+              {
+                number: 1,
+                title: "Manual sintético",
+                url: "https://example.org/manual",
+                kind: "specialist",
+              },
+            ],
+          })
+    );
+    const ui = await openTaskpane();
+    ui.openResultsPanelInquiry("s-1");
+    ui.editResultsPanelInquiry("¿Por qué?");
+    await ui.sendResultsPanelInquiry();
+    ui.openResultsPanelSource("https://example.org/manual");
+
+    expect(open).toHaveBeenCalledWith("https://example.org/manual", "_blank", "noopener");
+  });
+
   it.each([401, 404])("offers no inquiry when the hub answers %i", async (status) => {
     fetchStub.mockImplementation(async () => reply(status, { detail: "no" }));
 

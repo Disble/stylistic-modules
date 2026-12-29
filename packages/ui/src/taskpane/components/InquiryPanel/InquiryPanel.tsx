@@ -72,7 +72,6 @@ export function InquiryPanel(): React.JSX.Element | null {
             <p>{INQUIRY_PANEL_COPY.webQuestion}</p>
             <div className={classes.permissionActions}>
               <Button
-                appearance="primary"
                 data-testid="inquiry-allow-web"
                 onClick={view.onAllowWeb}
                 type="button"

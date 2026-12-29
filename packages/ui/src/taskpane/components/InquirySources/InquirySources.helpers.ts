@@ -15,14 +15,3 @@ export function sourcesLabel(count: number): string {
 export function sourceKind(kind: InquirySource["kind"]): string {
   return kind === "web" ? INQUIRY_SOURCES_COPY.web : INQUIRY_SOURCES_COPY.specialist;
 }
-
-/** Formats an ISO consultation timestamp as a day, month and year. */
-export function consultedDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  return `${day}/${month}/${date.getUTCFullYear()}`;
-}

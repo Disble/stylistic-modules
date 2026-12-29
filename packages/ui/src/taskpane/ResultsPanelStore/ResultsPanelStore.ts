@@ -295,13 +295,8 @@ export async function allowResultsPanelInquiryWeb(): Promise<void> {
   if (!allowed) {
     return;
   }
-  const { context } = RESULTS_PANEL_SESSION;
-  context.pendingWeb = session;
   syncOpenInquiry(session);
   await allowed;
-  if (context.pendingWeb === session) {
-    delete context.pendingWeb;
-  }
   syncOpenInquiry(session);
 }
 

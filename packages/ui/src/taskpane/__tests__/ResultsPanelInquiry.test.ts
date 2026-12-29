@@ -28,20 +28,20 @@ const REPLY = { threadId: "thread-1", answer: "Porque se repite." };
 /** A synthetic sourced reply with activity and a web suggestion. */
 const SOURCED_REPLY = {
   threadId: "thread-1",
-  answer: "Raz�n [1] y [2].",
+  answer: "Razón [1] y [2].",
   sources: [
     {
       number: 1,
-      title: "Manual sint�tico",
+      title: "Manual sintético",
       url: "https://example.org/manual",
       kind: "specialist" as const,
     },
     {
       number: 2,
-      title: "P�gina sint�tica",
+      title: "Página sintética",
       url: "http://example.org/page",
       kind: "web" as const,
-      consultedAt: "2026-02-03T00:00:00.000Z",
+      consultedAt: "10/03/2026",
     },
   ],
   activity: [
@@ -360,7 +360,7 @@ describe("results panel inquiries", () => {
         openExternal,
       });
       await show(deps);
-      draft("a", "�Por qu�?");
+      draft("a", "¿Por qué?");
       await sendResultsPanelInquiry();
 
       expect(getResultsPanelState().inquiry).toMatchObject({
@@ -402,7 +402,7 @@ describe("results panel inquiries", () => {
         .mockResolvedValueOnce(allowedReply);
       const { deps } = makeDeps({ canInquire: check, inquire });
       await show(deps, [entry("a")]);
-      draft("a", "�Por qu�?");
+      draft("a", "¿Por qué?");
       await sendResultsPanelInquiry();
       editResultsPanelInquiry(" borrador ");
 
@@ -442,7 +442,7 @@ describe("results panel inquiries", () => {
       await allowed;
 
       expect(inquire.mock.calls[1]).toStrictEqual([
-        { threadId: "thread-1", question: "�Por qu�?", allowWeb: true },
+        { threadId: "thread-1", question: "¿Por qué?", allowWeb: true },
       ]);
       expect(getResultsPanelState().inquiry).toMatchObject({
         pending: false,
@@ -461,7 +461,7 @@ describe("results panel inquiries", () => {
         .mockResolvedValueOnce({ ...SOURCED_REPLY, answer: "Con la web.", webSuggested: false });
       const { deps } = makeDeps({ inquire });
       await show(deps);
-      draft("a", "�Por qu�?");
+      draft("a", "¿Por qué?");
       await sendResultsPanelInquiry();
       editResultsPanelInquiry(" borrador ");
 
@@ -477,7 +477,7 @@ describe("results panel inquiries", () => {
       await allowResultsPanelInquiryWeb();
       expect(inquire).toHaveBeenCalledTimes(3);
       expect(inquire.mock.calls[2]).toStrictEqual([
-        { threadId: "thread-1", question: "�Por qu�?", allowWeb: true },
+        { threadId: "thread-1", question: "¿Por qué?", allowWeb: true },
       ]);
       expect(getResultsPanelState().inquiry?.turns[1]).toMatchObject({ webAllowed: true });
     });
@@ -486,7 +486,7 @@ describe("results panel inquiries", () => {
       const inquire = vi.fn<AskInquiry>().mockResolvedValue(SOURCED_REPLY);
       const { deps } = makeDeps({ inquire });
       await show(deps);
-      draft("a", "�Por qu�?");
+      draft("a", "¿Por qué?");
       await sendResultsPanelInquiry();
       editResultsPanelInquiry(" borrador ");
       expect(getResultsPanelState().inquiry?.canAllowWeb).toBe(true);

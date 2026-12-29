@@ -90,6 +90,22 @@ function cleanList<T>(value: unknown, clean: (entry: unknown) => T | undefined):
   return kept
 }
 
+/** Keeps the first valid source of each number; later ones are dropped. */
+function cleanSources(value: unknown): InquirySource[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const kept: InquirySource[] = []
+  const seen: { [number: string]: boolean } = {}
+  for (let index = 0; index < value.length; index++) {
+    const source = cleanSource(value[index])
+    if (source === undefined) continue
+    const number = String(source.number)
+    if (seen[number] === true) continue
+    seen[number] = true
+    kept.push(source)
+  }
+  return kept
+}
+
 /**
  * Checks a `POST /inquiries` reply at the hub boundary. Malformed optional data is dropped without failing the
  * answer, and a reply from an older hub, carrying none of it, comes back unchanged.
@@ -97,7 +113,7 @@ function cleanList<T>(value: unknown, clean: (entry: unknown) => T | undefined):
 export function cleanInquiryReply(value: unknown): InquiryReply {
   if (!isRecord(value)) return value as InquiryReply
   const reply: InquiryReply = { threadId: value.threadId as string, answer: value.answer as string }
-  const sources = cleanList(value.sources, cleanSource)
+  const sources = cleanSources(value.sources)
   if (sources !== undefined) reply.sources = sources
   const activity = cleanList(value.activity, cleanActivity)
   if (activity !== undefined) reply.activity = activity

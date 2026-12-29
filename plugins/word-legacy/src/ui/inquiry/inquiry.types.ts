@@ -18,8 +18,6 @@ export interface Reference {
 
 /** What the conversation needs to do when the author acts in it. */
 export interface ConversationActions {
-  /** Whether the pending exchange is a web search repeating the last question. */
-  isWebPending: () => boolean
   /** Repeats the last question with web permission. */
   allowWeb: () => void
   /** Hides the web prompt without sending anything. */

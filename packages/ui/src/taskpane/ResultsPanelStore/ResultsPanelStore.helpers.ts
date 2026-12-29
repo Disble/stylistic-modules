@@ -272,12 +272,8 @@ export function showResultsPanelCards(
   const { inquiry } = useResultsPanelStore.getState();
   const keptInquiry =
     inquiry && inquiries.has(inquiry.card.id) ? { ...inquiry, canSend: false } : undefined;
-  const pendingWeb =
-    previous.pendingWeb && inquiries.get(previous.pendingWeb.card.id) === previous.pendingWeb
-      ? previous.pendingWeb
-      : undefined;
 
-  RESULTS_PANEL_SESSION.context = { ...context, inquiries, ...(pendingWeb ? { pendingWeb } : {}) };
+  RESULTS_PANEL_SESSION.context = { ...context, inquiries };
   clearToastTimer();
   clearStripTimer();
   useResultsPanelStore.setState(
@@ -338,7 +334,7 @@ export function viewInquiry(session: InquirySession): ResultsPanelInquiry {
   const canInquire = useResultsPanelStore.getState().canInquire;
   const canSend = session.canSend && canInquire;
   const canAllowWeb = session.canAllowWeb && canInquire;
-  const pendingWeb = pending && RESULTS_PANEL_SESSION.context.pendingWeb === session;
+  const pendingWeb = session.pendingWeb;
   return { card, draft, pending, error, canSend, canAllowWeb, pendingWeb, turns };
 }
 

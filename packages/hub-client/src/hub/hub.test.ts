@@ -138,7 +138,7 @@ describe('hub client', () => {
 
   it('keeps valid sources and activity, dropping malformed or unknown entries and non-http links', async () => {
     const specialist = { number: 1, title: 'Manual', url: 'https://example.org/manual', kind: 'specialist' as const }
-    const web = { number: 2, title: 'Page', url: 'http://example.org/page', kind: 'web' as const, consultedAt: '2026-01-02T03:04:05.000Z' }
+    const web = { number: 2, title: 'Page', url: 'http://example.org/page', kind: 'web' as const, consultedAt: '10/03/2026' }
     const searched = { tool: 'search', query: 'blue', outcome: 'ok' as const, durationMs: 12 }
     const failed = { tool: 'fetch', query: 'https://example.org/page', outcome: 'error' as const, durationMs: 250 }
     const t = hubWith(() => reply(200, {
@@ -167,6 +167,18 @@ describe('hub client', () => {
     expect(await t.hub.inquire({ threadId: 't1', question: 'Why?' })).toStrictEqual({
       threadId: 't1', answer: 'Because [1].',
       sources: [specialist, web], activity: [searched, failed], webSuggested: true
+    })
+  })
+
+  it('keeps only the first source when two share a number', async () => {
+    const first = { number: 1, title: 'First', url: 'https://example.org/first', kind: 'specialist' as const }
+    const duplicate = { number: 1, title: 'Second', url: 'https://example.org/second', kind: 'web' as const }
+    const other = { number: 2, title: 'Other', url: 'https://example.org/other', kind: 'web' as const }
+    const t = hubWith(() => reply(200, {
+      threadId: 't1', answer: 'Because [1] and [2].', sources: [first, duplicate, other]
+    }))
+    expect(await t.hub.inquire({ threadId: 't1', question: 'Why?' })).toStrictEqual({
+      threadId: 't1', answer: 'Because [1] and [2].', sources: [first, other]
     })
   })
 

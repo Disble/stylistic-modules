@@ -2,7 +2,7 @@ import * as React from "react";
 import { Button } from "@fluentui/react-components";
 import { ChevronDownRegular, ChevronUpRegular } from "@fluentui/react-icons";
 import { INQUIRY_SOURCES_COPY } from "./InquirySources.constants";
-import { consultedDate, focusOnMount, sourceKind, sourcesLabel } from "./InquirySources.helpers";
+import { focusOnMount, sourceKind, sourcesLabel } from "./InquirySources.helpers";
 import { useInquirySources } from "./InquirySources.hooks";
 import type { InquirySourcesProps } from "./InquirySources.types";
 
@@ -56,7 +56,7 @@ export function InquirySources({
                   <p className={classes.sourceMeta}>{sourceKind(source.kind)}</p>
                   {source.consultedAt ? (
                     <p className={classes.sourceMeta}>
-                      {INQUIRY_SOURCES_COPY.consulted}: {consultedDate(source.consultedAt)}
+                      {INQUIRY_SOURCES_COPY.consulted}: {source.consultedAt}
                     </p>
                   ) : null}
                   <Button

@@ -131,7 +131,7 @@ const specialist = {
   title: 'Alpha <b>Manual</b>',
   url: 'https://example.org/alpha',
   kind: 'specialist' as const,
-  consultedAt: '2026-01-02T03:04:05.000Z'
+  consultedAt: '10/03/2026'
 }
 /** A synthetic web source without a consulted date. */
 const webPage = { number: 2, title: 'Beta Page', url: 'http://example.org/beta', kind: 'web' as const }
@@ -190,7 +190,7 @@ describe('citations and sources', () => {
         expect(texts(h, '.inquiry-source-number')).toEqual(['[1]', '[2]'])
         expect(texts(h, '.inquiry-source-title')).toEqual(['Alpha <b>Manual</b>', 'Beta Page'])
         expect(texts(h, '.inquiry-source-kind')).toEqual(['Fuente especializada', 'Página web'])
-        expect(texts(h, '.inquiry-source-date')).toEqual(['Consultada: 2026-01-02'])
+        expect(texts(h, '.inquiry-source-date')).toEqual(['Consultada: 10/03/2026'])
         expect(texts(h, '.inquiry-source .btn')).toEqual(['Ver original', 'Ver original'])
         expect(one(h, '.inquiry-source-title').querySelector('b')).toBeNull()
         toggle.click()
@@ -227,7 +227,7 @@ describe('citations and sources', () => {
         const opened = vi.fn()
         window.open = opened as unknown as typeof window.open
         originals[2]?.click()
-        expect(opened).toHaveBeenCalledWith('http://example.org/other', '_blank')
+        expect(opened).toHaveBeenCalledWith('http://example.org/other', '_blank', 'noopener')
       })
     })
   })
@@ -284,6 +284,7 @@ describe('the web permission', () => {
         expect(texts(h, '.inquiry-permission-text')).toEqual(['¿Quieres que busque en la web?'])
         expect(texts(h, '.inquiry-permission-note')).toEqual(['El permiso vale solo para esta pregunta. La búsqueda se envía a Exa.'])
         expect(texts(h, '.inquiry-permission .btn')).toEqual(['Buscar en la web', 'No buscar'])
+        expect(permissionButtons(h).map(function (button) { return button.className })).toEqual(['btn', 'btn'])
         type(h, 'Kept draft')
         permissionButtons(h)[1]?.click()
         expect(h.root.querySelector('.inquiry-permission')).toBeNull()

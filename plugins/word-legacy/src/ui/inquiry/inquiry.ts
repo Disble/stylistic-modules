@@ -10,9 +10,7 @@ import type { InquiryPanel, InquiryPanelOptions } from './inquiry.types'
 export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
   const session = options.session
   const reference = createReference(options.item, options.onLayout)
-  let webPending = false
   const conversation = createConversation(session, {
-    isWebPending: function () { return webPending },
     allowWeb: function () { allowWeb() },
     declineWeb: function () { declineWeb() },
     openOriginal: openOriginalLink
@@ -39,7 +37,7 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
   /** While a question is on its way the conversation shows it and the box is empty; a failure gives it back. */
   function draw(): void {
     conversation.draw()
-    box.value = session.pending && !webPending ? '' : session.draft
+    box.value = session.pending && !session.pendingWeb ? '' : session.draft
     box.readOnly = session.pending
     send.disabled = !session.canSend
   }
@@ -64,14 +62,12 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
   function allowWeb(): void {
     const sent = session.allowWeb()
     if (!sent) return
-    webPending = true
     draw()
     options.onLayout()
     conversation.showLatest()
     // The prompt button has just been removed: the focus goes to the box.
     box.focus()
     void sent.then(function () {
-      webPending = false
       const follow = conversation.isAtEnd()
       draw()
       if (follow) conversation.showLatest()

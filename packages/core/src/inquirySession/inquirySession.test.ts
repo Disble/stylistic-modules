@@ -12,7 +12,7 @@ const sourcedReply = {
   answer: 'Because [1].',
   sources: [
     { number: 1, title: 'Manual', url: 'https://example.org/manual', kind: 'specialist' as const },
-    { number: 2, title: 'Page', url: 'http://example.org/page', kind: 'web' as const, consultedAt: '2026-01-01T00:00:00.000Z' }
+    { number: 2, title: 'Page', url: 'http://example.org/page', kind: 'web' as const, consultedAt: '10/03/2026' }
   ],
   activity: [{ tool: 'search', query: 'blue', outcome: 'ok' as const, durationMs: 12 }],
   webSuggested: true
@@ -123,6 +123,7 @@ describe('InquirySession', () => {
       session.edit('  A draft ')
       const allowed = session.allowWeb()
       expect(session.pending).toBe(true)
+      expect(session.pendingWeb).toBe(true)
       expect(session.canAllowWeb).toBe(false)
       expect(session.allowWeb()).toBeUndefined()
       expect(session.send()).toBeUndefined()
@@ -130,6 +131,7 @@ describe('InquirySession', () => {
       expect(ask.mock.calls[1]).toStrictEqual([{ threadId: 'thread', question: 'Why?', allowWeb: true }])
       return allowed!.then(() => {
         expect(session.pending).toBe(false)
+        expect(session.pendingWeb).toBe(false)
         expect(session.draft).toBe('  A draft ')
         expect(session.error).toBe('')
         expect(session.turns[1]).toStrictEqual({
@@ -166,9 +168,12 @@ describe('InquirySession', () => {
     session.edit('Why?')
     return session.send()!.then(() => {
       session.edit(' keep me ')
-      return session.allowWeb()!
+      const failed = session.allowWeb()!
+      expect(session.pendingWeb).toBe(true)
+      return failed
     }).then(() => {
       expect(session.pending).toBe(false)
+      expect(session.pendingWeb).toBe(false)
       expect(session.error).toContain('modelo')
       expect(session.canAllowWeb).toBe(true)
       expect(session.turns).toHaveLength(1)
@@ -206,6 +211,24 @@ describe('InquirySession', () => {
       expect(session.turns[1]?.webSuggested).toBe(true)
       expect(session.canAllowWeb).toBe(true)
       expect(ask).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  it('closes the web suggestion at once when another question is sent, even if it fails', () => {
+    const ask = vi.fn().mockResolvedValueOnce(sourcedReply).mockRejectedValueOnce({ code: 'no_model' })
+    const session = new InquirySession(card, surrounding, ask)
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      expect(session.canAllowWeb).toBe(true)
+      session.edit('Next?')
+      const sent = session.send()
+      expect(session.canAllowWeb).toBe(false)
+      return sent!.then(() => {
+        expect(session.pending).toBe(false)
+        expect(session.error).toContain('modelo')
+        expect(session.canAllowWeb).toBe(false)
+        expect(session.turns).toHaveLength(1)
+      })
     })
   })
 })

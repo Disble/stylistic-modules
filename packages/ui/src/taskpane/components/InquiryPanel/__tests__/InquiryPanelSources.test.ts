@@ -68,7 +68,7 @@ describe("InquiryPanel sources and web permission", () => {
     expect(textOf(sources[0])).not.toContain("Consultada");
     expect(textOf(sources[1])).toContain("Página web");
     expect(textOf(sources[1])).toContain("Consultada");
-    expect(textOf(sources[1])).toContain("03/02/2026");
+    expect(textOf(sources[1])).toContain("10/03/2026");
     const focus = { focus: vi.fn() };
     const sourceRef = (sources[0] as unknown as { ref?: (element: unknown) => void }).ref;
     sourceRef?.(focus);
@@ -167,6 +167,8 @@ describe("InquiryPanel sources and web permission", () => {
     );
     expect(getByTestId(panel.current, "inquiry-allow-web").props.children).toBe("Buscar en la web");
     expect(getByTestId(panel.current, "inquiry-decline-web").props.children).toBe("No buscar");
+    expect(getByTestId(panel.current, "inquiry-allow-web").props.appearance).toBeUndefined();
+    expect(getByTestId(panel.current, "inquiry-decline-web").props.appearance).toBeUndefined();
 
     const question = getByTestId(panel.current, "inquiry-question");
     const field = { focus: vi.fn() };

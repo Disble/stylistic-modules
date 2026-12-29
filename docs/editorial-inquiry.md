@@ -39,7 +39,7 @@ The Hub owns the eventual wire schema. Define the route there first, then update
 
 ## Current checkpoint: questions with sources, activity and web permission
 
-All three plugins have the code to ask about a pending card and follow up. Modern Word and Obsidian show citations, sources, activity and the web prompt; Word before 2024 keeps plain questions until its panel is updated. Tests use synthetic cards and fake transports; this checkpoint claims no proof in a real Word or Obsidian, and no publication.
+All three plugins have the code to ask about a pending card and follow up, and all three show citations, sources, activity and the web prompt. Tests use synthetic cards and fake transports; this checkpoint claims no proof in a real Word or Obsidian, and no publication.
 
 | Topic | Implemented |
 | --- | --- |
