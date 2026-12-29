@@ -17,6 +17,8 @@ export interface ResultsModel {
   /** Word has been busy with resolutions for a while. */
   wordSlow: boolean
   trackedNotice: string
+  /** The hub answers editorial questions for this pane. */
+  canInquire: boolean
 }
 
 /** What the results screen reports back. */

@@ -2,7 +2,8 @@ import type { AppContext } from '../app/app.types'
 import { clear, el } from '../kit/dom/dom'
 import { body } from '../appViews/appViews'
 import { footer, overlays } from '../appChrome/appChrome'
-import { fitSettings, fitResults, patchWaiting } from './appDraw.helpers'
+import { dropPastInquiries } from '../inquiryActions/inquiryActions'
+import { fitInquiry, fitSettings, fitResults, patchWaiting, showsInquiry } from './appDraw.helpers'
 
 /**
  * Trident does not size a scrolling flex child from its parent, so the body gets an explicit height: the pane
@@ -23,11 +24,17 @@ export function fitBody(ctx: AppContext): void {
   content.style.flex = '0 0 auto'
   fitSettings(content, height)
   fitResults(content, height)
+  fitInquiry(content, height)
 }
 
 /** Draws the pane from the state, keeping the scroll positions. */
 export function render(ctx: AppContext): void {
+  dropPastInquiries(ctx)
   if (patchWaiting(ctx)) return
+  if (showsInquiry(ctx)) {
+    fitBody(ctx)
+    return
+  }
   const s = ctx.s
   const root = ctx.root
   const old = root.querySelector('.app-body') as HTMLElement | null
@@ -42,9 +49,11 @@ export function render(ctx: AppContext): void {
   const content = el('div', 'app-body' + split)
   content.appendChild(viewNode)
   app.appendChild(content)
-  const foot = footer(ctx)
+  // The questions about a card take the whole pane.
+  const covered = !!ctx.inquiry.open
+  const foot = covered ? undefined : footer(ctx)
   if (foot) app.appendChild(foot)
-  const toastShown = overlays(ctx, app)
+  const toastShown = covered ? undefined : overlays(ctx, app)
   root.appendChild(app)
   if (split) {
     // The body is fixed: only the list inside it scrolls. Trident can still scroll an overflow:hidden box to reveal

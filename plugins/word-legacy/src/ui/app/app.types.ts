@@ -3,6 +3,7 @@ import type { LocalPreferences, SettingsValues } from '../../domain/preferences/
 import type { WaitingState } from '../../domain/waiting/waiting.types'
 import type { Flow, FlowState } from '../../flow/flow.types'
 import type { Hub } from '@stylistic/hub-client'
+import type { InquiryState } from '../inquiryActions/inquiryActions.types'
 import type { ResultsModel } from '../results/results.types'
 import type { MemoryStep } from '../settings/settings.types'
 import type { WaitingScreen } from '../waiting/waiting.types'
@@ -12,6 +13,8 @@ export interface AppEnv {
   /** Builds the flow; throws when the pane has no token. `onState` receives every state it publishes. */
   createFlow(onState: (state: FlowState) => void): Flow
   hub(): Hub
+  /** The editorial questions; the check answers false, and never fails, when the pane has no token. */
+  inquiries: Pick<Hub, 'canInquire' | 'inquire'>
   prefs: LocalPreferences
   documentTitle(): string | undefined
   /** Calls back with the selected text whenever it changes; never throws. */
@@ -92,5 +95,6 @@ export interface AppContext {
   root: HTMLElement
   env: AppEnv
   s: AppState
+  inquiry: InquiryState
   render(): void
 }

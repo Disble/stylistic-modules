@@ -1,6 +1,6 @@
 // One suggestion card, as the main add-in's ResultSuggestionCard draws it.
 import { el } from '../kit/dom/dom'
-import { visualState, renderBadges, appendContent, appendNotes, footerOf } from './card.helpers'
+import { visualState, renderBadges, appendContent, appendNotes, footerOf, inquireRow } from './card.helpers'
 import type { CardView, CardHandlers } from './card.types'
 
 
@@ -15,5 +15,7 @@ export function renderCard(view: CardView, handlers: CardHandlers): HTMLElement 
   appendNotes(node, view)
   const footer = footerOf(view, handlers)
   if (footer) node.appendChild(footer)
+  const inquire = inquireRow(view, handlers)
+  if (inquire) node.appendChild(inquire)
   return node
 }

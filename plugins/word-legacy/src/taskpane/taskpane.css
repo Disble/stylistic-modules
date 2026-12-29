@@ -170,6 +170,8 @@ p { margin: 0; }
 .card-footer { margin-top: var(--space-8); }
 .card-actions { display: -ms-flexbox; display: flex; -ms-flex-align: center; align-items: center; }
 .card-actions .btn { margin-right: var(--space-8); }
+.card-inquire { margin: var(--space-4) 0 -4px -8px; }
+.card-inquire .btn { padding: 0 var(--space-8); }
 .card-confirming { display: -ms-flexbox; display: flex; -ms-flex-align: center; align-items: center; font-size: var(--font-size-caption); line-height: var(--line-height-caption); color: var(--color-text-secondary); margin-top: var(--space-8); }
 /* Settings (SettingsView): a header with a bottom border, then a body that scrolls on its own and reaches the pane's
    side edges. Sections are 12 px apart and each has a 12 px margin under it. */
@@ -191,6 +193,27 @@ p { margin: 0; }
 .memory-text { font-size: var(--font-size-body); line-height: var(--line-height-body); color: var(--color-text-secondary); margin: 0 0 var(--space-8) 0; }
 .memory-confirm .btn { margin-right: var(--space-8); margin-top: var(--space-8); }
 .memory-done { font-size: var(--font-size-caption); line-height: var(--line-height-caption); color: var(--color-text-secondary); margin-top: var(--space-8); }
+/* Questions about a card: head, reference, conversation (its height is set by script) and question box, edge to edge. */
+.inquiry { margin: 0 -16px; }
+.inquiry-head { display: -ms-flexbox; display: flex; -ms-flex-align: center; align-items: center; padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--color-stroke-quiet); }
+.inquiry-title { -ms-flex: 1 1 auto; flex: 1 1 auto; margin: 0 32px 0 0; text-align: center; font-size: var(--font-size-subtitle); line-height: var(--line-height-subtitle); font-weight: 600; color: var(--color-text); }
+.inquiry-reference { border-bottom: 1px solid var(--color-stroke-quiet); background: var(--color-surface-quiet); overflow-wrap: break-word; word-wrap: break-word; }
+.inquiry-toggle { position: relative; display: block; width: 100%; min-height: 44px; box-sizing: border-box; margin: 0; padding: var(--space-6) 40px var(--space-6) var(--space-16); border: 0; background: transparent; color: var(--color-text-secondary); font-size: var(--font-size-caption); line-height: var(--line-height-caption); font-weight: 600; text-align: left; cursor: pointer; outline: 0; }
+.inquiry-toggle:hover { background: var(--color-surface-hover); }
+.inquiry-toggle:focus { box-shadow: var(--ring-focus); }
+.inquiry-toggle:after { content: ""; position: absolute; right: 16px; top: 19px; border: 5px solid transparent; border-top-width: 0; border-bottom-color: var(--color-text-secondary); }
+.inquiry-toggle[aria-expanded="false"]:after { border-top: 5px solid var(--color-text-secondary); border-bottom-width: 0; }
+.inquiry-short > span { display: block; font-size: var(--font-size-caption); line-height: var(--line-height-caption); min-height: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inquiry-detail { max-height: 30vh; padding: 0 var(--space-16) var(--space-12) var(--space-16); overflow-x: hidden; overflow-y: auto; }
+.inquiry-log { position: relative; min-height: 60px; box-sizing: border-box; padding: var(--space-16); overflow-x: hidden; overflow-y: auto; outline: 0; font-size: var(--font-size-body); line-height: var(--line-height-body); color: var(--color-text); white-space: pre-wrap; overflow-wrap: break-word; word-wrap: break-word; }
+.inquiry-log:focus { box-shadow: var(--ring-focus); }
+.inquiry-mine { margin: 0 0 var(--space-16) 12%; padding: var(--space-8) var(--space-12); border-radius: var(--radius-l); background: var(--color-brand-tint); }
+.inquiry-answer { margin-bottom: var(--space-16); }
+.inquiry-empty, .inquiry-wait { color: var(--color-text-secondary); }
+.inquiry-error { color: var(--color-danger-text); }
+.inquiry-composer { padding: var(--space-12) var(--space-16); border-top: 1px solid var(--color-stroke-quiet); text-align: right; }
+.inquiry-composer .field-label { text-align: left; font-size: var(--font-size-caption); line-height: var(--line-height-caption); font-weight: 600; }
+.inquiry-composer .textarea-compact { height: 52px; margin: var(--space-2) 0 var(--space-8) 0; resize: none; overflow: auto; }
 /* Waiting screen (AnalysisProgressHero): rows 12 px apart, padding 0/4/14/4, the actions pushed to the bottom. */
 .wait { display: -ms-flexbox; display: flex; -ms-flex-direction: column; flex-direction: column; box-sizing: border-box; padding: 0 var(--space-4) var(--space-14) var(--space-4); animation: enter 400ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .wait > * { -ms-flex: 0 0 auto; flex: 0 0 auto; max-width: 100%; margin-top: var(--space-12); }

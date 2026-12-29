@@ -11,6 +11,8 @@ export interface CardView {
   resolutionNote?: string
   feedbackOpen: boolean
   feedbackComment: string
+  /** The hub answers editorial questions for this pane. */
+  canInquire: boolean
 }
 
 /** What a card reports back. */
@@ -20,4 +22,5 @@ export interface CardHandlers {
   onToggleFeedback(id: string): void
   onFeedbackInput(id: string, text: string): void
   onDiscard(id: string): void
+  onInquire(id: string): void
 }

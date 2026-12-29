@@ -38,6 +38,22 @@ export function patchWaiting(ctx: AppContext): boolean {
   return true
 }
 
+/** Whether the open questions are on screen already: a redraw behind them would take the focus and the caret away. */
+export function showsInquiry(ctx: AppContext): boolean {
+  const open = ctx.inquiry.open
+  return !!open && ctx.root.contains(open.panel.node)
+}
+
+/** A card's questions: the conversation gets the height the rest leaves; on a very short pane the body scrolls. */
+export function fitInquiry(content: HTMLElement, height: number): void {
+  const log = content.querySelector('.inquiry-log') as HTMLElement | null
+  if (!log) return
+  const parts = (log.parentNode as HTMLElement).children
+  let taken = 20
+  for (let i = 0; i < parts.length; i++) if (parts[i] !== log) taken += Math.ceil((parts[i] as HTMLElement).getBoundingClientRect().height)
+  log.style.height = Math.max(0, height - taken) + 'px'
+}
+
 /** The settings body, under its fixed header, gets the height that is left. */
 export function fitSettings(content: HTMLElement, height: number): void {
   const sb = content.querySelector('.settings-body') as HTMLElement | null

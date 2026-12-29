@@ -54,6 +54,7 @@ function mount(options: { restored?: boolean; resolveFails?: boolean; selection?
   const env: AppEnv = {
     createFlow: function (onState) { push = onState; return flow },
     hub: function () { return hub },
+    inquiries: { canInquire: function () { return Promise.resolve(false) }, inquire: function () { return Promise.reject(new Error('no')) } },
     prefs: createLocalPreferences({ get: function (k) { return store[k] }, set: function (k, v) { store[k] = v } }),
     documentTitle: function () { return 'Mi novela.docx' },
     watchSelection: function (cb) { cb(options.selection || '') }

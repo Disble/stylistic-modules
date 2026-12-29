@@ -51,7 +51,8 @@
         "analyses",
         "feedback",
         "preferences",
-        "diagnostics"
+        "diagnostics",
+        "inquiries"
       ],
       "word": {
         "before": "16.0.16731.20234"

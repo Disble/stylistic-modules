@@ -35,7 +35,8 @@ function cardViewOf(model: ResultsModel, item: Item): CardView {
     navigationNote: model.navigationNotes[id],
     resolutionNote: model.resolutionNotes[id],
     feedbackOpen: !!model.feedbackOpen[id],
-    feedbackComment: model.feedbackComments[id] || ''
+    feedbackComment: model.feedbackComments[id] || '',
+    canInquire: model.canInquire
   }
 }
 

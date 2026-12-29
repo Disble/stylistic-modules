@@ -1,0 +1,35 @@
+import type { InquirySession } from '@stylistic/core'
+import type { Item } from '../../domain/item/item.types'
+
+/** What a panel is built from. */
+export interface InquiryPanelOptions {
+  item: Item
+  session: InquirySession
+  onBack: () => void
+  /** A part of the panel around the conversation changed its height. */
+  onLayout: () => void
+}
+
+/** The card the questions are about, which the reader can collapse. */
+export interface Reference {
+  node: HTMLElement
+  collapse: () => void
+}
+
+/** The questions and answers so far. */
+export interface Conversation {
+  node: HTMLElement
+  /** Brings the lines up to date with the session. */
+  draw: () => void
+  /** Whether the reader is at the end, and not reading back. */
+  isAtEnd: () => boolean
+  /** Scrolls to the last question, or to why it failed. */
+  showLatest: () => void
+}
+
+/** One card's panel. It draws itself from its session, on screen or not, and never redraws the pane. */
+export interface InquiryPanel {
+  node: HTMLElement
+  /** Called once the panel is on screen: shows the latest exchange and puts the focus in the question box. */
+  shown: () => void
+}

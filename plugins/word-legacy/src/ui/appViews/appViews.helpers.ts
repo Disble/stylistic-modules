@@ -13,6 +13,7 @@ import { idleHero, errorHero, analyzeButton, selectionPreview } from '../hero/he
 import { createWaitingScreen, instructionsExcerpt, motionOf } from '../waiting/waiting'
 import type { WaitingProps } from '../waiting/waiting.types'
 import { deriveWaitingView } from '../../domain/waiting/waiting'
+import { openInquiry } from '../inquiryActions/inquiryActions'
 
 /** What the waiting screen is given: the view at this moment and the choices it reports back. */
 export function waitingProps(ctx: AppContext): WaitingProps {
@@ -53,7 +54,8 @@ function resultsHandlers(ctx: AppContext): ResultsHandlers {
     },
     onFeedbackInput: function (id: string, text: string): void { s.feedbackComments[id] = text },
     onDiscard: function (id: string): void { discard(ctx, [id]) },
-    onDiscardAll: function (): void { discardFailed(ctx) }
+    onDiscardAll: function (): void { discardFailed(ctx) },
+    onInquire: function (id: string): void { openInquiry(ctx, id) }
   }
 }
 
@@ -136,7 +138,8 @@ function resultsView(ctx: AppContext, node: HTMLElement): void {
         strip: s.strip,
         stripPlayed: stripPlayed,
         wordSlow: s.wordSlow,
-        trackedNotice: TRACKED_NOTICE
+        trackedNotice: TRACKED_NOTICE,
+        canInquire: ctx.inquiry.available
       },
       resultsHandlers(ctx)
     )

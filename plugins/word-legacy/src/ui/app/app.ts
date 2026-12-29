@@ -4,6 +4,7 @@ import type { AppEnv, AppContext } from './app.types'
 import { createAppState } from '../appState/appState'
 import { render } from '../appDraw/appDraw'
 import { loadPreferences } from '../appSettings/appSettings'
+import { createInquiryState, detectInquiries } from '../inquiryActions/inquiryActions'
 import { watchKeyboard, watchWaiting, watchSelection, restoreReview } from './app.helpers'
 
 /** Mounts the pane in `root`. */
@@ -12,6 +13,7 @@ export function mountApp(root: HTMLElement, env: AppEnv): void {
     root: root,
     env: env,
     s: createAppState(env),
+    inquiry: createInquiryState(),
     render: function () {
       render(ctx)
     }
@@ -22,4 +24,5 @@ export function mountApp(root: HTMLElement, env: AppEnv): void {
   ctx.render()
   restoreReview(ctx)
   loadPreferences(ctx, false)
+  detectInquiries(ctx)
 }

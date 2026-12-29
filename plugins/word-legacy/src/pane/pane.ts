@@ -66,6 +66,7 @@ export function startPane(): void {
         })
       },
       hub: getHub,
+      inquiries: lazyHub,
       prefs: prefs,
       documentTitle: documentTitle,
       watchSelection: watchSelection

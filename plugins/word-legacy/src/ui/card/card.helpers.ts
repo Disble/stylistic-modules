@@ -7,6 +7,7 @@ import { createTextArea } from '../kit/textarea/textarea'
 import { categoryKey } from '../../domain/waiting/waiting.helpers'
 import { failureHeadline, failureDetail } from '../../domain/failure/failure'
 import { canResolve } from '../../flow/flow'
+import { INQUIRE_LABEL } from '../inquiry/inquiry.constants'
 import {
   buildSeverityAriaLabel,
   COMMENT_ACTION_COPY,
@@ -200,6 +201,15 @@ export function footerOf(view: CardView, handlers: CardHandlers): HTMLElement | 
   if (canResolve(view.state, view.item)) return resolveFooter(view, handlers)
   return undefined
 }
+
+/** The entry to the editorial questions, on a card that is still pending; also when Word tracks its change itself. */
+export function inquireRow(view: CardView, handlers: CardHandlers): HTMLElement | undefined {
+  if (!view.canInquire || view.resolving || view.item.status !== 'marked') return undefined
+  const row = el('div', 'card-inquire')
+  row.appendChild(createButton({ label: INQUIRE_LABEL, variant: 'subtle', onClick: function () { handlers.onInquire(view.item.suggestion.id) } }))
+  return row
+}
+
 /** The accent of the category pill, from the prefix of its name; anything else is neutral. */
 function categoryAccent(category: string): string {
   const key = categoryKey(category)
