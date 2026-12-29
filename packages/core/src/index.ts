@@ -46,6 +46,14 @@ export { DOCUMENT_UUID_SETTINGS_KEY, UUID_PATTERN, STYLISTIC_TAG_PREFIX } from '
 export { suggestionTag } from './identity/identity'
 
 export { InquirySession, inquiryExcerpt } from './inquirySession/inquirySession'
-export type { AskInquiry } from './inquirySession/inquirySession.types'
+export { splitCitations } from './inquirySession/inquirySession.helpers'
+export type {
+  AskInquiry,
+  InquiryActivity,
+  InquiryAnswerPart,
+  InquiryReply,
+  InquirySource,
+  InquiryTurn
+} from './inquirySession/inquirySession.types'
 export { captureEditorialInquiry } from './editorialInquiry/editorialInquiry'
 export type { EditorialInquiry, InquiryCard } from './editorialInquiry/editorialInquiry.types'

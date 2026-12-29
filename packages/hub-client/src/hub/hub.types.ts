@@ -38,13 +38,35 @@ export type InquiryRequest =
         justification: string
       }
       surrounding: { before: string; after: string }
+      /** Sent only after a reply with `webSuggested`, never by default. */
+      allowWeb?: true
     }
-  | { threadId: string; question: string }
+  | { threadId: string; question: string; allowWeb?: true }
 
-/** `POST /inquiries` response: the answer, and the thread to ask the next question in. */
+/** One supporting source the investigator consulted. */
+export interface InquirySource {
+  number: number
+  title: string
+  url: string
+  kind: 'specialist' | 'web'
+  consultedAt?: string
+}
+
+/** One tool the investigator ran while answering. */
+export interface InquiryActivity {
+  tool: string
+  query: string
+  outcome: 'ok' | 'error'
+  durationMs: number
+}
+
+/** `POST /inquiries` response: the answer, the thread, and what the hub reports when it knows how. */
 export interface InquiryReply {
   threadId: string
   answer: string
+  sources?: InquirySource[]
+  activity?: InquiryActivity[]
+  webSuggested?: true
 }
 
 /** A request the client sends. */

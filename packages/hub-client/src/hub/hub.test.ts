@@ -108,6 +108,75 @@ describe('hub client', () => {
     expect(t.seen.map((sent) => JSON.parse(sent.body as string))).toEqual([first, next])
   })
 
+  it('leaves a request without permission and an older reply exactly as they were', async () => {
+    const t = hubWith(() => reply(200, { threadId: 't1', answer: 'It repeats.' }))
+    const question = { threadId: 't1', question: 'Why?' }
+    const answer = await t.hub.inquire(question)
+    expect(t.seen[0]?.body).toBe(JSON.stringify(question))
+    expect(answer).toStrictEqual({ threadId: 't1', answer: 'It repeats.' })
+    expect(Object.keys(answer)).toStrictEqual(['threadId', 'answer'])
+  })
+
+  it('sends allowWeb only when the request carries it, in either variant', async () => {
+    const t = hubWith(() => reply(200, { threadId: 't1', answer: 'It repeats.' }))
+    const first = {
+      question: 'Why?',
+      card: {
+        id: '0123456789abcdef', type: 'track-change' as const, category: 'Style',
+        context: 'A quiet lake.', anchor: 'quiet', suggestedText: '', justification: 'Repeated.'
+      },
+      surrounding: { before: '', after: 'Dusk.' }
+    }
+    const next = { threadId: 't1', question: 'And if I keep it?' }
+    await t.hub.inquire({ ...first, allowWeb: true })
+    await t.hub.inquire({ ...next, allowWeb: true })
+    expect(t.seen.map((sent) => sent.body)).toStrictEqual([
+      JSON.stringify({ ...first, allowWeb: true }),
+      JSON.stringify({ ...next, allowWeb: true })
+    ])
+  })
+
+  it('keeps valid sources and activity, dropping malformed or unknown entries and non-http links', async () => {
+    const specialist = { number: 1, title: 'Manual', url: 'https://example.org/manual', kind: 'specialist' as const }
+    const web = { number: 2, title: 'Page', url: 'http://example.org/page', kind: 'web' as const, consultedAt: '2026-01-02T03:04:05.000Z' }
+    const searched = { tool: 'search', query: 'blue', outcome: 'ok' as const, durationMs: 12 }
+    const failed = { tool: 'fetch', query: 'https://example.org/page', outcome: 'error' as const, durationMs: 250 }
+    const t = hubWith(() => reply(200, {
+      threadId: 't1',
+      answer: 'Because [1].',
+      sources: [
+        specialist,
+        web,
+        { number: 3, title: 'No', url: 'javascript:alert(1)', kind: 'web' },
+        { number: 4, title: 'No', url: 'ftp://example.org/file', kind: 'specialist' },
+        { number: 5, title: 'No', url: 'https://example.org/x', kind: 'unknown' },
+        { number: '6', title: 'No', url: 'https://example.org/y', kind: 'web' },
+        { number: 7, url: 'https://example.org/z', kind: 'web' },
+        null
+      ],
+      activity: [
+        searched,
+        failed,
+        { tool: 'x', query: 'q', outcome: 'maybe', durationMs: 1 },
+        { tool: 'x', query: 'q', outcome: 'ok', durationMs: '1' },
+        { tool: 'x', outcome: 'ok', durationMs: 1 },
+        null
+      ],
+      webSuggested: true
+    }))
+    expect(await t.hub.inquire({ threadId: 't1', question: 'Why?' })).toStrictEqual({
+      threadId: 't1', answer: 'Because [1].',
+      sources: [specialist, web], activity: [searched, failed], webSuggested: true
+    })
+  })
+
+  it('omits optional reply fields that are malformed and ignores a false web suggestion', async () => {
+    const t = hubWith(() => reply(200, {
+      threadId: 't1', answer: 'A', sources: 'x', activity: {}, webSuggested: false
+    }))
+    expect(await t.hub.inquire({ threadId: 't1', question: 'Why?' })).toStrictEqual({ threadId: 't1', answer: 'A' })
+  })
+
   it('never repeats a question by itself, because each one spends a model call', async () => {
     const question = { threadId: 't1', question: 'Why?' }
     const failed = hubWith(() => reply(500, { code: 'internal_error', detail: 'The model failed' }))

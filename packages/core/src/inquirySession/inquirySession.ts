@@ -1,6 +1,6 @@
 import { captureEditorialInquiry } from '../editorialInquiry/editorialInquiry'
 import type { EditorialInquiry, InquiryCard } from '../editorialInquiry/editorialInquiry.types'
-import type { AskInquiry, InquiryTurn } from './inquirySession.types'
+import type { AskInquiry, InquiryActivity, InquiryReply, InquirySource, InquiryTurn } from './inquirySession.types'
 
 /** Take only the text around an unambiguous anchor in the card's existing local context. */
 export function inquiryExcerpt(card: InquiryCard): EditorialInquiry['surrounding'] {
@@ -14,6 +14,7 @@ export function inquiryExcerpt(card: InquiryCard): EditorialInquiry['surrounding
 export class InquirySession {
   private readonly snapshot: EditorialInquiry
   private threadId?: string
+  private webDeclined = false
   readonly turns: InquiryTurn[] = []
   draft = ''
   pending = false
@@ -36,6 +37,12 @@ export class InquirySession {
     return !this.pending && length > 0 && length <= 4000
   }
 
+  /** Whether the last answer suggested the web and the author can still allow it for that question. */
+  get canAllowWeb(): boolean {
+    const last = this.turns[this.turns.length - 1]
+    return !this.pending && !this.webDeclined && !!this.threadId && !!last && last.webSuggested
+  }
+
   /** A pending draft doubles as the visible unanswered question. */
   edit(text: string): void {
     if (this.pending) return
@@ -52,14 +59,57 @@ export class InquirySession {
     this.error = ''
     return this.ask(request).then(reply => {
       this.threadId = reply.threadId
-      this.turns.push({ question, answer: reply.answer })
+      this.addTurn(question, reply, false)
+      this.webDeclined = false
       this.draft = ''
       this.pending = false
     }, (error: unknown) => {
-      this.pending = false
-      this.error = (error as { code?: string } | null)?.code === 'no_model'
-        ? 'Selecciona un modelo para las consultas en Stylistic Hub.'
-        : 'No se pudo obtener la respuesta. Puedes volver a intentarlo.'
+      this.fail(error)
     })
+  }
+
+  /** Repeats the last question with web permission in the same thread, leaving the draft alone. */
+  allowWeb(): Promise<void> | undefined {
+    if (!this.canAllowWeb) return
+    const last = this.turns[this.turns.length - 1] as InquiryTurn
+    const question = last.question
+    const threadId = this.threadId as string
+    this.pending = true
+    this.error = ''
+    return this.ask({ threadId, question, allowWeb: true }).then(reply => {
+      this.threadId = reply.threadId
+      this.addTurn(question, reply, true)
+      this.pending = false
+    }, (error: unknown) => {
+      this.fail(error)
+    })
+  }
+
+  /** Hides the web prompt for the last answer; nothing is sent. */
+  declineWeb(): void {
+    if (!this.canAllowWeb) return
+    this.webDeclined = true
+  }
+
+  private addTurn(question: string, reply: InquiryReply, webAllowed: boolean): void {
+    const replySources = reply.sources
+    const sources: InquirySource[] = Array.isArray(replySources) ? replySources.slice() : []
+    const replyActivity = reply.activity
+    const activity: InquiryActivity[] = Array.isArray(replyActivity) ? replyActivity.slice() : []
+    this.turns.push({
+      question,
+      answer: reply.answer,
+      sources,
+      activity,
+      webSuggested: reply.webSuggested === true,
+      webAllowed
+    })
+  }
+
+  private fail(error: unknown): void {
+    this.pending = false
+    this.error = (error as { code?: string } | null)?.code === 'no_model'
+      ? 'Selecciona un modelo para las consultas en Stylistic Hub.'
+      : 'No se pudo obtener la respuesta. Puedes volver a intentarlo.'
   }
 }

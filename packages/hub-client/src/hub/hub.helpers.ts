@@ -1,5 +1,5 @@
 import { REQUEST_COUNTER, VERSION_PATTERN } from './hub.constants'
-import type { HubError, HttpRequest, HttpResponse } from './hub.types'
+import type { HubError, HttpRequest, HttpResponse, InquiryActivity, InquiryReply, InquirySource } from './hub.types'
 
 /** Whether `version` is `minimum` or later; a pre-release comes before its release, an unreadable one never qualifies. */
 export function isVersionAtLeast(version: string | undefined, minimum: string): boolean {
@@ -41,6 +41,68 @@ export function problemDetail(response: HttpResponse): string {
     // not JSON: fall through to the status line
   }
   return 'HTTP ' + response.status
+}
+
+/** Whether a value from the hub is an object with named fields. */
+function isRecord(value: unknown): value is { [key: string]: unknown } {
+  return typeof value === 'object' && value !== null
+}
+
+/** One source as the hub sent it, or nothing when its shape is not the contract's. */
+function cleanSource(value: unknown): InquirySource | undefined {
+  if (!isRecord(value)) return undefined
+  const number = value.number
+  const title = value.title
+  const url = value.url
+  const kind = value.kind
+  const consultedAt = value.consultedAt
+  if (typeof number !== 'number' || !isFinite(number) || number <= 0 || Math.floor(number) !== number) return undefined
+  if (typeof title !== 'string' || typeof url !== 'string') return undefined
+  if (kind !== 'specialist' && kind !== 'web') return undefined
+  if (!/^https?:\/\//i.test(url)) return undefined
+  if (consultedAt !== undefined && typeof consultedAt !== 'string') return undefined
+  const source: InquirySource = { number: number, title: title, url: url, kind: kind }
+  if (typeof consultedAt === 'string') source.consultedAt = consultedAt
+  return source
+}
+
+/** One tool activity as the hub sent it, or nothing when its shape is not the contract's. */
+function cleanActivity(value: unknown): InquiryActivity | undefined {
+  if (!isRecord(value)) return undefined
+  const tool = value.tool
+  const query = value.query
+  const outcome = value.outcome
+  const durationMs = value.durationMs
+  if (typeof tool !== 'string' || typeof query !== 'string') return undefined
+  if (outcome !== 'ok' && outcome !== 'error') return undefined
+  if (typeof durationMs !== 'number' || !isFinite(durationMs) || durationMs < 0) return undefined
+  return { tool: tool, query: query, outcome: outcome, durationMs: durationMs }
+}
+
+/** Keeps the valid entries of a list the hub sent; an absent or non-list field stays absent. */
+function cleanList<T>(value: unknown, clean: (entry: unknown) => T | undefined): T[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const kept: T[] = []
+  for (let index = 0; index < value.length; index++) {
+    const entry = clean(value[index])
+    if (entry !== undefined) kept.push(entry)
+  }
+  return kept
+}
+
+/**
+ * Checks a `POST /inquiries` reply at the hub boundary. Malformed optional data is dropped without failing the
+ * answer, and a reply from an older hub, carrying none of it, comes back unchanged.
+ */
+export function cleanInquiryReply(value: unknown): InquiryReply {
+  if (!isRecord(value)) return value as InquiryReply
+  const reply: InquiryReply = { threadId: value.threadId as string, answer: value.answer as string }
+  const sources = cleanList(value.sources, cleanSource)
+  if (sources !== undefined) reply.sources = sources
+  const activity = cleanList(value.activity, cleanActivity)
+  if (activity !== undefined) reply.activity = activity
+  if (value.webSuggested === true) reply.webSuggested = true
+  return reply
 }
 
 /** Resolves after `ms` milliseconds. */

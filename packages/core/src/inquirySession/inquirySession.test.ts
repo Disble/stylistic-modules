@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { inquiryExcerpt, InquirySession } from '../index'
+import { inquiryExcerpt, InquirySession, splitCitations } from '../index'
 
 const card = {
   id: '0123456789abcdef', type: 'track-change' as const, category: 'Style',
@@ -7,6 +7,16 @@ const card = {
 }
 const surrounding = { before: 'Lake.', after: 'Sunset.' }
 const reply = { threadId: 'thread', answer: 'Because…' }
+const sourcedReply = {
+  threadId: 'thread',
+  answer: 'Because [1].',
+  sources: [
+    { number: 1, title: 'Manual', url: 'https://example.org/manual', kind: 'specialist' as const },
+    { number: 2, title: 'Page', url: 'http://example.org/page', kind: 'web' as const, consultedAt: '2026-01-01T00:00:00.000Z' }
+  ],
+  activity: [{ tool: 'search', query: 'blue', outcome: 'ok' as const, durationMs: 12 }],
+  webSuggested: true
+}
 
 describe('InquirySession', () => {
   it('uses only the local context and never guesses between repeated anchors', () => {
@@ -32,7 +42,8 @@ describe('InquirySession', () => {
       return session.send()!.then(() => {
         expect(ask.mock.calls[1]).toStrictEqual([{ threadId: 'thread', question: 'How?' }])
         expect(session.turns).toStrictEqual([
-          { question: 'Why?', answer: reply.answer }, { question: 'How?', answer: reply.answer }
+          { question: 'Why?', answer: reply.answer, sources: [], activity: [], webSuggested: false, webAllowed: false },
+          { question: 'How?', answer: reply.answer, sources: [], activity: [], webSuggested: false, webAllowed: false }
         ])
       })
     })
@@ -48,7 +59,9 @@ describe('InquirySession', () => {
         expect(session.pending).toBe(false)
         expect(session.error).toContain('modelo')
         expect(session.draft).toBe(' Next? ')
-        expect(session.turns).toStrictEqual([{ question: 'Why?', answer: reply.answer }])
+        expect(session.turns).toStrictEqual([
+          { question: 'Why?', answer: reply.answer, sources: [], activity: [], webSuggested: false, webAllowed: false }
+        ])
         expect(ask).toHaveBeenCalledTimes(2)
         return session.send()!.then(() => {
           expect(ask.mock.calls[2]).toStrictEqual([{ threadId: 'thread', question: 'Next?' }])
@@ -78,5 +91,153 @@ describe('InquirySession', () => {
         expect(two.card.id).toBe('fedcba9876543210')
       })
     })
+  })
+
+  it('keeps sources, activity and the web suggestion on each completed turn, with empty defaults', () => {
+    const ask = vi.fn().mockResolvedValueOnce(sourcedReply).mockResolvedValue(reply)
+    const session = new InquirySession(card, surrounding, ask)
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      expect(session.turns).toStrictEqual([
+        {
+          question: 'Why?', answer: sourcedReply.answer, sources: sourcedReply.sources,
+          activity: sourcedReply.activity, webSuggested: true, webAllowed: false
+        }
+      ])
+      session.edit('And?')
+      return session.send()!.then(() => {
+        expect(session.turns[1]).toStrictEqual({
+          question: 'And?', answer: reply.answer, sources: [], activity: [], webSuggested: false, webAllowed: false
+        })
+      })
+    })
+  })
+
+  it('repeats the last question with permission in the same thread without touching the draft', () => {
+    const allowedReply = { ...sourcedReply, answer: 'Con la web [2].', webSuggested: false as const }
+    const ask = vi.fn().mockResolvedValueOnce(sourcedReply).mockResolvedValueOnce(allowedReply)
+    const session = new InquirySession(card, surrounding, ask)
+    session.edit('  Why? ')
+    return session.send()!.then(() => {
+      expect(session.canAllowWeb).toBe(true)
+      session.edit('  A draft ')
+      const allowed = session.allowWeb()
+      expect(session.pending).toBe(true)
+      expect(session.canAllowWeb).toBe(false)
+      expect(session.allowWeb()).toBeUndefined()
+      expect(session.send()).toBeUndefined()
+      expect(ask).toHaveBeenCalledTimes(2)
+      expect(ask.mock.calls[1]).toStrictEqual([{ threadId: 'thread', question: 'Why?', allowWeb: true }])
+      return allowed!.then(() => {
+        expect(session.pending).toBe(false)
+        expect(session.draft).toBe('  A draft ')
+        expect(session.error).toBe('')
+        expect(session.turns[1]).toStrictEqual({
+          question: 'Why?', answer: allowedReply.answer, sources: allowedReply.sources,
+          activity: allowedReply.activity, webSuggested: false, webAllowed: true
+        })
+        expect(session.canAllowWeb).toBe(false)
+      })
+    })
+  })
+
+  it('allows the web only when the last turn suggested it and nothing is pending', () => {
+    const ask = vi.fn().mockResolvedValue(reply)
+    const session = new InquirySession(card, surrounding, ask)
+    expect(session.canAllowWeb).toBe(false)
+    expect(session.allowWeb()).toBeUndefined()
+    expect(ask).not.toHaveBeenCalled()
+    session.edit('Why?')
+    const sent = session.send()
+    expect(session.allowWeb()).toBeUndefined()
+    return sent!.then(() => {
+      expect(session.canAllowWeb).toBe(false)
+      expect(session.allowWeb()).toBeUndefined()
+      expect(ask).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('leaves the web suggestion available after a failure, without touching the draft', () => {
+    const ask = vi.fn()
+      .mockResolvedValueOnce(sourcedReply)
+      .mockRejectedValueOnce({ code: 'no_model' })
+      .mockResolvedValueOnce({ ...sourcedReply, answer: 'Con la web.' })
+    const session = new InquirySession(card, surrounding, ask)
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      session.edit(' keep me ')
+      return session.allowWeb()!
+    }).then(() => {
+      expect(session.pending).toBe(false)
+      expect(session.error).toContain('modelo')
+      expect(session.canAllowWeb).toBe(true)
+      expect(session.turns).toHaveLength(1)
+      expect(session.draft).toBe(' keep me ')
+      return session.allowWeb()!
+    }).then(() => {
+      expect(ask).toHaveBeenCalledTimes(3)
+      expect(ask.mock.calls[1]).toStrictEqual([{ threadId: 'thread', question: 'Why?', allowWeb: true }])
+      expect(ask.mock.calls[2]).toStrictEqual([{ threadId: 'thread', question: 'Why?', allowWeb: true }])
+      expect(session.error).toBe('')
+      expect(session.turns).toHaveLength(2)
+      expect(session.turns[1]?.webAllowed).toBe(true)
+      expect(session.draft).toBe(' keep me ')
+    })
+  })
+
+  it('declines the web without sending and closes the suggestion when a new question is asked', () => {
+    const askedAgain = { ...sourcedReply, answer: 'Otra.' }
+    const ask = vi.fn().mockResolvedValueOnce(sourcedReply).mockResolvedValueOnce(askedAgain)
+    const session = new InquirySession(card, surrounding, ask)
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      expect(session.canAllowWeb).toBe(true)
+      session.declineWeb()
+      expect(session.canAllowWeb).toBe(false)
+      expect(session.allowWeb()).toBeUndefined()
+      expect(ask).toHaveBeenCalledTimes(1)
+      session.edit('Next?')
+      const sent = session.send()
+      expect(session.canAllowWeb).toBe(false)
+      return sent!
+    }).then(() => {
+      expect(session.turns).toHaveLength(2)
+      expect(session.turns[1]?.webAllowed).toBe(false)
+      expect(session.turns[1]?.webSuggested).toBe(true)
+      expect(session.canAllowWeb).toBe(true)
+      expect(ask).toHaveBeenCalledTimes(2)
+    })
+  })
+})
+
+describe('splitCitations', () => {
+  const sources = [
+    { number: 1, title: 'Uno', url: 'https://example.org/1', kind: 'specialist' as const },
+    { number: 3, title: 'Tres', url: 'https://example.org/3', kind: 'web' as const }
+  ]
+
+  it('splits text and only the citations whose number exists in the turn sources', () => {
+    expect(splitCitations('Según [1], como dice [2] y [3].', sources)).toStrictEqual([
+      { type: 'text', text: 'Según ' },
+      { type: 'citation', number: 1, source: sources[0] },
+      { type: 'text', text: ', como dice [2] y ' },
+      { type: 'citation', number: 3, source: sources[1] },
+      { type: 'text', text: '.' }
+    ])
+  })
+
+  it('keeps an answer plain without a matching source and returns no parts when empty', () => {
+    expect(splitCitations('Sin fuentes [1][2] o [n].', [])).toStrictEqual([
+      { type: 'text', text: 'Sin fuentes [1][2] o [n].' }
+    ])
+    expect(splitCitations('', sources)).toStrictEqual([])
+  })
+
+  it('splits adjacent citations at the edges without empty text parts', () => {
+    expect(splitCitations('[1][3] fin', sources)).toStrictEqual([
+      { type: 'citation', number: 1, source: sources[0] },
+      { type: 'citation', number: 3, source: sources[1] },
+      { type: 'text', text: ' fin' }
+    ])
   })
 })
