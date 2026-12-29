@@ -21,7 +21,16 @@ import {
   refreshResultsPanelInquiries,
   resetResultsPanelState,
 } from "../../../ResultsPanelStore";
-import { ask, open, press, referenceOf, render, textsOf, write } from "./InquiryPanelTestHelper";
+import {
+  ask,
+  open,
+  press,
+  referenceOf,
+  render,
+  textOf,
+  textsOf,
+  write,
+} from "./InquiryPanelTestHelper";
 
 describe("InquiryPanel", () => {
   beforeEach(() => {
@@ -164,7 +173,7 @@ describe("InquiryPanel", () => {
 
     expect(findByTestId(render().current, "inquiry-waiting")).toHaveLength(0);
     expect(textsOf("inquiry-asked")).toEqual(["¿Por qué?"]);
-    expect(textsOf("inquiry-answer")).toEqual(["<b>Se repite.</b>\nDos veces."]);
+    expect(textOf(getByTestId(render().current, "inquiry-answer"))).toBe("Se repite.\nDos veces.");
   });
 
   it("adds each follow-up below and brings it into view", async () => {
@@ -179,7 +188,7 @@ describe("InquiryPanel", () => {
     const [, last] = findByTestId(render().current, "inquiry-exchange");
     (last as unknown as { ref: (element: unknown) => void }).ref(exchange);
 
-    expect(textsOf("inquiry-answer")).toEqual(["Uno.", "Dos."]);
+    expect(findByTestId(render().current, "inquiry-answer").map(textOf)).toEqual(["Uno.", "Dos."]);
     expect(exchange.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
     expect(inquire).toHaveBeenLastCalledWith({ threadId: "t", question: "¿Segunda?" });
   });

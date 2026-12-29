@@ -241,26 +241,111 @@ describe('splitCitations', () => {
 
   it('splits text and only the citations whose number exists in the turn sources', () => {
     expect(splitCitations('Según [1], como dice [2] y [3].', sources)).toStrictEqual([
-      { type: 'text', text: 'Según ' },
-      { type: 'citation', number: 1, source: sources[0] },
-      { type: 'text', text: ', como dice [2] y ' },
-      { type: 'citation', number: 3, source: sources[1] },
-      { type: 'text', text: '.' }
+      { type: 'text', text: 'Según ', strong: false, emphasized: false },
+      { type: 'citation', number: 1, source: sources[0], strong: false, emphasized: false },
+      { type: 'text', text: ', como dice [2] y ', strong: false, emphasized: false },
+      { type: 'citation', number: 3, source: sources[1], strong: false, emphasized: false },
+      { type: 'text', text: '.', strong: false, emphasized: false }
     ])
   })
 
   it('keeps an answer plain without a matching source and returns no parts when empty', () => {
     expect(splitCitations('Sin fuentes [1][2] o [n].', [])).toStrictEqual([
-      { type: 'text', text: 'Sin fuentes [1][2] o [n].' }
+      { type: 'text', text: 'Sin fuentes [1][2] o [n].', strong: false, emphasized: false }
     ])
     expect(splitCitations('', sources)).toStrictEqual([])
   })
 
   it('splits adjacent citations at the edges without empty text parts', () => {
     expect(splitCitations('[1][3] fin', sources)).toStrictEqual([
-      { type: 'citation', number: 1, source: sources[0] },
-      { type: 'citation', number: 3, source: sources[1] },
-      { type: 'text', text: ' fin' }
+      { type: 'citation', number: 1, source: sources[0], strong: false, emphasized: false },
+      { type: 'citation', number: 3, source: sources[1], strong: false, emphasized: false },
+      { type: 'text', text: ' fin', strong: false, emphasized: false }
+    ])
+  })
+
+  it('marks bold and emphasized parts, including citations inside them', () => {
+    expect(
+      splitCitations('**Fuerte [1]** y *énfasis* y <B>otra</B> y <em>más</em>.', sources)
+    ).toStrictEqual([
+      { type: 'text', text: 'Fuerte ', strong: true, emphasized: false },
+      { type: 'citation', number: 1, source: sources[0], strong: true, emphasized: false },
+      { type: 'text', text: ' y ', strong: false, emphasized: false },
+      { type: 'text', text: 'énfasis', strong: false, emphasized: true },
+      { type: 'text', text: ' y ', strong: false, emphasized: false },
+      { type: 'text', text: 'otra', strong: true, emphasized: false },
+      { type: 'text', text: ' y ', strong: false, emphasized: false },
+      { type: 'text', text: 'más', strong: false, emphasized: true },
+      { type: 'text', text: '.', strong: false, emphasized: false }
+    ])
+  })
+
+  it('combines strong and emphasized marks and accepts bare tags in any case', () => {
+    expect(
+      splitCitations('**a *b* c** y <STRONG><Em>d</eM></sTrOnG>', [])
+    ).toStrictEqual([
+      { type: 'text', text: 'a ', strong: true, emphasized: false },
+      { type: 'text', text: 'b', strong: true, emphasized: true },
+      { type: 'text', text: ' c', strong: true, emphasized: false },
+      { type: 'text', text: ' y ', strong: false, emphasized: false },
+      { type: 'text', text: 'd', strong: true, emphasized: true }
+    ])
+  })
+
+  it('leaves leading asterisks on ungrammatical forms literal', () => {
+    const text = 'Las formas *dijistes y *vinistes son incorrectas'
+    expect(splitCitations(text, [])).toStrictEqual([
+      { type: 'text', text: text, strong: false, emphasized: false }
+    ])
+  })
+
+  it('does not let an unpaired mark block the pair around it', () => {
+    expect(splitCitations('**La forma *dijistes es incorrecta**', [])).toStrictEqual([
+      { type: 'text', text: 'La forma *dijistes es incorrecta', strong: true, emphasized: false }
+    ])
+    expect(splitCitations('<b>uno *dos</b>', [])).toStrictEqual([
+      { type: 'text', text: 'uno *dos', strong: true, emphasized: false }
+    ])
+  })
+
+  it('keeps separate italic pairs and a literal asterisk outside a bold pair', () => {
+    expect(splitCitations('*dijistes* y *vinistes*', [])).toStrictEqual([
+      { type: 'text', text: 'dijistes', strong: false, emphasized: true },
+      { type: 'text', text: ' y ', strong: false, emphasized: false },
+      { type: 'text', text: 'vinistes', strong: false, emphasized: true }
+    ])
+    expect(splitCitations('la forma **dijiste**, no *dijistes,', [])).toStrictEqual([
+      { type: 'text', text: 'la forma ', strong: false, emphasized: false },
+      { type: 'text', text: 'dijiste', strong: true, emphasized: false },
+      { type: 'text', text: ', no *dijistes,', strong: false, emphasized: false }
+    ])
+  })
+
+  it('keeps unpaired marks, empty pairs, spaced stars, tags with attributes and other tags as text', () => {
+    const literal = [
+      'sin **cerrar y *suelto',
+      'vacío **** y <b></b> y ** **',
+      'a * b y 2 * 3',
+      '<b onclick="x">no</b> <img src=x onerror=alert(1)> <script>alert(1)</script>',
+      '<span>otro</span> <u>otro</u>',
+      '**ancho\nlínea**'
+    ]
+    for (let index = 0; index < literal.length; index++) {
+      const text = literal[index] as string
+      expect(splitCitations(text, [])).toStrictEqual([
+        { type: 'text', text: text, strong: false, emphasized: false }
+      ])
+    }
+  })
+
+  it('stays linear on long input', () => {
+    const text = new Array(10001).join('<b>x')
+    expect(splitCitations(text, [])).toStrictEqual([
+      { type: 'text', text: text, strong: false, emphasized: false }
+    ])
+    const marks = new Array(10001).join('*a ')
+    expect(splitCitations(marks, [])).toStrictEqual([
+      { type: 'text', text: marks, strong: false, emphasized: false }
     ])
   })
 })

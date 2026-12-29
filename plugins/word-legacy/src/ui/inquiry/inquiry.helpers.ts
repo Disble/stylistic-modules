@@ -195,14 +195,33 @@ function createCitationButton(number: number, source: InquirySource, sources: { 
   return button
 }
 
-/** Writes the answer as text nodes, turning only citations with a matching source into buttons. */
+/** Wraps content in em and strong nodes according to the part's marks. */
+function wrapEmphasis(content: Node, strong: boolean, emphasized: boolean): Node {
+  let node = content
+  if (emphasized) {
+    const em = el('em')
+    em.appendChild(node)
+    node = em
+  }
+  if (strong) {
+    const strongNode = el('strong')
+    strongNode.appendChild(node)
+    node = strongNode
+  }
+  return node
+}
+
+/** Writes the answer as text nodes and emphasis elements, turning only citations with a matching source into buttons. */
 function appendAnswer(answer: HTMLElement, turn: InquiryTurn, sources: { open: (source: InquirySource) => void } | undefined): void {
   const parts = splitCitations(turn.answer, turn.sources)
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i]
     if (!part) continue
-    if (part.type === 'text') answer.appendChild(document.createTextNode(part.text))
-    else answer.appendChild(createCitationButton(part.number, part.source, sources))
+    if (part.type === 'text') {
+      answer.appendChild(wrapEmphasis(document.createTextNode(part.text), part.strong, part.emphasized))
+    } else {
+      answer.appendChild(wrapEmphasis(createCitationButton(part.number, part.source, sources), part.strong, part.emphasized))
+    }
   }
 }
 

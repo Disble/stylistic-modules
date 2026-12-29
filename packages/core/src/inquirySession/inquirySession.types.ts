@@ -44,7 +44,7 @@ export interface InquiryTurn {
   webAllowed: boolean
 }
 
-/** One piece of an answer: plain text or a citation whose number exists in its turn's sources. */
+/** One piece of an answer: plain text or a citation, with its emphasis. */
 export type InquiryAnswerPart =
-  | { type: 'text'; text: string }
-  | { type: 'citation'; number: number; source: InquirySource }
+  | { type: 'text'; text: string; strong: boolean; emphasized: boolean }
+  | { type: 'citation'; number: number; source: InquirySource; strong: boolean; emphasized: boolean }

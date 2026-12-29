@@ -1,32 +1,228 @@
 import type { InquiryActivity, InquiryAnswerPart, InquirySource } from './inquirySession.types'
 
+interface FormatToken {
+  start: number
+  end: number
+  kind: 'star' | 'tag'
+  style: 'strong' | 'em'
+  tagName: string
+  key: string
+  canOpen: boolean
+  canClose: boolean
+  role: 'open' | 'close' | ''
+}
+
+const TAG_TOKENS: { raw: string; style: 'strong' | 'em'; tagName: string; isClose: boolean }[] = [
+  { raw: '</strong>', style: 'strong', tagName: 'strong', isClose: true },
+  { raw: '<strong>', style: 'strong', tagName: 'strong', isClose: false },
+  { raw: '</em>', style: 'em', tagName: 'em', isClose: true },
+  { raw: '<em>', style: 'em', tagName: 'em', isClose: false },
+  { raw: '</b>', style: 'strong', tagName: 'b', isClose: true },
+  { raw: '<b>', style: 'strong', tagName: 'b', isClose: false },
+  { raw: '</i>', style: 'em', tagName: 'i', isClose: true },
+  { raw: '<i>', style: 'em', tagName: 'i', isClose: false }
+]
+
+/** Whether a character is horizontal whitespace, used to leave a spaced star alone. */
+function isSpaceChar(ch: string): boolean {
+  return ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\f' || ch === '\v' || ch === '\u00a0'
+}
+
+/** The source with the given number, when the turn has one. */
+function sourceByNumber(sources: readonly InquirySource[], number: number): InquirySource | undefined {
+  for (let index = 0; index < sources.length; index++) {
+    const candidate = sources[index]
+    if (candidate && candidate.number === number) return candidate
+  }
+  return undefined
+}
+
+/** Adds text, merging it with the previous part when both are plain text with the same emphasis. */
+function appendTextPart(parts: InquiryAnswerPart[], text: string, strong: boolean, emphasized: boolean): void {
+  if (!text) return
+  const last = parts.length > 0 ? parts[parts.length - 1] : undefined
+  if (last && last.type === 'text' && last.strong === strong && last.emphasized === emphasized) {
+    last.text += text
+    return
+  }
+  parts.push({ type: 'text', text: text, strong: strong, emphasized: emphasized })
+}
+
+/** Splits one already-emphasised slice into text and citations that exist in the turn's sources. */
+function appendTextWithCitations(
+  parts: InquiryAnswerPart[],
+  text: string,
+  strong: boolean,
+  emphasized: boolean,
+  sources: readonly InquirySource[]
+): void {
+  if (!text) return
+  const pattern = /\[(\d+)\]/g
+  let start = 0
+  let match = pattern.exec(text)
+  while (match !== null) {
+    const number = Number(match[1])
+    const source = sourceByNumber(sources, number)
+    if (source) {
+      if (match.index > start) appendTextPart(parts, text.slice(start, match.index), strong, emphasized)
+      parts.push({ type: 'citation', number: number, source: source, strong: strong, emphasized: emphasized })
+      start = match.index + match[0].length
+    }
+    match = pattern.exec(text)
+  }
+  if (start < text.length) appendTextPart(parts, text.slice(start), strong, emphasized)
+}
+
+/** Finds the bare emphasis tags and star marks of one line. */
+function tokenizeLine(line: string): FormatToken[] {
+  const tokens: FormatToken[] = []
+  let index = 0
+  while (index < line.length) {
+    const ch = line.charAt(index)
+    if (ch === '<') {
+      const probe = line.slice(index, index + 9).toLowerCase()
+      let consumed = 0
+      for (let tagIndex = 0; tagIndex < TAG_TOKENS.length; tagIndex++) {
+        const tag = TAG_TOKENS[tagIndex]
+        if (tag && probe.indexOf(tag.raw) === 0) {
+          tokens.push({
+            start: index,
+            end: index + tag.raw.length,
+            kind: 'tag',
+            style: tag.style,
+            tagName: tag.tagName,
+            key: 'tag:' + tag.tagName,
+            canOpen: !tag.isClose,
+            canClose: tag.isClose,
+            role: ''
+          })
+          consumed = tag.raw.length
+          break
+        }
+      }
+      if (consumed > 0) {
+        index += consumed
+        continue
+      }
+    } else if (ch === '*') {
+      let runEnd = index + 1
+      while (runEnd < line.length && line.charAt(runEnd) === '*') runEnd++
+      const run = runEnd - index
+      if (run === 1 || run === 2) {
+        const before = index > 0 ? line.charAt(index - 1) : ''
+        const after = runEnd < line.length ? line.charAt(runEnd) : ''
+        const canOpen = after !== '' && !isSpaceChar(after)
+        const canClose = before !== '' && !isSpaceChar(before)
+        if (canOpen || canClose) {
+          const style = run === 1 ? 'em' : 'strong'
+          tokens.push({
+            start: index,
+            end: runEnd,
+            kind: 'star',
+            style: style,
+            tagName: '',
+            key: 'star:' + style,
+            canOpen: canOpen,
+            canClose: canClose,
+            role: ''
+          })
+        }
+      }
+      index = runEnd
+      continue
+    }
+    index++
+  }
+  return tokens
+}
+
+/** Marks the tokens that form non-empty pairs; everything else stays visible text. */
+function matchTokens(tokens: FormatToken[], line: string): void {
+  const nonSpace: number[] = [0]
+  for (let index = 0; index < line.length; index++) {
+    nonSpace.push((nonSpace[index] || 0) + (isSpaceChar(line.charAt(index)) ? 0 : 1))
+  }
+  const stack: FormatToken[] = []
+  const opens: { [key: string]: FormatToken[] } = {}
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index] as FormatToken
+    if (token.canClose) {
+      const list = opens[token.key]
+      const opener = list && list.length > 0 ? list[list.length - 1] : undefined
+      if (opener && (nonSpace[token.start] || 0) - (nonSpace[opener.end] || 0) > 0) {
+        while (stack.length > 0) {
+          const top = stack.pop() as FormatToken
+          const topList = opens[top.key]
+          if (topList && topList.length > 0 && topList[topList.length - 1] === top) topList.pop()
+          if (top === opener) break
+        }
+        opener.role = 'open'
+        token.role = 'close'
+        continue
+      }
+    }
+    if (!token.canOpen) continue
+    stack.push(token)
+    const list = opens[token.key]
+    if (list) list.push(token)
+    else opens[token.key] = [token]
+  }
+}
+
+/** Splits one line, since no mark crosses a line break. */
+function processLine(line: string, sources: readonly InquirySource[], parts: InquiryAnswerPart[]): void {
+  if (!line) return
+  const tokens = tokenizeLine(line)
+  if (tokens.length === 0) {
+    appendTextWithCitations(parts, line, false, false, sources)
+    return
+  }
+  matchTokens(tokens, line)
+  let cursor = 0
+  let strongCount = 0
+  let emCount = 0
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index] as FormatToken
+    if (!token.role) continue
+    const strong = strongCount > 0
+    const emphasized = emCount > 0
+    appendTextWithCitations(parts, line.slice(cursor, token.start), strong, emphasized, sources)
+    cursor = token.end
+    if (token.role === 'open') {
+      if (token.style === 'strong') strongCount++
+      else emCount++
+    } else if (token.style === 'strong') {
+      strongCount--
+    } else {
+      emCount--
+    }
+  }
+  appendTextWithCitations(parts, line.slice(cursor), strongCount > 0, emCount > 0, sources)
+}
+
 /**
- * Splits an answer into text and `[n]` citations. Only a number that exists in the turn's sources becomes a
- * citation; any other bracket stays part of the plain text.
+ * Splits an answer into text and `[n]` citations, each part also saying whether it is strong or emphasized.
+ * Only a number that exists in the turn's sources becomes a citation; any other bracket stays plain text.
+ * Bold and italic accept `**x**`, `*x*` and the bare tags `<b>`, `<strong>`, `<i>`, `<em>` in any case.
+ * An opening star must be followed by a non-space character and a closing one preceded by one, as in CommonMark.
+ * Unpaired marks, empty pairs, tags with attributes and every other tag stay visible text; an unpaired mark does not
+ * block a pair around it.
+ * Runs in linear time on the input and needs no lookbehind, sticky flag or unicode flag for Internet Explorer 11.
  */
 export function splitCitations(answer: string, sources: readonly InquirySource[]): InquiryAnswerPart[] {
   const parts: InquiryAnswerPart[] = []
-  const pattern = /\[(\d+)\]/g
-  let start = 0
-  let match = pattern.exec(answer)
-  while (match !== null) {
-    const number = Number(match[1])
-    let source: InquirySource | undefined
-    for (let index = 0; index < sources.length; index++) {
-      const candidate = sources[index]
-      if (candidate && candidate.number === number) {
-        source = candidate
-        break
-      }
+  let position = 0
+  while (position < answer.length) {
+    const newline = answer.indexOf('\n', position)
+    const lineEnd = newline === -1 ? answer.length : newline
+    processLine(answer.slice(position, lineEnd), sources, parts)
+    if (newline === -1) {
+      position = lineEnd
+    } else {
+      appendTextPart(parts, '\n', false, false)
+      position = newline + 1
     }
-    if (source) {
-      if (match.index > start) parts.push({ type: 'text', text: answer.slice(start, match.index) })
-      parts.push({ type: 'citation', number: number, source: source })
-      start = match.index + match[0].length
-    }
-    match = pattern.exec(answer)
   }
-  if (start < answer.length) parts.push({ type: 'text', text: answer.slice(start) })
   return parts
 }
 

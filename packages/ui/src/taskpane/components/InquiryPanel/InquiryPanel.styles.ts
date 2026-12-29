@@ -75,6 +75,9 @@ export const useInquiryPanelStyles = makeStyles({
     width: "100%",
     minWidth: 0,
   },
+  permissionQuestion: {
+    margin: 0,
+  },
   permissionActions: {
     display: "flex",
     flexWrap: "wrap",

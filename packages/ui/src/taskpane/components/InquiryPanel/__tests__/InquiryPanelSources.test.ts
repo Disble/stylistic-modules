@@ -297,13 +297,13 @@ describe("InquiryPanel sources and web permission", () => {
     await open(
       vi.fn<AskInquiry>().mockResolvedValue({
         threadId: "t",
-        answer: "Respuesta <b>literal</b> y [1].",
+        answer: "Respuesta <u>literal</u> y [1].",
       })
     );
     await ask("¿Por qué?");
     const tree = render().current;
 
-    expect(textOf(getByTestId(tree, "inquiry-answer"))).toBe("Respuesta <b>literal</b> y [1].");
+    expect(textOf(getByTestId(tree, "inquiry-answer"))).toBe("Respuesta <u>literal</u> y [1].");
     expect(findByTestId(tree, "inquiry-citation")).toHaveLength(0);
     expect(findByTestId(tree, "inquiry-sources-toggle")).toHaveLength(0);
     expect(findByTestId(tree, "inquiry-activity-toggle")).toHaveLength(0);
@@ -312,5 +312,48 @@ describe("InquiryPanel sources and web permission", () => {
     expect(findByTestId(tree, "inquiry-asked")).toHaveLength(1);
     const [log] = findElements(tree, (element) => element.props.role === "log");
     expect(log.props["aria-label"]).toBe("Conversación");
+  });
+
+  it("renders bold and italic from marks and bare tags as strong and em elements, with citations inside", async () => {
+    await open(
+      vi.fn<AskInquiry>().mockResolvedValue({
+        ...SOURCED_REPLY,
+        answer:
+          "**Fuerte [1]** y *énfasis* y <B>otra</B> y <strong><em>ambas</em></strong> y <em>más</em>.",
+      })
+    );
+    await ask("¿Por qué?");
+    const answer = getByTestId(render().current, "inquiry-answer");
+    const strongs = findElements(answer, (element) => element.type === "strong");
+    const ems = findElements(answer, (element) => element.type === "em");
+
+    expect(textOf(answer)).toBe("Fuerte [1] y énfasis y otra y ambas y más.");
+    expect(strongs.map(textOf)).toEqual(["Fuerte ", "[1]", "otra", "ambas"]);
+    expect(ems.map(textOf)).toEqual(["énfasis", "ambas", "más"]);
+    expect(findByTestId(answer, "inquiry-citation")).toHaveLength(1);
+  });
+
+  it("keeps executable or unknown tags as visible text without creating elements", async () => {
+    const answerText =
+      "<img src=x onerror=alert(1)> <b onclick=alert(1)>texto</b> <script>alert(1)</script>";
+    await open(vi.fn<AskInquiry>().mockResolvedValue({ threadId: "t", answer: answerText }));
+    await ask("¿Por qué?");
+    const answer = getByTestId(render().current, "inquiry-answer");
+
+    expect(textOf(answer)).toBe(answerText);
+    expect(
+      findElements(answer, (element) =>
+        ["img", "b", "script", "strong", "em"].includes(String(element.type))
+      )
+    ).toHaveLength(0);
+    expect(
+      findElements(
+        answer,
+        (element) =>
+          element.props.dangerouslySetInnerHTML !== undefined ||
+          element.props.onError !== undefined ||
+          element.props.onClick !== undefined
+      )
+    ).toHaveLength(0);
   });
 });

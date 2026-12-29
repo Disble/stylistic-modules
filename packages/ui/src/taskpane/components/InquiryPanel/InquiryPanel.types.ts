@@ -11,6 +11,7 @@ type InquiryPanelClasses = ClassSlots<
   | "waiting"
   | "question"
   | "permission"
+  | "permissionQuestion"
   | "permissionActions"
   | "note"
   | "hint"

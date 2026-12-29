@@ -38,6 +38,12 @@ export const useInquirySourcesStyles = makeStyles({
     columnGap: tokens.spacingHorizontalXS,
     padding: tokens.spacingVerticalXS,
     borderRadius: tokens.borderRadiusMedium,
+    ":focus-visible": {
+      outlineColor: tokens.colorBrandStroke1,
+      outlineWidth: "2px",
+      outlineStyle: "solid",
+      outlineOffset: "2px",
+    },
   },
   sourceSelected: {
     backgroundColor: tokens.colorBrandBackground2,

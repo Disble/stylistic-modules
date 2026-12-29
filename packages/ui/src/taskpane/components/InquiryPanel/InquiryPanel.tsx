@@ -69,7 +69,7 @@ export function InquiryPanel(): React.JSX.Element | null {
         ))}
         {inquiry.canAllowWeb ? (
           <div className={classes.permission} data-testid="inquiry-web-prompt">
-            <p>{INQUIRY_PANEL_COPY.webQuestion}</p>
+            <p className={classes.permissionQuestion}>{INQUIRY_PANEL_COPY.webQuestion}</p>
             <div className={classes.permissionActions}>
               <Button
                 data-testid="inquiry-allow-web"

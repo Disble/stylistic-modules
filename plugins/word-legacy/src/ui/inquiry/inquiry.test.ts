@@ -358,8 +358,9 @@ describe('the conversation', () => {
       expect(document.activeElement).toBe(box(h))
       expect(one(h, '.inquiry-toggle').getAttribute('aria-expanded')).toBe('false')
       return (h.asked[0] as Asked).answer({ threadId: 't1', answer: 'Because <b>so</b>.\nReally.' }).then(function () {
-        expect(texts(h, '.inquiry-answer')).toEqual(['Because <b>so</b>.\nReally.'])
+        expect(texts(h, '.inquiry-answer')).toEqual(['Because so.\nReally.'])
         expect(h.root.querySelector('.inquiry-answer b')).toBeNull()
+        expect(texts(h, '.inquiry-answer strong')).toEqual(['so'])
         expect(h.root.querySelector('.inquiry-wait')).toBeNull()
         expect(box(h).readOnly).toBe(false)
         type(h, 'And then?')
@@ -368,7 +369,7 @@ describe('the conversation', () => {
         return (h.asked[1] as Asked).answer({ threadId: 't1', answer: 'Then this.' })
       }).then(function () {
         expect(texts(h, '.inquiry-mine')).toEqual(['Tú: Why?', 'Tú: And then?'])
-        expect(texts(h, '.inquiry-answer')).toEqual(['Because <b>so</b>.\nReally.', 'Then this.'])
+        expect(texts(h, '.inquiry-answer')).toEqual(['Because so.\nReally.', 'Then this.'])
         expect(h.calls).toEqual([])
       })
     })

@@ -56,6 +56,7 @@ export function useInquiryPanel(): InquiryPanelViewModel {
       waiting: styles.waiting,
       question: styles.question,
       permission: styles.permission,
+      permissionQuestion: styles.permissionQuestion,
       permissionActions: styles.permissionActions,
       note: styles.note,
       hint: styles.hint,
