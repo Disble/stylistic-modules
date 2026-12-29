@@ -9,8 +9,30 @@ export type InquiryReferenceProps = Readonly<{
   onToggle: () => void;
 }>;
 
-/** One text of the card and what it is. */
-export type InquiryReferenceRow = Readonly<{ label: string; text: string }>;
+/** The texts of the card in reading order. */
+export type InquiryReferenceTexts = Readonly<{
+  original: string;
+  proposal?: string;
+  justification: string;
+  isComment: boolean;
+}>;
 
 /** Griffel class slots consumed by the card reference. */
-export type InquiryReferenceClasses = ClassSlots<"root" | "toggle" | "rows" | "label" | "text">;
+export type InquiryReferenceClasses = ClassSlots<
+  | "root"
+  | "toggle"
+  | "title"
+  | "short"
+  | "detail"
+  | "lines"
+  | "original"
+  | "proposal"
+  | "foldedLine"
+  | "justification"
+  | "srOnly"
+  | "badgeRow"
+  | "categoryPill"
+  | "severityIndicator"
+  | "severityDot"
+  | "severityLabel"
+>;

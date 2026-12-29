@@ -1,8 +1,10 @@
 import * as React from "react";
 import { Button } from "@fluentui/react-components";
 import { ChevronDownRegular, ChevronUpRegular } from "@fluentui/react-icons";
+import { buildSeverityAriaLabel } from "@stylistic/design";
+import { getSeverityLabel } from "../ResultSuggestionCard/ResultSuggestionCard.helpers";
 import { INQUIRY_REFERENCE_COPY } from "./InquiryReference.constants";
-import { buildInquiryReferenceRows } from "./InquiryReference.helpers";
+import { buildInquiryReferenceTexts } from "./InquiryReference.helpers";
 import { useInquiryReference } from "./InquiryReference.hooks";
 import type { InquiryReferenceProps } from "./InquiryReference.types";
 
@@ -12,14 +14,20 @@ export function InquiryReference({
   isOpen,
   onToggle,
 }: InquiryReferenceProps): React.JSX.Element {
-  const classes = useInquiryReference(isOpen);
-  const rows = buildInquiryReferenceRows(card);
+  const classes = useInquiryReference(card, isOpen);
+  const { original, proposal, justification, isComment } = buildInquiryReferenceTexts(card);
   const Chevron = isOpen ? ChevronUpRegular : ChevronDownRegular;
+  const severityLabel = card.severity ? getSeverityLabel(card.severity) : "";
 
   return (
-    <section className={classes.root} data-testid="inquiry-reference">
+    <section
+      aria-label={INQUIRY_REFERENCE_COPY.title}
+      className={classes.root}
+      data-testid="inquiry-reference"
+    >
       <Button
         appearance="transparent"
+        aria-controls="inquiry-detail"
         aria-expanded={isOpen}
         className={classes.toggle}
         icon={<Chevron aria-hidden="true" />}
@@ -27,16 +35,62 @@ export function InquiryReference({
         onClick={onToggle}
         type="button"
       >
-        {INQUIRY_REFERENCE_COPY.title}
+        {isOpen ? (
+          <span className={classes.title}>{INQUIRY_REFERENCE_COPY.title}</span>
+        ) : (
+          <span className={classes.short}>
+            <span className={classes.srOnly}>
+              {`${INQUIRY_REFERENCE_COPY.title}. ${INQUIRY_REFERENCE_COPY.original}: `}
+            </span>
+            <span className={`${classes.original} ${classes.foldedLine}`}>{original}</span>
+            {proposal === undefined ? null : (
+              <>
+                <span className={classes.srOnly}>
+                  {`. ${INQUIRY_REFERENCE_COPY.proposal}: `}
+                </span>
+                <span className={`${classes.proposal} ${classes.foldedLine}`}>{proposal}</span>
+              </>
+            )}
+          </span>
+        )}
       </Button>
-      <dl className={classes.rows}>
-        {(isOpen ? rows : rows.slice(0, 2)).map((row) => (
-          <div key={row.label}>
-            <dt className={classes.label}>{row.label}</dt>
-            <dd className={classes.text}>{row.text}</dd>
+      {isOpen ? (
+        <div className={classes.detail} id="inquiry-detail">
+          <div className={classes.badgeRow}>
+            <span className={classes.categoryPill} data-testid="card-category-pill">
+              {card.category}
+            </span>
+            {card.severity ? (
+              <span
+                aria-label={buildSeverityAriaLabel(severityLabel)}
+                className={classes.severityIndicator}
+                data-testid="card-severity-indicator"
+              >
+                <span className={classes.severityDot} aria-hidden="true" />
+                <span className={classes.severityLabel}>{severityLabel}</span>
+              </span>
+            ) : null}
           </div>
-        ))}
-      </dl>
+          <div className={classes.lines}>
+            <p className={classes.original}>
+              <span className={classes.srOnly}>{`${INQUIRY_REFERENCE_COPY.original}: `}</span>
+              {original}
+            </p>
+            {proposal === undefined ? null : (
+              <p className={classes.proposal}>
+                <span className={classes.srOnly}>{`${INQUIRY_REFERENCE_COPY.proposal}: `}</span>
+                {proposal}
+              </p>
+            )}
+            <p className={classes.justification}>
+              {isComment ? (
+                <span className={classes.srOnly}>{`${INQUIRY_REFERENCE_COPY.comment}: `}</span>
+              ) : null}
+              {justification}
+            </p>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

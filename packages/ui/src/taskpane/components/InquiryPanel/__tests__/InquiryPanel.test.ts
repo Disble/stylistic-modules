@@ -66,6 +66,14 @@ describe("InquiryPanel", () => {
     expect(inquire).not.toHaveBeenCalled();
   });
 
+  it("invites a question with the same words as the legacy panel", async () => {
+    await open(vi.fn<AskInquiry>());
+
+    expect(textOf(render().current)).toContain(
+      "Escribe tu pregunta sobre este cambio. Aún no se ha enviado nada."
+    );
+  });
+
   it("limits the question to what the hub takes, so no longer draft can be pasted", async () => {
     await open(vi.fn<AskInquiry>());
 

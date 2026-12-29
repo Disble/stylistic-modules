@@ -11,6 +11,7 @@ const CARD: InquiryReferenceProps["card"] = {
   id: "a",
   type: "track-change",
   category: "Estilo",
+  severity: "high",
   context: "El barco azul.",
   anchor: "azul",
   suggestedText: "celeste",
@@ -25,26 +26,37 @@ function markup(card: InquiryReferenceProps["card"], isOpen = true): string {
 }
 
 describe("InquiryReference", () => {
-  it("shows the original, the proposal and the explanation of a change", () => {
+  it("opens with the title, the pill and severity of the card, and its original, proposal and justification", () => {
     const html = markup(CARD);
 
-    for (const text of [
-      "Original",
-      "azul",
-      "Propuesta",
-      "celeste",
-      "Explicación",
-      "Es más preciso.",
-    ]) {
-      expect(html).toContain(text);
-    }
+    expect(html).toContain("Sobre esta tarjeta");
+    expect(html).toContain('data-testid="card-category-pill"');
+    expect(html).toContain("Estilo");
+    expect(html).toContain('data-testid="card-severity-indicator"');
+    expect(html).toContain("Severidad alta");
+    expect(html).not.toContain("<dt");
+    expect(html.indexOf("Original: ")).toBeGreaterThan(-1);
+    expect(html.indexOf("Original: ")).toBeLessThan(html.indexOf("azul"));
+    expect(html.indexOf("Propuesta: ")).toBeGreaterThan(-1);
+    expect(html.indexOf("Propuesta: ")).toBeLessThan(html.indexOf("celeste"));
+    expect(html).toContain("Es más preciso.");
+  });
+
+  it("shows only the category pill when the captured card carries no severity", () => {
+    const html = markup({ ...CARD, severity: undefined });
+
+    expect(html).toContain('data-testid="card-category-pill"');
+    expect(html).toContain("Estilo");
+    expect(html).not.toContain('data-testid="card-severity-indicator"');
+    expect(html).not.toContain("Severidad");
   });
 
   it("prefers the text the host located and says when the proposal deletes it", () => {
     const html = markup({ ...CARD, original: "Azul", suggestedText: "" });
 
     expect(html).toContain("Azul");
-    expect(html).not.toContain("azul");
+    expect(html).not.toContain(">azul<");
+    expect(html).toContain("Propuesta: ");
     expect(html).toContain("Eliminar este texto");
   });
 
@@ -54,28 +66,52 @@ describe("InquiryReference", () => {
     expect(html).toContain("Comentario");
     expect(html).toContain("Es más preciso.");
     expect(html).not.toContain("Propuesta");
+    expect(html).not.toContain("Eliminar este texto");
   });
 
-  it("folds to the two texts, without the explanation, and says so to assistive technology", () => {
+  it("folds to one small line each, without a visible title or the justification, and names the part for assistive technology", () => {
     const html = markup(CARD, false);
 
     expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain("azul");
-    expect(html).toContain("celeste");
+    expect(html).toContain("Sobre esta tarjeta");
+    expect(html).toContain("Original: ");
+    expect(html).toContain("Propuesta: ");
+    expect(html.indexOf("Sobre esta tarjeta")).toBeLessThan(html.indexOf("azul"));
+    expect(html.indexOf("Original: ")).toBeLessThan(html.indexOf("azul"));
+    expect(html.indexOf("Propuesta: ")).toBeLessThan(html.indexOf("celeste"));
+    expect(html).not.toContain('class="title"');
     expect(html).not.toContain("Es más preciso.");
+    expect(html).not.toContain('data-testid="card-category-pill"');
     expect(markup(CARD)).toContain('aria-expanded="true"');
   });
 
-  it("asks to fold or unfold from its title", () => {
+  it("keeps a comment without a proposal when folded, and still names it", () => {
+    const html = markup({ ...CARD, type: "comment-only", suggestedText: undefined }, false);
+
+    expect(html).toContain("Sobre esta tarjeta");
+    expect(html).toContain("Original: ");
+    expect(html).toContain("azul");
+    expect(html).not.toContain("Propuesta");
+  });
+
+  it("keeps the deletion meaning when folded", () => {
+    const html = markup({ ...CARD, suggestedText: "" }, false);
+
+    expect(html).toContain("Propuesta: ");
+    expect(html).toContain("Eliminar este texto");
+  });
+
+  it("asks to fold or unfold from the whole header row", () => {
     const onToggle = vi.fn();
     const tree = InquiryReference({ card: CARD, isOpen: true, onToggle }) as AnyElement;
-    const [title] = findElements(
+    const [toggle] = findElements(
       tree,
-      (element) => element.props.children === "Sobre esta tarjeta"
+      (element) => element.props["aria-expanded"] === true && element.props.onClick === onToggle
     );
 
-    title.props.onClick();
+    toggle.props.onClick();
 
     expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(toggle.props["aria-controls"]).toBe("inquiry-detail");
   });
 });

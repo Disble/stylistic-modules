@@ -40,21 +40,29 @@ export function createHead(onBack: () => void): HTMLElement {
 /** The card the questions are about: whole at first, one line per text once it is collapsed. */
 export function createReference(item: Item, onLayout: () => void): Reference {
   const suggestion = item.suggestion
+  const isComment = suggestion.type === 'comment-only'
+  // An empty replacement deletes the text; a comment has no proposal at all.
+  const proposed = suggestion.suggestedText || INQUIRY_COPY.removal
   const node = el('div', 'inquiry-reference')
   const toggle = el('button', 'inquiry-toggle')
   toggle.setAttribute('type', 'button')
   toggle.setAttribute('aria-controls', 'inquiry-detail')
-  toggle.appendChild(el('span', 'inquiry-toggle-title', INQUIRY_COPY.reference))
+  const title = el('span', 'inquiry-toggle-title', INQUIRY_COPY.reference)
+  toggle.appendChild(title)
   const short = el('span', 'inquiry-short')
-  short.appendChild(el('span', 'diff-original', suggestion.anchor))
+  short.appendChild(el('span', 'sr-only', INQUIRY_COPY.reference + '. '))
+  short.appendChild(labelled('span', 'diff-original', INQUIRY_COPY.original, suggestion.anchor))
+  if (!isComment) {
+    short.appendChild(el('span', 'sr-only', '. '))
+    short.appendChild(labelled('span', 'diff-suggested', INQUIRY_COPY.proposal, proposed))
+  }
   toggle.appendChild(short)
   const detail = el('div', 'inquiry-detail')
   detail.id = 'inquiry-detail'
   detail.appendChild(renderBadges(item))
   detail.appendChild(labelled('div', 'diff-original', INQUIRY_COPY.original, suggestion.anchor))
-  if (suggestion.type !== 'comment-only') {
-    short.appendChild(el('span', 'diff-suggested', suggestion.suggestedText || ''))
-    detail.appendChild(labelled('div', 'diff-suggested', INQUIRY_COPY.proposal, suggestion.suggestedText || ''))
+  if (!isComment) {
+    detail.appendChild(labelled('div', 'diff-suggested', INQUIRY_COPY.proposal, proposed))
   }
   detail.appendChild(el('div', 'card-justification', suggestion.justification))
   node.appendChild(toggle)
@@ -64,6 +72,7 @@ export function createReference(item: Item, onLayout: () => void): Reference {
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false')
     detail.hidden = !open
     short.hidden = open
+    title.hidden = !open
   }
   setOpen(true)
   toggle.addEventListener('click', function () {

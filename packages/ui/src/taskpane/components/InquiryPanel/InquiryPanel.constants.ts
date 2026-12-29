@@ -6,7 +6,7 @@ export const INQUIRY_PANEL_COPY = {
   title: "Consulta",
   back: "Volver a la tarjeta",
   conversation: "Conversación",
-  empty: "Escribe tu pregunta. Aún no se ha enviado nada.",
+  empty: "Escribe tu pregunta sobre este cambio. Aún no se ha enviado nada.",
   waiting: "Esperando la respuesta…",
   question: "Pregunta sobre este cambio",
   send: "Enviar",

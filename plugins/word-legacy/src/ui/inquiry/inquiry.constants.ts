@@ -8,6 +8,7 @@ export const INQUIRY_COPY = {
   reference: 'Sobre esta tarjeta',
   original: 'Original: ',
   proposal: 'Propuesta: ',
+  removal: 'Eliminar este texto',
   conversation: 'Conversación',
   empty: 'Escribe tu pregunta sobre este cambio. Aún no se ha enviado nada.',
   mine: 'Tú: ',

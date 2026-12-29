@@ -4,6 +4,5 @@ export const INQUIRY_REFERENCE_COPY = {
   original: "Original",
   proposal: "Propuesta",
   removal: "Eliminar este texto",
-  explanation: "Explicación",
   comment: "Comentario",
 };
