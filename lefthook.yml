@@ -47,6 +47,18 @@ pre-commit:
       root: plugins/obsidian/
       glob: '*'
       run: dharness check
+    core-typecheck:
+      root: packages/core/
+      glob: '*.{ts,tsx}'
+      run: bun run typecheck
+    design-typecheck:
+      root: packages/design/
+      glob: '*.{ts,tsx}'
+      run: bun run typecheck
+    hub-client-typecheck:
+      root: packages/hub-client/
+      glob: '*.{ts,tsx}'
+      run: bun run typecheck
     ui-lint:
       root: packages/ui/
       glob: '*.{ts,tsx,mjs,cjs,js}'
