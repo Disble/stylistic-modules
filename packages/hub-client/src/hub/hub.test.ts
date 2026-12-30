@@ -488,3 +488,174 @@ describe('the request inside Internet Explorer 11', () => {
       expect(opened).toEqual([{ method: 'POST', url: 'https://hub/api/v1/feedback' }])
     }))
 })
+
+describe('inquiry availability, progress and new reply fields', () => {
+  const availabilityBody = {
+    available: true,
+    progress: true,
+    models: [
+      { id: 'a/one', name: 'Uno' },
+      { id: 'b/two', name: 'Dos' },
+      { id: '', name: 'No id' },
+      { id: 'c/three', name: 7 },
+      { name: 'No id field' },
+      null
+    ],
+    defaultModel: 'b/two'
+  }
+
+  it('reads the availability details and keeps only the valid models', async () => {
+    const t = hubWith(() => reply(200, availabilityBody))
+    expect(await t.hub.inquiryAvailability!()).toStrictEqual({
+      available: true,
+      progress: true,
+      models: [{ id: 'a/one', name: 'Uno' }, { id: 'b/two', name: 'Dos' }],
+      defaultModel: 'b/two'
+    })
+    expect(t.seen[0]?.method).toBe('GET')
+    expect(t.seen[0]?.url).toBe('https://hub/api/v1/inquiries/availability')
+  })
+
+  it('keeps an older hub answer as available without progress or models, and drops a malformed default model', async () => {
+    const older = hubWith(() => reply(200, { available: true }))
+    expect(await older.hub.canInquire()).toBe(true)
+    expect(await older.hub.inquiryAvailability!()).toStrictEqual({ available: true, progress: false })
+    const odd = hubWith(() => reply(200, { available: true, progress: 'yes', models: 'none', defaultModel: 4 }))
+    expect(await odd.hub.inquiryAvailability!()).toStrictEqual({ available: true, progress: false })
+    expect(await odd.hub.canInquire()).toBe(true)
+  })
+
+  it('answers unavailable when the availability request fails or is not available', async () => {
+    for (const result of [new Error('offline'), reply(401, {}), reply(200, { available: 'true' })]) {
+      const t = hubWith(() => result)
+      expect(await t.hub.inquiryAvailability!()).toStrictEqual({ available: false, progress: false })
+      expect(await t.hub.canInquire()).toBe(false)
+    }
+  })
+
+  it('sends progressId and model only after this hub announced them, in a first or a follow-up question', async () => {
+    const announced = hubWith((req) =>
+      req.method === 'GET'
+        ? reply(200, { available: true, progress: true, models: [{ id: 'a/one', name: 'Uno' }], defaultModel: 'a/one' })
+        : reply(200, { threadId: 't1', answer: 'A' })
+    )
+    await announced.hub.inquiryAvailability!()
+    await announced.hub.inquire({ threadId: 't1', question: 'Why?', progressId: 'abcdefghijklmnop', model: 'a/one' })
+    const first = {
+      question: 'Why?',
+      card: {
+        id: '0123456789abcdef', type: 'track-change' as const, category: 'Style',
+        context: 'A quiet lake.', anchor: 'quiet', suggestedText: '', justification: 'Repeated.'
+      },
+      surrounding: { before: '', after: 'Dusk.' },
+      progressId: 'abcdefghijklmnop', model: 'a/one'
+    }
+    await announced.hub.inquire(first)
+    expect(announced.seen.slice(1).map((sent) => JSON.parse(sent.body as string))).toStrictEqual([
+      { threadId: 't1', question: 'Why?', progressId: 'abcdefghijklmnop', model: 'a/one' },
+      first
+    ])
+  })
+
+  it('strips progressId and model when the hub announced neither or was never asked', async () => {
+    const older = hubWith((req) =>
+      req.method === 'GET'
+        ? reply(200, { available: true })
+        : reply(200, { threadId: 't1', answer: 'A' })
+    )
+    await older.hub.canInquire()
+    await older.hub.inquire({ threadId: 't1', question: 'Why?', progressId: 'abcdefghijklmnop', model: 'a/one' })
+    expect(JSON.parse(older.seen[1]?.body as string)).toStrictEqual({ threadId: 't1', question: 'Why?' })
+
+    const never = hubWith(() => reply(200, { threadId: 't1', answer: 'A' }))
+    await never.hub.inquire({ threadId: 't1', question: 'Why?', progressId: 'abcdefghijklmnop', model: 'a/one' })
+    expect(JSON.parse(never.seen[0]?.body as string)).toStrictEqual({ threadId: 't1', question: 'Why?' })
+
+    const partial = hubWith((req) =>
+      req.method === 'GET'
+        ? reply(200, { available: true, models: [{ id: 'a/one', name: 'Uno' }] })
+        : reply(200, { threadId: 't1', answer: 'A' })
+    )
+    await partial.hub.inquiryAvailability!()
+    await partial.hub.inquire({ threadId: 't1', question: 'Why?', progressId: 'abcdefghijklmnop', model: 'a/one' })
+    expect(JSON.parse(partial.seen[1]?.body as string)).toStrictEqual({ threadId: 't1', question: 'Why?', model: 'a/one' })
+  })
+
+  it('reads the steps of a progress id, dropping malformed steps and fields', async () => {
+    const t = hubWith(() =>
+      reply(200, {
+        steps: [
+          { kind: 'read_card', state: 'running', durationMs: 120 },
+          { kind: 'search_web', state: 'ok', durationMs: 30, query: 'dato', result: '2 resultados' },
+          { kind: 'write_answer', state: 'ok', durationMs: 10, query: 2, result: false },
+          { kind: 'unknown', state: 'ok', durationMs: 1 },
+          { kind: 'write_answer', state: 'maybe', durationMs: 1 },
+          { kind: 'write_answer', state: 'ok', durationMs: -1 },
+          null
+        ]
+      })
+    )
+    expect(await t.hub.inquiryProgress!('p-1 2')).toStrictEqual([
+      { kind: 'read_card', state: 'running', durationMs: 120 },
+      { kind: 'search_web', state: 'ok', durationMs: 30, query: 'dato', result: '2 resultados' },
+      { kind: 'write_answer', state: 'ok', durationMs: 10 }
+    ])
+    expect(t.seen[0]?.url).toBe('https://hub/api/v1/inquiries/progress/p-1%202')
+    expect(t.seen[0]?.headers['Authorization']).toBe('Bearer tok')
+  })
+
+  it('returns no steps for an unknown or malformed progress reply', async () => {
+    for (const body of [{ steps: [] }, { steps: 'x' }, {}, null]) {
+      const t = hubWith(() => reply(200, body))
+      expect(await t.hub.inquiryProgress!('abcdefghijklmnop')).toStrictEqual([])
+    }
+  })
+
+  it('keeps a valid elapsedMs of the question and drops a malformed one', async () => {
+    const ok = hubWith(() => reply(200, {
+      threadId: 't1', answer: 'A', elapsedMs: 4200,
+      steps: [{ kind: 'write_answer', state: 'ok', durationMs: 1000 }]
+    }))
+    expect((await ok.hub.inquire({ threadId: 't1', question: 'Why?' })).elapsedMs).toBe(4200)
+    for (const bad of [-1, '4200', null]) {
+      const t = hubWith(() => reply(200, { threadId: 't1', answer: 'A', elapsedMs: bad }))
+      expect(await t.hub.inquire({ threadId: 't1', question: 'Why?' })).toStrictEqual({ threadId: 't1', answer: 'A' })
+    }
+  })
+
+  it('keeps source excerpts and steps, dropping malformed optional fields', async () => {
+    const source = { number: 1, title: 'Manual', url: 'https://example.org/manual', kind: 'specialist' as const }
+    const literal = 'Texto literal de la fuente.'
+    const tooLong = new Array(282).join('x')
+    const t = hubWith(() =>
+      reply(200, {
+        threadId: 't1',
+        answer: 'A [1] [2] [3].',
+        sources: [
+          { ...source, excerpt: literal },
+          { ...source, number: 2, excerpt: 42 },
+          { ...source, number: 3, excerpt: tooLong }
+        ],
+        steps: [
+          { kind: 'write_answer', state: 'ok', durationMs: 500 },
+          { kind: 'search_rae', state: 'running', durationMs: 10, query: 'uso' },
+          { kind: 'nope', state: 'ok', durationMs: 1 }
+        ]
+      })
+    )
+    const answer = await t.hub.inquire({ threadId: 't1', question: 'Why?' })
+    expect(answer).toStrictEqual({
+      threadId: 't1',
+      answer: 'A [1] [2] [3].',
+      sources: [
+        { ...source, excerpt: literal },
+        { ...source, number: 2 },
+        { ...source, number: 3 }
+      ],
+      steps: [
+        { kind: 'write_answer', state: 'ok', durationMs: 500 },
+        { kind: 'search_rae', state: 'running', durationMs: 10, query: 'uso' }
+      ]
+    })
+  })
+})

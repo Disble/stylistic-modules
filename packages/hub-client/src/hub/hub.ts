@@ -1,14 +1,17 @@
 // Stylistic Hub API v1 for every plugin. The transport is injected, so each host sends requests its own way; the
 // default is XMLHttpRequest, because Internet Explorer 11 has no fetch. This package must stay ES5: the plugin for
 // old Word bundles it.
-import type { HubOptions, Hub, HttpRequest, HubError, Readiness, HubStatus, HubAnalysis, HubAnalysisRequestBody, UserPreferences } from './hub.types'
+import type { HubOptions, Hub, HttpRequest, HubError, Readiness, HubStatus, HubAnalysis, HubAnalysisRequestBody, InquiryAvailability, UserPreferences } from './hub.types'
 import { RETRY_WAITS, TITLE_MIN_VERSION, TITLE_MAX_LENGTH, TOKEN_META_NAME, UNREACHABLE } from './hub.constants'
-import { xhrRequest, sleep, hubError, problemCode, problemDetail, isVersionAtLeast, cleanInquiryReply } from './hub.helpers'
+import { xhrRequest, sleep, hubError, problemCode, problemDetail, isVersionAtLeast, cleanInquiryAvailability, cleanInquiryProgress, cleanInquiryReply, cleanInquiryRequest } from './hub.helpers'
 
 /** Hub API v1 client. Every method returns a Promise. */
 export function createHub(options: HubOptions): Hub {
   const send = options.request || xhrRequest
   const wait = options.wait || sleep
+  /** What the last availability answer told about this hub; newer request fields go out only for what it announced. */
+  let allowProgress = false
+  let allowModels = false
 
   function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, payload?: unknown): Promise<T> {
     const headers: { [name: string]: string } = { Accept: 'application/json' }
@@ -55,6 +58,23 @@ export function createHub(options: HubOptions): Hub {
     )
   }
 
+  /** Reads the availability route and remembers what it announced for later questions. */
+  function inquiryAvailability(): Promise<InquiryAvailability> {
+    return call<unknown>('GET', '/inquiries/availability').then(
+      function (result) {
+        const availability = cleanInquiryAvailability(result)
+        allowProgress = availability.available && availability.progress
+        allowModels = availability.available && availability.models !== undefined
+        return availability
+      },
+      function () {
+        allowProgress = false
+        allowModels = false
+        return { available: false, progress: false }
+      }
+    )
+  }
+
   return {
     status: status,
     start: function (documentId, body) {
@@ -82,13 +102,14 @@ export function createHub(options: HubOptions): Hub {
       })
     },
     canInquire: function () {
-      return call<{ available: boolean }>('GET', '/inquiries/availability').then(
-        function (result) { return result?.available === true },
-        function () { return false }
-      )
+      return inquiryAvailability().then(function (availability) { return availability.available === true })
+    },
+    inquiryAvailability: inquiryAvailability,
+    inquiryProgress: function (progressId) {
+      return call<unknown>('GET', '/inquiries/progress/' + encodeURIComponent(progressId)).then(cleanInquiryProgress)
     },
     inquire: function (body) {
-      return call<unknown>('POST', '/inquiries', body).then(cleanInquiryReply)
+      return call<unknown>('POST', '/inquiries', cleanInquiryRequest(body, allowProgress, allowModels)).then(cleanInquiryReply)
     },
     preferences: function () {
       return call<UserPreferences>('GET', '/preferences')

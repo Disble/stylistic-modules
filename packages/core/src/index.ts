@@ -46,14 +46,32 @@ export { DOCUMENT_UUID_SETTINGS_KEY, UUID_PATTERN, STYLISTIC_TAG_PREFIX } from '
 export { suggestionTag } from './identity/identity'
 
 export { InquirySession, inquiryExcerpt } from './inquirySession/inquirySession'
-export { inquiryActivityLabel, splitCitations } from './inquirySession/inquirySession.helpers'
+export type { ReadInquiryDocument, InquirySessionOptions } from './inquirySession/inquirySession'
+export {
+  inquiryActivityLabel,
+  inquiryDuration,
+  inquiryStepDetail,
+  inquiryStepLabel,
+  inquiryStepsFromActivity,
+  inquiryStepsSummary,
+  splitCitations
+} from './inquirySession/inquirySession.helpers'
 export type {
   AskInquiry,
   InquiryActivity,
   InquiryAnswerPart,
+  InquiryAvailability,
+  InquiryDetailPair,
+  InquiryModel,
+  InquiryModelOption,
   InquiryReply,
+  InquirySentContext,
   InquirySource,
+  InquiryStep,
+  InquiryStepKind,
+  InquiryStepState,
   InquiryTurn
 } from './inquirySession/inquirySession.types'
 export { captureEditorialInquiry } from './editorialInquiry/editorialInquiry'
-export type { EditorialInquiry, InquiryCard } from './editorialInquiry/editorialInquiry.types'
+export { INQUIRY_SURROUNDING_MAX_LENGTH, inquirySurrounding } from './editorialInquiry/inquirySurrounding'
+export type { EditorialInquiry, InquiryCard, InquiryDocument, InquiryDocumentPlace } from './editorialInquiry/editorialInquiry.types'

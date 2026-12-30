@@ -40,8 +40,12 @@ export type InquiryRequest =
       surrounding: { before: string; after: string }
       /** Sent only after a reply with `webSuggested`, never by default. */
       allowWeb?: true
+      /** Made by the client for each question, sent only when the hub announced progress. */
+      progressId?: string
+      /** One model of the availability list, sent only when the hub announced models. */
+      model?: string
     }
-  | { threadId: string; question: string; allowWeb?: true }
+  | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string }
 
 /** One supporting source the investigator consulted. */
 export interface InquirySource {
@@ -50,6 +54,8 @@ export interface InquirySource {
   url: string
   kind: 'specialist' | 'web'
   consultedAt?: string
+  /** Literal text the tool returned for this source, up to 280 characters. */
+  excerpt?: string
 }
 
 /** One tool the investigator ran while answering. */
@@ -60,12 +66,44 @@ export interface InquiryActivity {
   durationMs: number
 }
 
+/** The parts a question goes through, as the hub reports them. */
+export type InquiryStepKind = 'read_card' | 'search_rae' | 'read_rae_entry' | 'search_web' | 'write_answer'
+
+/** Whether a step is still running or ended well or badly. */
+export type InquiryStepState = 'running' | 'ok' | 'error'
+
+/** One step of a question and its duration so far. */
+export interface InquiryStep {
+  kind: InquiryStepKind
+  state: InquiryStepState
+  durationMs: number
+  query?: string
+  result?: string
+}
+
+/** One model the signed-in providers offer; `id` is `provider/model`. */
+export interface InquiryModel {
+  id: string
+  name: string
+}
+
+/** `GET /inquiries/availability`: access and the newer capabilities this hub announced. */
+export interface InquiryAvailability {
+  available: boolean
+  progress: boolean
+  models?: InquiryModel[]
+  defaultModel?: string | null
+}
+
 /** `POST /inquiries` response: the answer, the thread, and what the hub reports when it knows how. */
 export interface InquiryReply {
   threadId: string
   answer: string
   sources?: InquirySource[]
   activity?: InquiryActivity[]
+  steps?: InquiryStep[]
+  /** Real time of the question, when the hub reported it. */
+  elapsedMs?: number
   webSuggested?: true
 }
 
@@ -113,6 +151,10 @@ export interface Hub {
   inquire(body: InquiryRequest): Promise<InquiryReply>
   /** Whether this caller has inquiry access on this server; not a model readiness check. */
   canInquire(): Promise<boolean>
+  /** The availability details of this hub, including whether it announces progress and models. */
+  inquiryAvailability?(): Promise<InquiryAvailability>
+  /** Reads the live steps of one question; an unknown id answers an empty list. */
+  inquiryProgress?(progressId: string): Promise<InquiryStep[]>
   /** Reads the user's preferences. Needs the `preferences` scope. */
   preferences(): Promise<UserPreferences>
   /** Saves the correction instructions (null clears them) and returns what the hub kept. */

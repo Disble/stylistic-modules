@@ -1,4 +1,4 @@
-import type { InquiryActivity, InquiryAnswerPart, InquirySource } from './inquirySession.types'
+import type { InquiryActivity, InquiryAnswerPart, InquiryDetailPair, InquirySentContext, InquirySource, InquiryStep, InquiryStepKind } from './inquirySession.types'
 
 interface FormatToken {
   start: number
@@ -240,4 +240,115 @@ export function inquiryActivityLabel(activity: InquiryActivity): string {
   const words = TOOLS[known ? activity.tool : 'other'] as [string, string, string]
   const failed = activity.outcome === 'error'
   return (failed ? 'No se pudo completar: ' + words[1] : words[0]) + ' «' + activity.query + '» ' + words[2]
+}
+
+
+/** The phrase of each step kind for running, done and failed states. */
+function stepPhrase(kind: InquiryStepKind, query: string, form: 'running' | 'done' | 'failed'): string {
+  const suffix = form === 'running' ? '…' : ''
+  const quoted = query ? ' «' + query + '»' : ''
+  if (form === 'failed') {
+    if (kind === 'read_card') return 'No se pudo completar: leer la corrección'
+    if (kind === 'search_rae') return 'No se pudo completar: buscar' + quoted + ' en la RAE'
+    if (kind === 'read_rae_entry') return 'No se pudo completar: leer' + quoted
+    if (kind === 'search_web') return 'No se pudo completar: buscar' + quoted + ' en la web'
+    return 'No se pudo completar: escribir la respuesta'
+  }
+  if (kind === 'read_card') return form === 'running' ? 'Leyendo la corrección…' : 'Leyó la corrección'
+  if (kind === 'search_rae') return (form === 'running' ? 'Buscando' : 'Buscó') + quoted + ' en la RAE' + suffix
+  if (kind === 'read_rae_entry') return (form === 'running' ? 'Leyendo' : 'Leyó') + quoted + suffix
+  if (kind === 'search_web') return (form === 'running' ? 'Buscando' : 'Buscó') + quoted + ' en la web' + suffix
+  return form === 'running' ? 'Escribiendo la respuesta…' : 'Escribió la respuesta'
+}
+
+/** One line that says what a step is doing or did, the same in every panel. */
+export function inquiryStepLabel(step: InquiryStep): string {
+  const query = step.query || ''
+  if (step.state === 'error') return stepPhrase(step.kind, query, 'failed')
+  return stepPhrase(step.kind, query, step.state === 'running' ? 'running' : 'done')
+}
+
+/** A duration in seconds with a comma and one decimal, as the panels show it. */
+export function inquiryDuration(ms: number): string {
+  const safe = typeof ms === 'number' && isFinite(ms) && ms > 0 ? ms : 0
+  return (safe / 1000).toFixed(1).replace('.', ',') + ' s'
+}
+
+/** The summary of a turn: how many sources it consulted and the total time of its steps. */
+export function inquiryStepsSummary(steps: readonly InquiryStep[], sources: readonly InquirySource[], elapsedMs?: number): string {
+  let total = 0
+  if (typeof elapsedMs === 'number' && isFinite(elapsedMs) && elapsedMs >= 0) {
+    total = elapsedMs
+  } else {
+    for (let index = 0; index < steps.length; index++) {
+      const step = steps[index]
+      if (step && typeof step.durationMs === 'number' && isFinite(step.durationMs) && step.durationMs > 0) total += step.durationMs
+    }
+  }
+  const count = sources ? sources.length : 0
+  const head = count === 0
+    ? 'Respondió sin fuentes'
+    : 'Consultó ' + count + (count === 1 ? ' fuente' : ' fuentes')
+  return head + ' · ' + inquiryDuration(total)
+}
+
+/** Uppercases the first letter of a sentence without touching the rest. */
+function uppercaseFirst(text: string): string {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text
+}
+
+/** Names the parts of the card that were really sent, leaving out anything absent. */
+function cardDataSummary(context: InquirySentContext): string {
+  const parts: string[] = []
+  const card = context.card
+  if (card) {
+    if (card.original !== undefined || card.anchor !== undefined) parts.push('original')
+    if (card.suggestedText !== undefined) parts.push('propuesta')
+    if (card.justification !== undefined) parts.push('motivo')
+  }
+  const surrounding = context.surrounding
+  if (surrounding && (surrounding.before || surrounding.after)) parts.push('texto cercano')
+  if (parts.length === 0) return ''
+  const last = parts.length > 1 ? parts[parts.length - 1] : ''
+  const body = parts.length > 1
+    ? parts.slice(0, parts.length - 1).join(', ') + ' y ' + last
+    : parts[0] as string
+  return uppercaseFirst(body) + ' de esta tarjeta.'
+}
+
+/** The label and value pairs of one step's detail box; nothing missing is invented. */
+export function inquiryStepDetail(step: InquiryStep, sent?: InquirySentContext): InquiryDetailPair[] {
+  if (step.kind === 'read_card') {
+    const value = sent ? cardDataSummary(sent) : ''
+    return value ? [{ label: 'Datos usados', value: value }] : []
+  }
+  if (step.kind === 'search_rae' || step.kind === 'read_rae_entry' || step.kind === 'search_web') {
+    const pairs: InquiryDetailPair[] = []
+    if (step.query !== undefined) pairs.push({ label: 'Búsqueda', value: step.query })
+    if (step.result !== undefined) pairs.push({ label: 'Resultado', value: step.result })
+    return pairs
+  }
+  return []
+}
+
+/** Turns the activity of an older reply into steps, so stored turns keep giving lines and a summary. */
+export function inquiryStepsFromActivity(activity: readonly InquiryActivity[]): InquiryStep[] {
+  const steps: InquiryStep[] = []
+  for (let index = 0; index < activity.length; index++) {
+    const entry = activity[index]
+    if (!entry) continue
+    const kind: InquiryStepKind | undefined =
+      entry.tool === 'search_rae' ? 'search_rae'
+      : entry.tool === 'read_rae_entry' ? 'read_rae_entry'
+      : entry.tool === 'search_web' ? 'search_web'
+      : undefined
+    if (!kind) continue
+    steps.push({
+      kind: kind,
+      state: entry.outcome === 'error' ? 'error' : 'ok',
+      durationMs: entry.durationMs,
+      query: entry.query
+    })
+  }
+  return steps
 }

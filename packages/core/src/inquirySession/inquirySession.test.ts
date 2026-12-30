@@ -42,8 +42,8 @@ describe('InquirySession', () => {
       return session.send()!.then(() => {
         expect(ask.mock.calls[1]).toStrictEqual([{ threadId: 'thread', question: 'How?' }])
         expect(session.turns).toStrictEqual([
-          { question: 'Why?', answer: reply.answer, sources: [], activity: [], webSuggested: false, webAllowed: false },
-          { question: 'How?', answer: reply.answer, sources: [], activity: [], webSuggested: false, webAllowed: false }
+          { question: 'Why?', answer: reply.answer, sources: [], activity: [], steps: [], webSuggested: false, webAllowed: false },
+          { question: 'How?', answer: reply.answer, sources: [], activity: [], steps: [], webSuggested: false, webAllowed: false }
         ])
       })
     })
@@ -60,7 +60,7 @@ describe('InquirySession', () => {
         expect(session.error).toContain('modelo')
         expect(session.draft).toBe(' Next? ')
         expect(session.turns).toStrictEqual([
-          { question: 'Why?', answer: reply.answer, sources: [], activity: [], webSuggested: false, webAllowed: false }
+          { question: 'Why?', answer: reply.answer, sources: [], activity: [], steps: [], webSuggested: false, webAllowed: false }
         ])
         expect(ask).toHaveBeenCalledTimes(2)
         return session.send()!.then(() => {
@@ -101,13 +101,13 @@ describe('InquirySession', () => {
       expect(session.turns).toStrictEqual([
         {
           question: 'Why?', answer: sourcedReply.answer, sources: sourcedReply.sources,
-          activity: sourcedReply.activity, webSuggested: true, webAllowed: false
+          activity: sourcedReply.activity, steps: [], webSuggested: true, webAllowed: false
         }
       ])
       session.edit('And?')
       return session.send()!.then(() => {
         expect(session.turns[1]).toStrictEqual({
-          question: 'And?', answer: reply.answer, sources: [], activity: [], webSuggested: false, webAllowed: false
+          question: 'And?', answer: reply.answer, sources: [], activity: [], steps: [], webSuggested: false, webAllowed: false
         })
       })
     })
@@ -136,7 +136,7 @@ describe('InquirySession', () => {
         expect(session.error).toBe('')
         expect(session.turns[1]).toStrictEqual({
           question: 'Why?', answer: allowedReply.answer, sources: allowedReply.sources,
-          activity: allowedReply.activity, webSuggested: false, webAllowed: true
+          activity: allowedReply.activity, steps: [], webSuggested: false, webAllowed: true
         })
         expect(session.canAllowWeb).toBe(false)
       })
@@ -230,6 +230,83 @@ describe('InquirySession', () => {
         expect(session.turns).toHaveLength(1)
       })
     })
+  })
+})
+
+describe('reading the document around the card', () => {
+  it('reads once on the first question and sends the computed paragraph context', () => {
+    const ask = vi.fn().mockResolvedValue(reply)
+    const reader = vi.fn(() => ({
+      paragraphs: ['Párrafo anterior.', '', 'Texto con ancla aquí.', '', 'Párrafo siguiente.'],
+      place: { paragraph: 2, from: 10, to: 15 }
+    }))
+    const session = new InquirySession(card, surrounding, ask, reader)
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      expect(reader).toHaveBeenCalledTimes(1)
+      expect(ask.mock.calls[0]?.[0]).toStrictEqual({
+        question: 'Why?',
+        card,
+        surrounding: { before: 'Párrafo anterior.\n\n\n\nTexto con ', after: ' aquí.\n\n\n\nPárrafo siguiente.' }
+      })
+      session.edit('And?')
+      return session.send()!
+    }).then(() => {
+      expect(reader).toHaveBeenCalledTimes(1)
+      expect(ask.mock.calls[1]?.[0]).toStrictEqual({ threadId: 'thread', question: 'And?' })
+    })
+  })
+
+  it('falls back to the excerpt when the read fails and still asks the question', () => {
+    const ask = vi.fn().mockResolvedValue(reply)
+    const reader = vi.fn().mockRejectedValue(new Error('word closed'))
+    const session = new InquirySession(card, surrounding, ask, reader)
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      expect(reader).toHaveBeenCalledTimes(1)
+      expect(ask.mock.calls[0]?.[0]).toStrictEqual({ question: 'Why?', card, surrounding })
+    })
+  })
+
+  it('keeps the read surrounding for a retry after a failed first question', () => {
+    const ask = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(reply)
+    const reader = vi.fn(() => ({ paragraphs: ['Anterior.', '', 'The blue boat.', '', 'Siguiente.'], place: { paragraph: 2, from: 4, to: 8 } }))
+    const session = new InquirySession(card, surrounding, ask, reader)
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      expect(session.pending).toBe(false)
+      expect(session.draft).toBe('Why?')
+      return session.send()!
+    }).then(() => {
+      expect(reader).toHaveBeenCalledTimes(1)
+      expect(ask.mock.calls[1]?.[0]).toMatchObject({
+        question: 'Why?',
+        surrounding: { before: 'Anterior.\n\n\n\nThe ', after: ' boat.\n\n\n\nSiguiente.' }
+      })
+    })
+  })
+
+  it('waits in the pending state while the read is pending and stops without asking when access is revoked', () => {
+    const ask = vi.fn().mockResolvedValue(reply)
+    let finish: ((document: { paragraphs: string[]; place: { paragraph: number; from: number; to: number } }) => void) | undefined
+    const pending = {
+      then: function (onFulfilled: (document: { paragraphs: string[]; place: { paragraph: number; from: number; to: number } }) => void) {
+        finish = onFulfilled
+        return undefined
+      }
+    }
+    const reader = vi.fn(() => pending as unknown as Promise<{ paragraphs: string[]; place: { paragraph: number; from: number; to: number } }>)
+    const session = new InquirySession(card, surrounding, ask, reader)
+    session.edit('Why?')
+    let allowed = true
+    session.send(() => allowed)
+    expect(session.pending).toBe(true)
+    allowed = false
+    ;(finish as (document: { paragraphs: string[]; place: { paragraph: number; from: number; to: number } }) => void)({ paragraphs: ['The blue boat.'], place: { paragraph: 0, from: 4, to: 8 } })
+    expect(ask).not.toHaveBeenCalled()
+    expect(session.pending).toBe(false)
+    expect(session.error).toBe('')
+    expect(session.draft).toBe('Why?')
   })
 })
 
@@ -363,5 +440,387 @@ describe('inquiryActivityLabel', () => {
 
   it('keeps a tool from a newer hub visible', () => {
     expect(inquiryActivityLabel(activity('otra'))).toBe('Consultó «solo» en otra fuente')
+  })
+})
+
+
+import {
+  inquiryDuration,
+  inquiryStepDetail,
+  inquiryStepLabel,
+  inquiryStepsSummary
+} from '../index'
+import type { InquiryReply, InquiryStep } from '../index'
+
+const PromiseCtor: any = Function('return Promise')()
+function ticks(count: number): Promise<void> {
+  let chain = PromiseCtor.resolve()
+  for (let index = 0; index < count; index++) chain = chain.then(function () { return undefined })
+  return chain
+}
+function makePromise<T>() {
+  let resolve: (value: T) => void = function () {}
+  let reject: (error: unknown) => void = function () {}
+  const promise: Promise<T> = new PromiseCtor(function (done: (value: T) => void, fail: (error: unknown) => void) {
+    resolve = done
+    reject = fail
+  })
+  return { promise, resolve, reject }
+}
+
+const running = (kind: InquiryStep['kind'], extra: Partial<InquiryStep> = {}): InquiryStep => ({
+  kind,
+  state: 'running',
+  durationMs: 1400,
+  ...extra
+})
+const done = (kind: InquiryStep['kind'], extra: Partial<InquiryStep> = {}): InquiryStep => ({
+  kind,
+  state: 'ok',
+  durationMs: 1400,
+  ...extra
+})
+const failed = (kind: InquiryStep['kind'], extra: Partial<InquiryStep> = {}): InquiryStep => ({
+  kind,
+  state: 'error',
+  durationMs: 1400,
+  ...extra
+})
+
+describe('step texts', () => {
+  it('writes each running and done step as the contract says', () => {
+    expect(inquiryStepLabel(running('read_card'))).toBe('Leyendo la corrección…')
+    expect(inquiryStepLabel(done('read_card'))).toBe('Leyó la corrección')
+    expect(inquiryStepLabel(running('search_rae', { query: 'uso' }))).toBe('Buscando «uso» en la RAE…')
+    expect(inquiryStepLabel(done('search_rae', { query: 'uso' }))).toBe('Buscó «uso» en la RAE')
+    expect(inquiryStepLabel(running('read_rae_entry', { query: 'DPD' }))).toBe('Leyendo «DPD»…')
+    expect(inquiryStepLabel(done('read_rae_entry', { query: 'DPD' }))).toBe('Leyó «DPD»')
+    expect(inquiryStepLabel(running('search_web', { query: 'dato' }))).toBe('Buscando «dato» en la web…')
+    expect(inquiryStepLabel(done('search_web', { query: 'dato' }))).toBe('Buscó «dato» en la web')
+    expect(inquiryStepLabel(running('write_answer'))).toBe('Escribiendo la respuesta…')
+    expect(inquiryStepLabel(done('write_answer'))).toBe('Escribió la respuesta')
+  })
+
+  it('says a failed step in words', () => {
+    expect(inquiryStepLabel(failed('read_card'))).toBe('No se pudo completar: leer la corrección')
+    expect(inquiryStepLabel(failed('search_rae', { query: 'uso' }))).toBe('No se pudo completar: buscar «uso» en la RAE')
+    expect(inquiryStepLabel(failed('read_rae_entry', { query: 'DPD' }))).toBe('No se pudo completar: leer «DPD»')
+    expect(inquiryStepLabel(failed('search_web', { query: 'dato' }))).toBe('No se pudo completar: buscar «dato» en la web')
+    expect(inquiryStepLabel(failed('write_answer'))).toBe('No se pudo completar: escribir la respuesta')
+  })
+
+  it('writes durations with a comma and one decimal, and the summary with the sources and total time', () => {
+    expect(inquiryDuration(1400)).toBe('1,4 s')
+    expect(inquiryDuration(0)).toBe('0,0 s')
+    const one = { number: 1, title: 'Uno', url: 'https://example.org/1', kind: 'specialist' as const }
+    const two = { number: 2, title: 'Dos', url: 'https://example.org/2', kind: 'web' as const }
+    const steps = [
+      done('read_card', { durationMs: 2100 }),
+      done('search_rae', { durationMs: 3000, query: 'uso' }),
+      done('write_answer', { durationMs: 1500 })
+    ]
+    expect(inquiryStepsSummary(steps, [])).toBe('Respondió sin fuentes · 6,6 s')
+    expect(inquiryStepsSummary(steps, [one])).toBe('Consultó 1 fuente · 6,6 s')
+    expect(inquiryStepsSummary(steps, [one, two])).toBe('Consultó 2 fuentes · 6,6 s')
+    expect(inquiryStepsSummary(steps, [one], 4200)).toBe('Consultó 1 fuente · 4,2 s')
+    expect(inquiryStepsSummary(steps, [one], 0)).toBe('Consultó 1 fuente · 0,0 s')
+    expect(inquiryStepsSummary(steps, [one], Number.NaN)).toBe('Consultó 1 fuente · 6,6 s')
+    expect(inquiryStepsSummary(steps, [one], -5)).toBe('Consultó 1 fuente · 6,6 s')
+  })
+})
+
+describe('step details', () => {
+  const card = {
+    id: 'c', type: 'track-change' as const, category: 'Style', context: 'The blue boat.',
+    anchor: 'blue', original: 'azul', suggestedText: 'celeste', justification: 'Claridad.'
+  }
+
+  it('names the parts of the card really sent as the data used, leaving out the ones that were not sent', () => {
+    const pairs = inquiryStepDetail(done('read_card'), {
+      card,
+      surrounding: { before: 'Antes.', after: 'Después.' }
+    })
+    expect(pairs).toHaveLength(1)
+    expect(pairs[0]?.label).toBe('Datos usados')
+    expect(pairs[0]?.value).toBe('Original, propuesta, motivo y texto cercano de esta tarjeta.')
+    const comment = { ...card, type: 'comment-only' as const, suggestedText: undefined }
+    const only = inquiryStepDetail(done('read_card'), { card: comment, surrounding: { before: '', after: '' } })
+    expect(only[0]?.value).toBe('Original y motivo de esta tarjeta.')
+    const noReason = inquiryStepDetail(done('read_card'), {
+      card: { ...card, justification: undefined },
+      surrounding: { before: '', after: '' }
+    })
+    expect(noReason[0]?.value).toBe('Original y propuesta de esta tarjeta.')
+    const noNearby = inquiryStepDetail(done('read_card'), {
+      card,
+      surrounding: { before: '', after: '' }
+    })
+    expect(noNearby[0]?.value).toBe('Original, propuesta y motivo de esta tarjeta.')
+    const noProposal = inquiryStepDetail(done('read_card'), {
+      card: { ...card, suggestedText: undefined },
+      surrounding: { before: 'Antes.', after: '' }
+    })
+    expect(noProposal[0]?.value).toBe('Original, motivo y texto cercano de esta tarjeta.')
+  })
+
+  it('shows the query and result of a lookup and invents nothing missing', () => {
+    expect(inquiryStepDetail(done('search_web', { query: 'dato', result: '3 resultados' }))).toStrictEqual([
+      { label: 'Búsqueda', value: 'dato' },
+      { label: 'Resultado', value: '3 resultados' }
+    ])
+    expect(inquiryStepDetail(done('search_web', { query: 'dato' }))).toStrictEqual([
+      { label: 'Búsqueda', value: 'dato' }
+    ])
+    expect(inquiryStepDetail(done('search_rae'))).toStrictEqual([])
+    expect(inquiryStepDetail(done('write_answer'))).toStrictEqual([])
+  })
+})
+
+interface ScheduledTimer { run: () => void; ms: number; cancelled: boolean }
+
+function fakeScheduler() {
+  const queue: ScheduledTimer[] = []
+  return {
+    queue,
+    later(run: () => void, ms: number): () => void {
+      const timer: ScheduledTimer = { run, ms, cancelled: false }
+      queue.push(timer)
+      return () => { timer.cancelled = true }
+    },
+    runNext(ms: number): void {
+      let found: ScheduledTimer | undefined
+      for (let index = 0; index < queue.length; index++) {
+        const item = queue[index]
+        if (item && !item.cancelled && item.ms === ms) { found = item; break }
+      }
+      if (!found) throw new Error('no timer waiting for ' + ms)
+      found.cancelled = true
+      found.run()
+    },
+    pending(): number {
+      let count = 0
+      for (let index = 0; index < queue.length; index++) {
+        if (queue[index] && !queue[index]?.cancelled) count++
+      }
+      return count
+    }
+  }
+}
+
+function deferredReply() {
+  return makePromise<InquiryReply>()
+}
+
+describe('progress, steps and models in a session', () => {
+  it('creates a new progressId per question, polls the live steps every 500 ms and keeps the final steps', () => {
+    const scheduler = fakeScheduler()
+    let now = 1000
+    const first = deferredReply()
+    const ask = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue({ threadId: 'thread', answer: 'Second.' })
+    const progressOf = vi.fn().mockResolvedValue([
+      { kind: 'read_card' as const, state: 'running' as const, durationMs: 200 }
+    ])
+    const session = new InquirySession(card, surrounding, ask, undefined, {
+      progress: true,
+      progressOf,
+      later: (run, ms) => scheduler.later(run, ms),
+      now: () => now
+    })
+    const notified: number[] = []
+    session.subscribe(() => notified.push(session.pendingSteps.length))
+    session.edit('Why?')
+    const sent = session.send()!
+    const firstRequest = ask.mock.calls[0]?.[0] as { progressId?: string }
+    expect(firstRequest.progressId).toMatch(/^[A-Za-z0-9-]{16,64}$/)
+    expect(scheduler.queue.map((timer) => timer.ms)).toEqual([500])
+    expect(session.pendingSteps).toEqual([])
+    scheduler.runNext(500)
+    return ticks(6).then(() => {
+      expect(progressOf).toHaveBeenCalledWith(firstRequest.progressId)
+      expect(session.pendingSteps).toEqual([{ kind: 'read_card', state: 'running', durationMs: 200 }])
+      expect(session.pendingStepsAt).toBe(1000)
+      expect(notified).toContain(1)
+      expect(scheduler.pending()).toBe(1)
+      now = 1500
+      first.resolve({
+        threadId: 'thread', answer: 'Why.', steps: [{ kind: 'write_answer', state: 'ok', durationMs: 1500 }]
+      })
+      return sent
+    }).then(() => {
+      expect(session.pendingSteps).toEqual([])
+      expect(session.turns[0]?.steps).toEqual([{ kind: 'write_answer', state: 'ok', durationMs: 1500 }])
+      expect(scheduler.pending()).toBe(0)
+      session.edit('And?')
+      const second = session.send()!
+      const secondRequest = ask.mock.calls[1]?.[0] as { progressId?: string }
+      expect(secondRequest.progressId).toMatch(/^[A-Za-z0-9-]{16,64}$/)
+      expect(secondRequest.progressId).not.toBe(firstRequest.progressId)
+      return second
+    })
+  })
+
+  it('ignores a failed poll and lets a late one change nothing after the reply', () => {
+    const scheduler = fakeScheduler()
+    const polled = makePromise<InquiryStep[]>()
+    const pending = deferredReply()
+    const ask = vi.fn().mockReturnValueOnce(pending.promise)
+    const progressOf = vi.fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementationOnce(() => polled.promise)
+    const session = new InquirySession(card, surrounding, ask, undefined, {
+      progress: true,
+      progressOf,
+      later: (run, ms) => scheduler.later(run, ms),
+      now: function () { return 2000 }
+    })
+    session.edit('Why?')
+    const sent = session.send()!
+    scheduler.runNext(500)
+    return ticks(6).then(() => {
+      expect(session.pendingSteps).toEqual([])
+      expect(progressOf).toHaveBeenCalledTimes(1)
+      expect(scheduler.pending()).toBe(1)
+      scheduler.runNext(500)
+      return ticks(6)
+    }).then(() => {
+      expect(progressOf).toHaveBeenCalledTimes(2)
+      pending.resolve({
+        threadId: 'thread', answer: 'Done.', steps: [{ kind: 'write_answer', state: 'ok', durationMs: 300 }]
+      })
+      return sent
+    }).then(() => {
+      polled.resolve([{ kind: 'read_card', state: 'running', durationMs: 9999 }])
+      return ticks(6)
+    }).then(() => {
+      expect(session.pendingSteps).toEqual([])
+      expect(session.turns[0]?.steps).toEqual([{ kind: 'write_answer', state: 'ok', durationMs: 300 }])
+      expect(scheduler.pending()).toBe(0)
+    })
+  })
+
+  it('stops polling on stopPolling and later polls do not register', () => {
+    const scheduler = fakeScheduler()
+    const polled = makePromise<InquiryStep[]>()
+    const progressOf = vi.fn(() => polled.promise)
+    const ask = vi.fn().mockReturnValue(deferredReply().promise)
+    const session = new InquirySession(card, surrounding, ask, undefined, {
+      progress: true,
+      progressOf,
+      later: (run, ms) => scheduler.later(run, ms),
+      now: function () { return 5000 }
+    })
+    session.edit('Why?')
+    session.send()
+    scheduler.runNext(500)
+    return ticks(6).then(() => {
+      session.stopPolling()
+      polled.resolve([{ kind: 'read_card', state: 'running', durationMs: 50 }])
+      return ticks(6)
+    }).then(() => {
+      expect(session.pendingSteps).toEqual([])
+      expect(session.pendingStepsAt).toBe(0)
+      expect(scheduler.pending()).toBe(0)
+    })
+  })
+
+  it('does not send a progressId or poll without progress announced', () => {
+    const ask = vi.fn().mockResolvedValue(reply)
+    const progressOf = vi.fn().mockResolvedValue([])
+    const scheduler = fakeScheduler()
+    const session = new InquirySession(card, surrounding, ask, undefined, {
+      progressOf,
+      later: (run, ms) => scheduler.later(run, ms)
+    })
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      expect(ask.mock.calls[0]?.[0]).not.toHaveProperty('progressId')
+      expect(scheduler.queue).toEqual([])
+      expect(progressOf).not.toHaveBeenCalled()
+    })
+  })
+
+  it('keeps the usual model first and marked, and applies a chosen model to the next question and the web repeat', () => {
+    const first = { ...sourcedReply, webSuggested: true }
+    const ask = vi.fn().mockResolvedValueOnce(first).mockResolvedValue(reply)
+    const session = new InquirySession(card, surrounding, ask, undefined, {
+      models: [{ id: 'a/one', name: 'Uno' }, { id: 'b/two', name: 'Dos' }],
+      defaultModel: 'b/two'
+    })
+    expect(session.modelOptions).toStrictEqual([
+      { id: 'b/two', name: 'Dos', isDefault: true },
+      { id: 'a/one', name: 'Uno', isDefault: false }
+    ])
+    expect(session.selectedModel).toBe('b/two')
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      expect(ask.mock.calls[0]?.[0]).not.toHaveProperty('model')
+      session.chooseModel('a/one')
+      expect(session.selectedModel).toBe('a/one')
+      const allowed = session.allowWeb()!
+      expect((ask.mock.calls[1]?.[0] as { model?: string }).model).toBe('a/one')
+      return allowed
+    }).then(() => {
+      session.edit('Next?')
+      return session.send()!
+    }).then(() => {
+      expect((ask.mock.calls[2]?.[0] as { model?: string }).model).toBe('a/one')
+    })
+  })
+
+  it('keeps the draft, conversation and chosen model after a 409 no_model and never switches by itself', () => {
+    const ask = vi.fn()
+      .mockRejectedValueOnce({ code: 'no_model' })
+      .mockResolvedValue(reply)
+    const session = new InquirySession(card, surrounding, ask, undefined, {
+      models: [{ id: 'a/one', name: 'Uno' }],
+      defaultModel: 'a/one'
+    })
+    session.chooseModel('a/one')
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      expect(session.error).toBe('Selecciona un modelo para las consultas en Stylistic Hub.')
+      expect(session.draft).toBe('Why?')
+      expect(session.turns).toEqual([])
+      expect(session.selectedModel).toBe('a/one')
+      return session.send()!
+    }).then(() => {
+      expect((ask.mock.calls[1]?.[0] as { model?: string }).model).toBe('a/one')
+      expect(session.turns).toHaveLength(1)
+    })
+  })
+
+  it('keeps the real elapsed time of a reply for the summary', () => {
+    const session = new InquirySession(card, surrounding, vi.fn().mockResolvedValue({
+      threadId: 'thread', answer: 'Because.', elapsedMs: 4200,
+      steps: [{ kind: 'write_answer', state: 'ok', durationMs: 1000 }]
+    }))
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      expect(session.turns[0]?.elapsedMs).toBe(4200)
+      expect(inquiryStepsSummary(session.turns[0]?.steps ?? [], session.turns[0]?.sources ?? [], session.turns[0]?.elapsedMs)).toBe('Respondió sin fuentes · 4,2 s')
+    })
+  })
+
+  it('derives steps from an old reply that carries activity but no steps', () => {
+    const source = { number: 1, title: 'Manual', url: 'https://example.org/manual', kind: 'specialist' as const }
+    const oldReply = {
+      threadId: 'thread',
+      answer: 'Because.',
+      sources: [source],
+      activity: [
+        { tool: 'search_rae', query: 'uso', outcome: 'ok' as const, durationMs: 1400 },
+        { tool: 'search_web', query: 'dato', outcome: 'error' as const, durationMs: 200 }
+      ]
+    }
+    const session = new InquirySession(card, surrounding, vi.fn().mockResolvedValue(oldReply))
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      const steps = session.turns[0]?.steps ?? []
+      expect(steps).toStrictEqual([
+        { kind: 'search_rae', query: 'uso', state: 'ok', durationMs: 1400 },
+        { kind: 'search_web', query: 'dato', state: 'error', durationMs: 200 }
+      ])
+      expect(inquiryStepsSummary(steps, session.turns[0]?.sources ?? [])).toBe('Consultó 1 fuente · 1,6 s')
+    })
   })
 })

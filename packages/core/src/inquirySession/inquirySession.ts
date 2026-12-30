@@ -1,6 +1,33 @@
 import { captureEditorialInquiry } from '../editorialInquiry/editorialInquiry'
-import type { EditorialInquiry, InquiryCard } from '../editorialInquiry/editorialInquiry.types'
-import type { AskInquiry, InquiryActivity, InquiryReply, InquirySource, InquiryTurn } from './inquirySession.types'
+import { inquirySurrounding } from '../editorialInquiry/inquirySurrounding'
+import type { EditorialInquiry, InquiryCard, InquiryDocument } from '../editorialInquiry/editorialInquiry.types'
+import { inquiryStepsFromActivity } from './inquirySession.helpers'
+import type {
+  AskInquiry,
+  InquiryActivity,
+  InquiryModel,
+  InquiryModelOption,
+  InquiryReply,
+  InquirySource,
+  InquiryStep,
+  InquiryTurn
+} from './inquirySession.types'
+
+/** How often the panel asks the hub for the live steps of a waiting question. */
+const PROGRESS_POLL_MS = 500
+
+/** Counts the ids made in this runtime, so two questions never share one. */
+let progressSequence = 0
+
+/** A fresh id for one question: 16 to 64 characters of letters, digits and hyphens. */
+function newInquiryProgressId(): string {
+  progressSequence = (progressSequence + 1) % 46656
+  const counter = progressSequence.toString(36)
+  const time = new Date().getTime().toString(36)
+  let random = ''
+  while (random.length < 12) random += Math.floor(Math.random() * 36).toString(36)
+  return time + '-' + counter + '-' + random
+}
 
 /** Take only the text around an unambiguous anchor in the card's existing local context. */
 export function inquiryExcerpt(card: InquiryCard): EditorialInquiry['surrounding'] {
@@ -10,12 +37,46 @@ export function inquiryExcerpt(card: InquiryCard): EditorialInquiry['surrounding
   return { before: context.slice(0, index), after: context.slice(index + anchor.length) }
 }
 
+/** Reads the document text or paragraphs around a card when the first question is sent. */
+export type ReadInquiryDocument = (
+  card: Readonly<InquiryCard>
+) => InquiryDocument | Promise<InquiryDocument | undefined> | undefined
+
+/** What the session needs of the hub besides asking: availability details, progress reads and timers. */
+export interface InquirySessionOptions {
+  /** Whether the hub announced progress; without it no progressId is sent and no poll runs. */
+  progress?: boolean
+  /** The models the hub offers; absent when it announced none. */
+  models?: readonly InquiryModel[]
+  /** The model the hub usually uses. */
+  defaultModel?: string | null
+  /** Reads the live steps of one question. */
+  progressOf?: (progressId: string) => Promise<readonly InquiryStep[]>
+  /** Runs `run` after `ms` milliseconds and returns a canceller; injected so tests never wait. */
+  later?: (run: () => void, ms: number) => () => void
+  /** Clock of when a poll arrived, in milliseconds; injected for tests. */
+  now?: () => number
+}
+
 /** One pending card's in-memory view. Persistence and the authoritative thread live in the Hub. */
 export class InquirySession {
   private readonly snapshot: EditorialInquiry
   private threadId?: string
   private webDeclined = false
   private webPending = false
+  private resolvedSurrounding?: EditorialInquiry['surrounding']
+  private readonly progressAnnounced: boolean
+  private readonly progressOf?: (progressId: string) => Promise<readonly InquiryStep[]>
+  private readonly later?: (run: () => void, ms: number) => () => void
+  private readonly now: () => number
+  private readonly listeners: (() => void)[] = []
+  private readonly offeredModels: InquiryModelOption[]
+  private readonly defaultModel?: string
+  private chosenModel?: string
+  private waitingToken = 0
+  private pollCancel?: () => void
+  private liveSteps: InquiryStep[] = []
+  private liveStepsAt = 0
   readonly turns: InquiryTurn[] = []
   draft = ''
   pending = false
@@ -24,13 +85,78 @@ export class InquirySession {
   constructor(
     source: InquiryCard & { proposed?: string },
     surrounding: EditorialInquiry['surrounding'],
-    private readonly ask: AskInquiry
+    private readonly ask: AskInquiry,
+    private readonly readDocument?: ReadInquiryDocument,
+    options?: InquirySessionOptions
   ) {
     this.snapshot = captureEditorialInquiry('', source, surrounding)
+    const settings = options ?? {}
+    this.progressAnnounced = settings.progress === true
+    this.progressOf = settings.progressOf
+    this.later = settings.later
+    this.now = settings.now ?? function () { return new Date().getTime() }
+    const offered: InquiryModel[] = settings.models ? settings.models.slice() : []
+    const wanted = settings.defaultModel ?? undefined
+    let foundDefault: InquiryModel | undefined
+    for (let index = 0; index < offered.length; index++) {
+      const model = offered[index]
+      if (model && wanted !== undefined && model.id === wanted) foundDefault = model
+    }
+    const ordered: InquiryModel[] = foundDefault ? [foundDefault] : []
+    for (let index = 0; index < offered.length; index++) {
+      const model = offered[index]
+      if (model && model !== foundDefault) ordered.push(model)
+    }
+    this.defaultModel = foundDefault ? foundDefault.id : undefined
+    this.offeredModels = ordered.map(function (model) {
+      return { id: model.id, name: model.name, isDefault: model.id === (foundDefault ? foundDefault.id : undefined) }
+    })
   }
 
   get card(): Readonly<InquiryCard> {
     return this.snapshot.card
+  }
+
+  /** The surrounding text the session sent or would send with the first question. */
+  get surrounding(): EditorialInquiry['surrounding'] {
+    return this.resolvedSurrounding ?? this.snapshot.surrounding
+  }
+
+  /** The offered models, the usual one first and marked. */
+  get modelOptions(): readonly InquiryModelOption[] {
+    return this.offeredModels
+  }
+
+  /** The model chosen for this card, or the hub's usual one while the author has not changed it. */
+  get selectedModel(): string | undefined {
+    return this.chosenModel !== undefined ? this.chosenModel : this.defaultModel
+  }
+
+  /** Keeps the author's model for this card's next questions; `undefined` returns to the hub's usual one. */
+  chooseModel(model: string | undefined): void {
+    if (model === undefined) {
+      if (this.chosenModel === undefined) return
+      this.chosenModel = undefined
+      this.notify()
+      return
+    }
+    let offered = false
+    for (let index = 0; index < this.offeredModels.length; index++) {
+      if (this.offeredModels[index]?.id === model) offered = true
+    }
+    if (!offered || this.chosenModel === model) return
+    this.chosenModel = model
+    this.notify()
+  }
+
+  /** The steps of the question being answered, as the last poll reported them. */
+  get pendingSteps(): readonly InquiryStep[] {
+    return this.liveSteps
+  }
+
+  /** When the pending steps came from the hub, in milliseconds; zero before the first poll. */
+  get pendingStepsAt(): number {
+    return this.liveStepsAt
   }
 
   /** Whether the pending answer is a web search repeating the last question. */
@@ -49,6 +175,16 @@ export class InquirySession {
     return !this.pending && !this.webDeclined && !!this.threadId && !!last && last.webSuggested
   }
 
+  /** Listens to changes the session makes by itself, such as a poll of the live steps. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.push(listener)
+    const listeners = this.listeners
+    return function () {
+      const index = listeners.indexOf(listener)
+      if (index >= 0) listeners.splice(index, 1)
+    }
+  }
+
   /** A pending draft doubles as the visible unanswered question. */
   edit(text: string): void {
     if (this.pending) return
@@ -57,22 +193,41 @@ export class InquirySession {
   }
 
   /** Guard against repeated clicks before the host has redrawn its controls. */
-  send(): Promise<void> | undefined {
+  send(canAsk?: () => boolean): Promise<void> | undefined {
     if (!this.canSend) return
     const question = this.draft.trim()
-    const request = this.threadId ? { threadId: this.threadId, question } : { ...this.snapshot, question }
-    this.pending = true
-    this.error = ''
-    this.webDeclined = true
-    return this.ask(request).then(reply => {
-      this.threadId = reply.threadId
-      this.addTurn(question, reply, false)
-      this.webDeclined = false
-      this.draft = ''
-      this.pending = false
-    }, (error: unknown) => {
-      this.fail(error)
-    })
+    if (this.threadId || !this.readDocument || this.resolvedSurrounding) {
+      if (canAsk && !canAsk()) return
+      return this.askNow(question, this.resolvedSurrounding ?? this.snapshot.surrounding)
+    }
+    let readResult: InquiryDocument | Promise<InquiryDocument | undefined> | undefined
+    try {
+      readResult = this.readDocument(this.snapshot.card)
+    } catch {
+      readResult = undefined
+    }
+    if (readResult && typeof (readResult as { then?: unknown }).then === 'function') {
+      this.pending = true
+      this.error = ''
+      return (readResult as Promise<InquiryDocument | undefined>).then(document => {
+        this.resolvedSurrounding = this.surroundingFrom(document)
+        if (canAsk && !canAsk()) {
+          this.pending = false
+          return
+        }
+        return this.askNow(question, this.resolvedSurrounding)
+      }, () => {
+        this.resolvedSurrounding = this.snapshot.surrounding
+        if (canAsk && !canAsk()) {
+          this.pending = false
+          return
+        }
+        return this.askNow(question, this.resolvedSurrounding as EditorialInquiry['surrounding'])
+      })
+    }
+    this.resolvedSurrounding = this.surroundingFrom(readResult as InquiryDocument | undefined)
+    if (canAsk && !canAsk()) return
+    return this.askNow(question, this.resolvedSurrounding)
   }
 
   /** Repeats the last question with web permission in the same thread, leaving the draft alone. */
@@ -84,7 +239,11 @@ export class InquirySession {
     this.pending = true
     this.webPending = true
     this.error = ''
-    return this.ask({ threadId, question, allowWeb: true }).then(reply => {
+    const progressId = this.progressAnnounced ? newInquiryProgressId() : undefined
+    this.beginWaiting(progressId)
+    const request = this.requestOf({ threadId: threadId, question: question, allowWeb: true }, progressId)
+    return this.ask(request).then(reply => {
+      this.finishWaiting()
       this.threadId = reply.threadId
       this.addTurn(question, reply, true)
       this.webPending = false
@@ -100,22 +259,128 @@ export class InquirySession {
     this.webDeclined = true
   }
 
+  /** Stops polling the live steps, for a closed pane or revoked access; the question itself continues. */
+  stopPolling(): void {
+    const changed = this.liveSteps.length > 0 || this.liveStepsAt !== 0
+    this.finishWaiting()
+    if (changed) this.notify()
+  }
+
+  /** Computes the surrounding from a host read, or falls back to the captured excerpt. */
+  private surroundingFrom(document: InquiryDocument | undefined): EditorialInquiry['surrounding'] {
+    if (!document) return this.snapshot.surrounding
+    try {
+      return inquirySurrounding(document, this.snapshot.card) ?? this.snapshot.surrounding
+    } catch {
+      return this.snapshot.surrounding
+    }
+  }
+
+  /** Sends the first or a following question with the surrounding already fixed. */
+  private askNow(question: string, surrounding: EditorialInquiry['surrounding']): Promise<void> | undefined {
+    const request = this.threadId
+      ? { threadId: this.threadId, question: question }
+      : { ...this.snapshot, question: question, surrounding: surrounding }
+    this.pending = true
+    this.error = ''
+    this.webDeclined = true
+    const progressId = this.progressAnnounced ? newInquiryProgressId() : undefined
+    this.beginWaiting(progressId)
+    return this.ask(this.requestOf(request, progressId)).then(reply => {
+      this.finishWaiting()
+      this.threadId = reply.threadId
+      this.addTurn(question, reply, false)
+      this.webDeclined = false
+      this.draft = ''
+      this.pending = false
+    }, (error: unknown) => {
+      this.fail(error)
+    })
+  }
+
+  /** Adds the chosen model and, when announced, the progressId to a question request. */
+  private requestOf(
+    request:
+      | (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string })
+      | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string },
+    progressId: string | undefined
+  ): (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string }) | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string } {
+    if (progressId !== undefined) request.progressId = progressId
+    if (this.chosenModel !== undefined) request.model = this.chosenModel
+    return request
+  }
+
+  private beginWaiting(progressId: string | undefined): void {
+    this.finishWaiting()
+    const token = this.waitingToken
+    if (progressId !== undefined && this.progressAnnounced) this.schedulePoll(token, progressId)
+  }
+
+  private finishWaiting(): void {
+    this.waitingToken += 1
+    if (this.pollCancel) {
+      const cancel = this.pollCancel
+      this.pollCancel = undefined
+      cancel()
+    }
+    this.liveSteps = []
+    this.liveStepsAt = 0
+  }
+
+  private schedulePoll(token: number, progressId: string): void {
+    const later = this.later
+    const read = this.progressOf
+    if (!later || !read) return
+    this.pollCancel = later(() => {
+      this.pollNow(token, progressId)
+    }, PROGRESS_POLL_MS)
+  }
+
+  private pollNow(token: number, progressId: string): void {
+    const read = this.progressOf
+    if (!read || token !== this.waitingToken || !this.pending) return
+    read(progressId).then(steps => {
+      if (token !== this.waitingToken || !this.pending) return
+      this.liveSteps = Array.isArray(steps) ? steps.slice() : []
+      this.liveStepsAt = this.now()
+      this.notify()
+      this.schedulePoll(token, progressId)
+    }, () => {
+      if (token !== this.waitingToken || !this.pending) return
+      this.schedulePoll(token, progressId)
+    })
+  }
+
+  private notify(): void {
+    const current = this.listeners.slice()
+    for (let index = 0; index < current.length; index++) {
+      const listener = current[index]
+      if (listener) listener()
+    }
+  }
+
   private addTurn(question: string, reply: InquiryReply, webAllowed: boolean): void {
     const replySources = reply.sources
     const sources: InquirySource[] = Array.isArray(replySources) ? replySources.slice() : []
     const replyActivity = reply.activity
     const activity: InquiryActivity[] = Array.isArray(replyActivity) ? replyActivity.slice() : []
+    const replySteps = reply.steps
+    const steps: InquiryStep[] = Array.isArray(replySteps) ? replySteps.slice() : inquiryStepsFromActivity(activity)
+    const elapsedMs = reply.elapsedMs
     this.turns.push({
       question,
       answer: reply.answer,
       sources,
       activity,
+      steps,
+      ...(typeof elapsedMs === 'number' && isFinite(elapsedMs) && elapsedMs >= 0 ? { elapsedMs } : {}),
       webSuggested: reply.webSuggested === true,
       webAllowed
     })
   }
 
   private fail(error: unknown): void {
+    this.finishWaiting()
     this.webPending = false
     this.pending = false
     this.error = (error as { code?: string } | null)?.code === 'no_model'

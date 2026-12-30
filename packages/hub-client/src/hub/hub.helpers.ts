@@ -1,5 +1,5 @@
 import { REQUEST_COUNTER, VERSION_PATTERN } from './hub.constants'
-import type { HubError, HttpRequest, HttpResponse, InquiryActivity, InquiryReply, InquirySource } from './hub.types'
+import type { HubError, HttpRequest, HttpResponse, InquiryActivity, InquiryAvailability, InquiryModel, InquiryReply, InquiryRequest, InquirySource, InquiryStep } from './hub.types'
 
 /** Whether `version` is `minimum` or later; a pre-release comes before its release, an unreadable one never qualifies. */
 export function isVersionAtLeast(version: string | undefined, minimum: string): boolean {
@@ -63,6 +63,8 @@ function cleanSource(value: unknown): InquirySource | undefined {
   if (consultedAt !== undefined && typeof consultedAt !== 'string') return undefined
   const source: InquirySource = { number: number, title: title, url: url, kind: kind }
   if (typeof consultedAt === 'string') source.consultedAt = consultedAt
+  const excerpt = value.excerpt
+  if (typeof excerpt === 'string' && excerpt.length > 0 && excerpt.length <= 280) source.excerpt = excerpt
   return source
 }
 
@@ -106,6 +108,74 @@ function cleanSources(value: unknown): InquirySource[] | undefined {
   return kept
 }
 
+/** One offered model, or nothing when its shape is not the contract's. */
+function cleanModel(value: unknown): InquiryModel | undefined {
+  if (!isRecord(value)) return undefined
+  const id = value.id
+  const name = value.name
+  if (typeof id !== 'string' || !id || typeof name !== 'string' || !name) return undefined
+  return { id: id, name: name }
+}
+
+/** Keeps the valid models of the availability answer; a malformed list stays absent. */
+function cleanModels(value: unknown): InquiryModel[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const kept: InquiryModel[] = []
+  for (let index = 0; index < value.length; index++) {
+    const model = cleanModel(value[index])
+    if (model !== undefined) kept.push(model)
+  }
+  return kept
+}
+
+/** Reads the availability answer at the hub boundary, dropping every field that is not the contract's. */
+export function cleanInquiryAvailability(value: unknown): InquiryAvailability {
+  if (!isRecord(value) || value.available !== true) return { available: false, progress: false }
+  const availability: InquiryAvailability = { available: true, progress: value.progress === true }
+  const models = cleanModels(value.models)
+  if (models !== undefined) availability.models = models
+  if (value.defaultModel === null) availability.defaultModel = null
+  else if (typeof value.defaultModel === 'string' && value.defaultModel) availability.defaultModel = value.defaultModel
+  return availability
+}
+
+/** One step as the hub sent it, or nothing when its shape is not the contract's. */
+function cleanStep(value: unknown): InquiryStep | undefined {
+  if (!isRecord(value)) return undefined
+  const kind = value.kind
+  const state = value.state
+  const durationMs = value.durationMs
+  if (kind !== 'read_card' && kind !== 'search_rae' && kind !== 'read_rae_entry' && kind !== 'search_web' && kind !== 'write_answer') return undefined
+  if (state !== 'running' && state !== 'ok' && state !== 'error') return undefined
+  if (typeof durationMs !== 'number' || !isFinite(durationMs) || durationMs < 0) return undefined
+  const step: InquiryStep = { kind: kind, state: state, durationMs: durationMs }
+  if (typeof value.query === 'string') step.query = value.query
+  if (typeof value.result === 'string') step.result = value.result
+  return step
+}
+
+/** Reads a progress answer at the hub boundary; anything malformed is an empty list. */
+export function cleanInquiryProgress(value: unknown): InquiryStep[] {
+  if (!isRecord(value)) return []
+  const steps = cleanList(value.steps, cleanStep)
+  return steps === undefined ? [] : steps
+}
+
+/**
+ * Copies a question request and keeps the newer fields only when this hub announced them. The caller's object is
+ * left untouched, and an older hub sees exactly the request it always did.
+ */
+export function cleanInquiryRequest(body: InquiryRequest, allowProgress: boolean, allowModels: boolean): InquiryRequest {
+  const copy: { [key: string]: unknown } = {}
+  const source = body as unknown as { [key: string]: unknown }
+  for (const key in source) {
+    if (Object.prototype.hasOwnProperty.call(source, key)) copy[key] = source[key]
+  }
+  if (!allowProgress) delete copy.progressId
+  if (!allowModels) delete copy.model
+  return copy as unknown as InquiryRequest
+}
+
 /**
  * Checks a `POST /inquiries` reply at the hub boundary. Malformed optional data is dropped without failing the
  * answer, and a reply from an older hub, carrying none of it, comes back unchanged.
@@ -117,6 +187,9 @@ export function cleanInquiryReply(value: unknown): InquiryReply {
   if (sources !== undefined) reply.sources = sources
   const activity = cleanList(value.activity, cleanActivity)
   if (activity !== undefined) reply.activity = activity
+  const steps = cleanList(value.steps, cleanStep)
+  if (steps !== undefined) reply.steps = steps
+  if (typeof value.elapsedMs === 'number' && isFinite(value.elapsedMs) && value.elapsedMs >= 0) reply.elapsedMs = value.elapsedMs
   if (value.webSuggested === true) reply.webSuggested = true
   return reply
 }
