@@ -10,6 +10,8 @@ export interface InquiryEntry {
   suggestion: Suggestion
   session: InquirySession
   panel: InquiryPanel
+  /** Signature of what the panel last drew, to rebuild it when the card proposal changes. */
+  renderedKey?: string
 }
 
 /** What the pane remembers of the editorial questions. */

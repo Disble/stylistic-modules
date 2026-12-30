@@ -1,11 +1,10 @@
 // The editorial questions about one card. The panel reads its session and changes neither the card nor the document.
 import { createButton } from '../kit/button/button'
 import { el } from '../kit/dom/dom'
-import { createSelect } from '../kit/select/select'
 import { createTextArea } from '../kit/textarea/textarea'
 import { INQUIRY_COPY, QUESTION_MAX_LENGTH } from './inquiry.constants'
 import { createConversation } from './inquiry.conversation'
-import { createHead, createReference, openOriginalLink } from './inquiry.helpers'
+import { createHead, createReference, openOriginalLink, createModelSelect } from './inquiry.helpers'
 import { createSendIcon } from './inquiry.icons'
 import type { InquiryPanel, InquiryPanelOptions } from './inquiry.types'
 
@@ -36,7 +35,10 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
     declineWeb: function () { declineWeb() },
     openOriginal: openOriginalLink,
     onLayout: options.onLayout,
-    focusQuestion: function () { box.focus() }
+    focusQuestion: function () { box.focus() },
+    canUseAlternative: options.canUseAlternative === true && typeof options.onUseAlternative === 'function',
+    useAlternative: options.onUseAlternative || function () {},
+    initialText: options.initialText
   })
   const send = createButton({
     ariaLabel: INQUIRY_COPY.send,
@@ -46,35 +48,7 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
     onClick: ask
   })
 
-  /** The model selector, drawn only when the hub announced models. */
-  let select: HTMLSelectElement | undefined
-  if (session.modelOptions.length > 0) {
-    const choices: { value: string; label: string }[] = []
-    let initial = ''
-    for (let i = 0; i < session.modelOptions.length; i++) {
-      const model = session.modelOptions[i]
-      if (!model) continue
-      if (i === 0) initial = model.id
-      choices.push({
-        value: model.id,
-        label: model.name + (model.isDefault ? INQUIRY_COPY.modelDefault : '')
-      })
-    }
-    select = createSelect({
-      ariaLabel: INQUIRY_COPY.model,
-      choices: choices,
-      value: session.selectedModel !== undefined ? session.selectedModel : initial,
-      onChange: function (value) {
-        let isDefault = false
-        for (let i = 0; i < session.modelOptions.length; i++) {
-          const model = session.modelOptions[i]
-          if (model && model.id === value && model.isDefault) isDefault = true
-        }
-        if (isDefault) session.chooseModel(undefined)
-        else session.chooseModel(value)
-      }
-    })
-  }
+  const select = createModelSelect(session)
 
   /** While a question is on its way the conversation shows it and the box is empty; a failure gives it back. */
   function draw(): void {

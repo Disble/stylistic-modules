@@ -1,0 +1,196 @@
+import type { ProposalOrigin, UpdateCheckpoint, UpdateOutcome } from '@stylistic/core'
+import { decideRecovery } from '@stylistic/core'
+import type { Item } from '../domain/item/item.types'
+import type { Suggestion } from '../domain/suggestion/suggestion.types'
+import type { LedgerEntry } from '../domain/ledger/ledger.types'
+import type { Change, Target } from '../domain/target/target.types'
+import type { Meta } from '../../lib/revise/revise.types'
+import type { MarkReading } from '../word/word.types'
+import type { UpdateHost } from './flow.update.types'
+import { itemOf, proposalText, markMatches, documentProposal, tagOf } from './flow.helpers'
+import { copyEntry } from '../domain/ledger/ledger.helpers'
+import { finishUpdate, startUpdate, undoUpdate } from '../domain/ledger/ledger'
+import { buildStylisticCommentContent } from '../domain/comment/comment'
+import { AUTHOR } from './flow.constants'
+
+/** Applies a change to one ledger entry; returns whether the suggestion was there. */
+function mutateEntry(host: UpdateHost, suggestionId: string, change: (entry: LedgerEntry) => void): LedgerEntry | undefined {
+  let updated: LedgerEntry | undefined
+  const next = host.entries().map(function (entry) {
+    if (entry.suggestion.id !== suggestionId) return entry
+    const copy = copyEntry(entry)
+    change(copy)
+    updated = copy
+    return copy
+  })
+  host.setEntries(next)
+  return updated
+}
+
+/** Brings the card of one entry in line with the ledger. */
+function syncCard(host: UpdateHost, suggestionId: string): void {
+  const entries = host.entries()
+  let entry: LedgerEntry | undefined
+  for (let i = 0; i < entries.length; i++) if ((entries[i] as LedgerEntry).suggestion.id === suggestionId) entry = entries[i]
+  if (!entry) return
+  const card = itemOf(entry)
+  const current = host.state()
+  host.setState({
+    ...current,
+    items: current.items.map(function (item) { return item.suggestion.id === suggestionId ? card : item })
+  })
+}
+
+/** Puts a text into an entry and cleans the initial fields when it is the initial proposal. */
+function setEntryProposal(entry: LedgerEntry, text: string, initial: string): void {
+  entry.suggestion = { ...entry.suggestion, suggestedText: text } as Suggestion
+  if (text === initial) {
+    delete entry.initialText
+    delete entry.origin
+  }
+}
+
+/** Compares a mark reading with the card's current proposal. */
+export function readAndCompare(host: UpdateHost, item: Item): Promise<{ reading: MarkReading; match: boolean }> {
+  return host.ports.readMark(item.tag, item.target, !!host.state().tracked).then(function (reading) {
+    return { reading: reading, match: markMatches(reading, item.suggestion) }
+  })
+}
+
+/** The conflict outcome of a reading: takes the document text when it is a known proposal. */
+export function conflictOf(host: UpdateHost, item: Item, reading: MarkReading, allowed: string[]): { status: 'conflict'; text?: string } {
+  const current = proposalText(item.suggestion)
+  const found = documentProposal(reading, item.suggestion)
+  if (found === undefined || found === current || allowed.indexOf(found) < 0) return { status: 'conflict' }
+  mutateEntry(host, item.suggestion.id, function (entry) {
+    const initial = entry.initialText !== undefined ? entry.initialText : proposalText(entry.suggestion)
+    setEntryProposal(entry, found, initial)
+  })
+  syncCard(host, item.suggestion.id)
+  host.publish()
+  void host.persist()
+  return { status: 'conflict', text: found }
+}
+
+/** What the recovery decision needs to know about the current mark. */
+function recoveryFound(reading: MarkReading): { proposal?: string; original: 'intact' | 'changed' | 'unknown' } {
+  const found: { proposal?: string; original: 'intact' | 'changed' | 'unknown' } = { original: reading.original }
+  if (!reading.present) return found
+  if (reading.proposal !== undefined) found.proposal = reading.proposal
+  else if (reading.originalText !== undefined) found.proposal = reading.originalText
+  return found
+}
+
+/** Recovers one entry with an update checkpoint from what the document holds. */
+export function recoverEntry(host: UpdateHost, suggestionId: string): Promise<'finish' | 'undo' | 'put-back' | 'conflict' | 'none'> {
+  let entry: LedgerEntry | undefined
+  const entries = host.entries()
+  for (let i = 0; i < entries.length; i++) if ((entries[i] as LedgerEntry).suggestion.id === suggestionId) entry = entries[i]
+  const found = entry
+  if (!found || !found.update) return Promise.resolve('none')
+  const checkpoint: UpdateCheckpoint = found.update
+  const suggestion = found.suggestion
+  const tag = tagOf(suggestion)
+  const state = host.state()
+  return host.ports.readMark(tag, found.target, !!state.tracked).then(function (reading) {
+    const action = decideRecovery(checkpoint, recoveryFound(reading))
+    if (action === 'conflict') {
+      mutateEntry(host, suggestionId, function (current) { delete current.update })
+      return 'conflict'
+    }
+    if (action === 'finish') {
+      host.setEntries(finishUpdate(host.entries(), suggestionId))
+      return 'finish'
+    }
+    if (action === 'undo') {
+      host.setEntries(undoUpdate(host.entries(), suggestionId))
+      return 'undo'
+    }
+    if (!found.target) {
+      mutateEntry(host, suggestionId, function (current) { delete current.update })
+      return 'conflict'
+    }
+    const change: Change = { kind: 'replace', text: checkpoint.from, tag: tag }
+    if (host.ports.settings().insertWordComments) change.comment = buildStylisticCommentContent(suggestion.category, suggestion.justification)
+    const meta: Meta = { author: AUTHOR, date: host.ports.now().toISOString() }
+    return host.ports.apply(found.target, change, meta, false).then(function () {
+      host.setEntries(undoUpdate(host.entries(), suggestionId))
+      return 'put-back'
+    }, function () {
+      mutateEntry(host, suggestionId, function (current) { delete current.update })
+      return 'conflict'
+    })
+  }, function () {
+    mutateEntry(host, suggestionId, function (current) { delete current.update })
+    return 'conflict'
+  })
+}
+
+/** Writes the checkpoint before changing the mark, with the initial proposal kept if this is the first change. */
+function beginCheckpoint(host: UpdateHost, suggestionId: string, checkpoint: UpdateCheckpoint, origin: ProposalOrigin): Promise<void> {
+  host.setEntries(startUpdate(host.entries(), suggestionId, checkpoint.from, checkpoint.to, origin))
+  syncCard(host, suggestionId)
+  return host.persist()
+}
+
+/** Writes the resulting proposal and clears the checkpoint. */
+function finishProposal(host: UpdateHost, suggestionId: string): void {
+  host.setEntries(finishUpdate(host.entries(), suggestionId))
+  syncCard(host, suggestionId)
+}
+
+/** Restores a failed write and reports whether the document ended with the new text. */
+function recoverFailedUpdate(host: UpdateHost, suggestionId: string): Promise<'updated' | 'failed'> {
+  return recoverEntry(host, suggestionId).then(function (action) {
+    syncCard(host, suggestionId)
+    host.publish()
+    return host.persist().then(function () {
+      return action === 'finish' ? 'updated' : 'failed'
+    })
+  })
+}
+
+/** The origin an update keeps: one that came from the inquiry stays alternative. */
+function originFor(entries: LedgerEntry[], suggestionId: string, origin: ProposalOrigin | undefined): ProposalOrigin {
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] as LedgerEntry
+    if (entry.suggestion.id === suggestionId && entry.origin === 'alternative') return 'alternative'
+  }
+  return origin || 'author'
+}
+
+/** Changes a pending proposal, writes the checkpoint first and recovers a failed write. */
+export function runUpdate(host: UpdateHost, suggestionId: string, text: string, origin?: ProposalOrigin): Promise<UpdateOutcome> {
+  const item = host.find(suggestionId)
+  const state = host.state()
+  if (!item || state.tracked || item.status !== 'marked' || item.suggestion.type === 'comment-only' || !item.target) {
+    return Promise.resolve({ status: 'failed' })
+  }
+  const from = proposalText(item.suggestion)
+  if (from === text) return Promise.resolve({ status: 'updated' })
+  const allowed = [from, text]
+  const entries = host.entries()
+  let initial = from
+  for (let i = 0; i < entries.length; i++) if ((entries[i] as LedgerEntry).suggestion.id === suggestionId && (entries[i] as LedgerEntry).initialText !== undefined) initial = (entries[i] as LedgerEntry).initialText as string
+  if (allowed.indexOf(initial) < 0) allowed.push(initial)
+  return readAndCompare(host, item).then(function (result) {
+    if (!result.match) return conflictOf(host, item, result.reading, allowed)
+    const effective = originFor(entries, suggestionId, origin)
+    return beginCheckpoint(host, suggestionId, { from: from, to: text }, effective).then(function () {
+      const change: Change = { kind: 'replace', text: text, tag: item.tag }
+      if (result.reading.hasComment) change.comment = buildStylisticCommentContent(item.suggestion.category, item.suggestion.justification)
+      const meta: Meta = { author: AUTHOR, date: host.ports.now().toISOString() }
+      return host.ports.updateMark(item.tag, item.target as Target, change, meta).then(function () {
+        finishProposal(host, suggestionId)
+        return host.persist().then(function () {
+          host.publish()
+          return { status: 'updated' as const }
+        })
+      }, function () {
+        return recoverFailedUpdate(host, suggestionId).then(function (status) {
+          return { status: status }
+        })
+      })
+    })
+  })
+}

@@ -6,7 +6,7 @@ import type { Suggestion } from '../domain/suggestion/suggestion.types'
 import { addinVersion } from '../version/version'
 import { mountApp } from '../ui/app/app'
 import { stopAllInquiries } from '../ui/inquiryActions/inquiryActions'
-import { apply, documentId, documentTitle, hostInfo, isTrackingOn, listControlTags, loadLedger, preferenceStorage, readDocument, readInquiryDocument, readSelection, resolveChange, reveal, saveLedger, watchSelection } from '../word/word'
+import { apply, documentId, documentTitle, hostInfo, isTrackingOn, listControlTags, loadLedger, preferenceStorage, readDocument, readInquiryDocument, readMark, readSelection, resolveChange, reveal, saveLedger, updateMark, watchSelection } from '../word/word'
 
 /** Starts the pane: builds the ports from Word and the hub client, and mounts the app. */
 export function startPane(): void {
@@ -80,6 +80,8 @@ export function startPane(): void {
           documentTitle: documentTitle,
           isTrackingOn: isTrackingOn,
           apply: apply,
+          readMark: readMark,
+          updateMark: updateMark,
           resolveChange: resolveChange,
           reveal: reveal,
           wait: function (ms) {

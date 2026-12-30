@@ -19,6 +19,11 @@ export interface ResultsModel {
   trackedNotice: string
   /** The hub answers editorial questions for this pane. */
   canInquire: boolean
+  /** The flow can update pending proposals. */
+  canUpdate: boolean
+  editing: { [id: string]: { text: string; note?: string } }
+  updating: { [id: string]: boolean }
+  announcement?: { id: string; text: string }
 }
 
 /** What the results screen reports back. */

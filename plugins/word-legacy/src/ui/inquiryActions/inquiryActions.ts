@@ -1,8 +1,7 @@
 import type { InquiryAvailability } from '@stylistic/core'
-import { sameInquiryCard } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
 import { INQUIRY_RETRY, LIVE_INQUIRY_ENTRIES } from './inquiryActions.constants'
-import { addEntries, cancelInquiryRetry, entryOf, focusEntry, itemWhere, refreshPanels, scheduleInquiryRetry } from './inquiryActions.helpers'
+import { addEntries, cancelInquiryRetry, entryOf, focusEntry, itemWhere, refreshPanels, sameConversationCard, scheduleInquiryRetry } from './inquiryActions.helpers'
 import type { InquiryState } from './inquiryActions.types'
 
 /** Stops every question's polling and timers when the pane is torn down and forgets its entries. */
@@ -83,12 +82,12 @@ export function detectInquiries(ctx: AppContext): void {
 }
 
 /** Opens a card's questions over the whole pane. Nothing is sent until the author sends it. */
-export function openInquiry(ctx: AppContext, id: string): void {
+export function openInquiry(ctx: AppContext, id: string, onUseAlternative?: (text: string) => void): void {
   const item = itemWhere(ctx, function (suggestion) { return suggestion.id === id })
   if (!item) return
   const list = ctx.root.querySelector('.results-scroll') as HTMLElement | null
   ctx.inquiry.listScroll = list ? list.scrollTop : 0
-  const entry = entryOf(ctx, item, function () { closeInquiry(ctx) })
+  const entry = entryOf(ctx, item, function () { closeInquiry(ctx) }, onUseAlternative)
   if (LIVE_INQUIRY_ENTRIES.indexOf(entry) < 0) LIVE_INQUIRY_ENTRIES.push(entry)
   entry.session.resumePolling()
   ctx.inquiry.open = entry
@@ -116,7 +115,7 @@ export function dropPastInquiries(ctx: AppContext): void {
     const entry = state.entries[index]
     if (!entry) continue
     const item = itemWhere(ctx, function (suggestion) {
-      return suggestion.id === entry.suggestion.id && sameInquiryCard(entry.suggestion, suggestion)
+      return sameConversationCard(entry.suggestion, suggestion)
     })
     if (item) {
       entry.suggestion = item.suggestion

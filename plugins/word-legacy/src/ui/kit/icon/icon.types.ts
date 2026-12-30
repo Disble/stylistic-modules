@@ -12,6 +12,8 @@ type IconName =
   | 'errorCircle'
   | 'searchInfo'
   | 'selection'
+  | 'edit'
+  | 'arrowUndo'
 
 /** One stroke of an icon. */
 export interface Part {

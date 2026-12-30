@@ -4,6 +4,7 @@ import type { WaitingState } from '../../domain/waiting/waiting.types'
 import type { Suggestion } from '../../domain/suggestion/suggestion.types'
 import type { Flow, FlowState } from '../../flow/flow.types'
 import type { Hub } from '@stylistic/hub-client'
+import type { ProposalOrigin } from '@stylistic/core'
 import type { InquiryState } from '../inquiryActions/inquiryActions.types'
 import type { ResultsModel } from '../results/results.types'
 import type { MemoryStep } from '../settings/settings.types'
@@ -58,6 +59,14 @@ export interface AppState {
   resolutionNotes: { [id: string]: string }
   feedbackOpen: { [id: string]: boolean }
   feedbackComments: { [id: string]: string }
+  /** The card whose proposal field is open, its text and the last conflict or failure note. */
+  editing: { [id: string]: { text: string; origin?: ProposalOrigin; note?: string } }
+  /** Cards whose proposal operation is waiting for Word. */
+  updating: { [id: string]: boolean }
+  /** The last announcement made by a proposal action, shown once in that card's live region. */
+  announcement?: { id: string; text: string }
+  /** Whether the flow offers proposal updates. */
+  canUpdate: boolean
   queue: Promise<void>
   wordSlow: boolean
   wordSlowTimer: number | undefined

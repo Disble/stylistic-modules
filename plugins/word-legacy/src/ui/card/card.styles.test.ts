@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+
+/** The card proposal rules of S7 keep their approved shape and IE11 fallback. */
+describe('the card proposal stylesheet', () => {
+  it('has the approved rules and IE11 flex margins outside the grid support block', function () {
+    const css = readFileSync('src/taskpane/taskpane.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const supports = css.indexOf('@supports (display: grid)')
+    expect(supports).toBeGreaterThan(-1)
+    const base = css.slice(0, supports)
+    const modern = css.slice(supports)
+    expect(base).toContain('.more { display: -ms-flexbox; display: flex;')
+    expect(base).toContain('.more .btn { padding: 5px 8px; }')
+    expect(base).toContain('.changed .btn { margin-left: -5px; padding: 5px; }')
+    const changed = /\.changed \{([^}]*)\}/.exec(modern)
+    expect(changed).not.toBeNull()
+    expect((changed as RegExpExecArray)[1]).toContain('display: grid')
+    expect((changed as RegExpExecArray)[1]).toContain('justify-items: start')
+    expect((changed as RegExpExecArray)[1]).toContain('gap: 2px')
+    const field = /\.field \{([^}]*)\}/.exec(modern)
+    expect(field).not.toBeNull()
+    expect((field as RegExpExecArray)[1]).toContain('display: grid')
+    expect((field as RegExpExecArray)[1]).toContain('gap: 4px')
+    const editActions = /\.edit-actions \{([^}]*)\}/.exec(modern)
+    expect(editActions).not.toBeNull()
+    expect((editActions as RegExpExecArray)[1]).toContain('display: flex')
+    expect((editActions as RegExpExecArray)[1]).toContain('flex-wrap: wrap')
+    expect((editActions as RegExpExecArray)[1]).toContain('gap: 4px')
+    const more = /\.more \{([^}]*)\}/.exec(modern)
+    expect(more).not.toBeNull()
+    expect((more as RegExpExecArray)[1]).toContain('gap: 4px')
+    expect((more as RegExpExecArray)[1]).toContain('margin: 0 0 -4px -8px')
+    expect(base).not.toMatch(/display\s*:\s*grid/)
+  })
+})

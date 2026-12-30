@@ -8,6 +8,8 @@ The hub offers this module only when the installed Word is too old for the main 
 
 ## Build
 
+The Word 2016 test VM, its scripts and its known faults are in [docs/word-2016-vm.md](docs/word-2016-vm.md).
+
 ```
 bun install
 bun run typecheck   # ES5 library, DOM and Promise typings only

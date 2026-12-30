@@ -10,6 +10,12 @@ export interface InquiryPanelOptions {
   onLayout: () => void
   /** Whether the hub still takes questions now; checked before reading and again before sending. */
   canAsk?: () => boolean
+  /** The initial proposal when the card's proposal has changed. */
+  initialText?: string
+  /** Whether an alternative can be sent to the card's proposal field. */
+  canUseAlternative?: boolean
+  /** Opens the card's field with an alternative's text. */
+  onUseAlternative?: (text: string) => void
 }
 
 /** The card the questions are about, which the reader can collapse. */
@@ -32,6 +38,12 @@ export interface ConversationActions {
   onLayout: () => void
   /** Puts the focus on the question box, where a vanished waiting control hands it over. */
   focusQuestion: () => void
+  /** Whether an alternative can be used on the card. */
+  canUseAlternative: boolean
+  /** Opens the card's field with an alternative's text. */
+  useAlternative: (text: string) => void
+  /** The initial proposal when the card's proposal has changed. */
+  initialText?: string
 }
 
 /** The questions and answers so far. */

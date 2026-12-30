@@ -13,6 +13,16 @@ export interface CardView {
   feedbackComment: string
   /** The hub answers editorial questions for this pane. */
   canInquire: boolean
+  /** Whether the flow can update pending proposals. */
+  canUpdate: boolean
+  /** The proposal field is open. */
+  editing: boolean
+  editText: string
+  editNote?: string
+  /** A proposal update for this card is waiting for Word. */
+  updating: boolean
+  /** One announcement made by a proposal action on this card. */
+  announcement?: string
 }
 
 /** What a card reports back. */
@@ -23,4 +33,9 @@ export interface CardHandlers {
   onFeedbackInput(id: string, text: string): void
   onDiscard(id: string): void
   onInquire(id: string): void
+  onEdit(id: string): void
+  onEditInput(id: string, text: string): void
+  onSave(id: string): void
+  onCancelEdit(id: string): void
+  onRestore(id: string): void
 }

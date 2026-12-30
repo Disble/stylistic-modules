@@ -1,4 +1,6 @@
 import type { Item } from "../../domain/item/item.types"
+import type { InquirySession } from "@stylistic/core"
+import { createSelect } from "../kit/select/select"
 import { renderBadges } from "../card/card.helpers"
 import { createButton } from "../kit/button/button"
 import { el } from "../kit/dom/dom"
@@ -88,4 +90,34 @@ export function createReference(item: Item, onLayout: () => void): Reference {
     onLayout()
   })
   return { node: node, collapse: function () { setOpen(false) } }
+}
+
+/** The model selector, drawn only when the hub announced models. */
+export function createModelSelect(session: InquirySession): HTMLSelectElement | undefined {
+  if (session.modelOptions.length === 0) return undefined
+  const choices: { value: string; label: string }[] = []
+  let initial = ''
+  for (let i = 0; i < session.modelOptions.length; i++) {
+    const model = session.modelOptions[i]
+    if (!model) continue
+    if (i === 0) initial = model.id
+    choices.push({
+      value: model.id,
+      label: model.name + (model.isDefault ? INQUIRY_COPY.modelDefault : '')
+    })
+  }
+  return createSelect({
+    ariaLabel: INQUIRY_COPY.model,
+    choices: choices,
+    value: session.selectedModel !== undefined ? session.selectedModel : initial,
+    onChange: function (value) {
+      let isDefault = false
+      for (let i = 0; i < session.modelOptions.length; i++) {
+        const model = session.modelOptions[i]
+        if (model && model.id === value && model.isDefault) isDefault = true
+      }
+      if (isDefault) session.chooseModel(undefined)
+      else session.chooseModel(value)
+    }
+  })
 }

@@ -1,9 +1,11 @@
-import { inquiryExcerpt, InquirySession, sameInquiryCard } from '@stylistic/core'
+import { inquiryExcerpt, InquirySession } from '@stylistic/core'
 import type { InquiryAvailability, InquiryDocument, InquiryModel, InquiryStep } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
 import type { Item } from '../../domain/item/item.types'
 import type { Suggestion } from '../../domain/suggestion/suggestion.types'
+import { proposalText } from '../../flow/flow.helpers'
 import { inquireRow } from '../card/card.helpers'
+import { el } from '../kit/dom/dom'
 import { createInquiryPanel } from '../inquiry/inquiry'
 import { INQUIRY_RETRY, INQUIRY_RETRY_MS } from './inquiryActions.constants'
 import type { InquiryEntry } from './inquiryActions.types'
@@ -41,16 +43,33 @@ export function itemWhere(ctx: AppContext, test: (suggestion: Suggestion) => boo
   return undefined
 }
 
-/** A card's questions, kept from an earlier visit in the same review or started now. */
-export function entryOf(ctx: AppContext, item: Item, onBack: () => void): InquiryEntry {
-  const entries = ctx.inquiry.entries
-  for (let i = 0; i < entries.length; i++) {
-    const held = entries[i] as InquiryEntry
-    if (held.suggestion.id === item.suggestion.id && sameInquiryCard(held.suggestion, item.suggestion)) {
-      held.suggestion = item.suggestion
-      return held
-    }
-  }
+/** Whether the card can send an alternative to its proposal field. */
+function canUseAlternative(ctx: AppContext, item: Item): boolean {
+  const state = ctx.s ? ctx.s.current : undefined
+  return !!(
+    ctx.s &&
+    ctx.s.canUpdate &&
+    item.status === 'marked' &&
+    item.suggestion.type !== 'comment-only' &&
+    item.target &&
+    !(state && state.tracked)
+  )
+}
+
+/** Whether both cards are the same suggestion for keeping one conversation. */
+export function sameConversationCard(card: Suggestion, candidate: Suggestion): boolean {
+  return (
+    card.id === candidate.id &&
+    card.context === candidate.context &&
+    card.anchor === candidate.anchor &&
+    card.justification === candidate.justification &&
+    card.type === candidate.type &&
+    card.category === candidate.category
+  )
+}
+
+/** A new in-memory conversation for one card. */
+function sessionOf(ctx: AppContext, item: Item): InquirySession {
   const suggestion = item.suggestion
   const host = ctx.env.inquiries as AppContext['env']['inquiries'] & {
     readInquiry?: (cardId: string, suggestion: Suggestion) => InquiryDocument | Promise<InquiryDocument | undefined> | undefined
@@ -58,7 +77,7 @@ export function entryOf(ctx: AppContext, item: Item, onBack: () => void): Inquir
   }
   const readInquiry = host.readInquiry
   const progressOf = host.inquiryProgress
-  const session = new InquirySession(
+  return new InquirySession(
     suggestion,
     inquiryExcerpt(suggestion),
     function (request) { return ctx.env.inquiries.inquire(request) },
@@ -76,16 +95,63 @@ export function entryOf(ctx: AppContext, item: Item, onBack: () => void): Inquir
       now: function () { return new Date().getTime() }
     }
   )
-  const entry = {
-    suggestion: suggestion,
+}
+
+/** One card's panel over its session. */
+function panelOf(ctx: AppContext, item: Item, session: InquirySession, onBack: () => void, onUseAlternative?: (text: string) => void) {
+  return createInquiryPanel({
+    item: item,
     session: session,
-    panel: createInquiryPanel({
-      item: item,
-      session: session,
-      onBack: onBack,
-      onLayout: ctx.render,
-      canAsk: function () { return ctx.inquiry.available === true && ctx.inquiry.checking !== true }
-    })
+    onBack: onBack,
+    onLayout: ctx.render,
+    canAsk: function () { return ctx.inquiry.available === true && ctx.inquiry.checking !== true },
+    initialText: item.initialText,
+    canUseAlternative: canUseAlternative(ctx, item),
+    onUseAlternative: onUseAlternative
+  })
+}
+
+/** The signature of what a panel draws for one card. */
+function panelKey(ctx: AppContext, item: Item, onUseAlternative?: (text: string) => void): string {
+  const initial = item.initialText === undefined ? '\u0001' : item.initialText
+  return [proposalText(item.suggestion), initial, canUseAlternative(ctx, item) ? '1' : '0', onUseAlternative ? '1' : '0'].join('\u0000')
+}
+
+/** A fresh session when the card changed before any question; otherwise the session with the conversation. */
+function sessionAfterChange(ctx: AppContext, item: Item, previous: InquirySession): InquirySession {
+  if (previous.turns.length > 0 || previous.pending) return previous
+  const next = sessionOf(ctx, item)
+  if (previous.draft) next.edit(previous.draft)
+  const model = previous.selectedModel
+  if (model !== undefined && next.selectedModel !== model) next.chooseModel(model)
+  return next
+}
+
+/** Brings one held entry up to date with the current card. */
+function refreshEntry(ctx: AppContext, held: InquiryEntry, item: Item, key: string, onBack: () => void, onUseAlternative?: (text: string) => void): InquiryEntry {
+  held.suggestion = item.suggestion
+  if (held.renderedKey === key) return held
+  held.session = sessionAfterChange(ctx, item, held.session)
+  held.panel.destroy()
+  held.panel = panelOf(ctx, item, held.session, onBack, onUseAlternative)
+  held.renderedKey = key
+  return held
+}
+
+/** A card's questions, kept from an earlier visit in the same review or started now. */
+export function entryOf(ctx: AppContext, item: Item, onBack: () => void, onUseAlternative?: (text: string) => void): InquiryEntry {
+  const key = panelKey(ctx, item, onUseAlternative)
+  const entries = ctx.inquiry.entries
+  for (let i = 0; i < entries.length; i++) {
+    const held = entries[i] as InquiryEntry
+    if (sameConversationCard(held.suggestion, item.suggestion)) return refreshEntry(ctx, held, item, key, onBack, onUseAlternative)
+  }
+  const session = sessionOf(ctx, item)
+  const entry: InquiryEntry = {
+    suggestion: item.suggestion,
+    session: session,
+    panel: panelOf(ctx, item, session, onBack, onUseAlternative),
+    renderedKey: key
   }
   entries.push(entry)
   return entry
@@ -96,11 +162,18 @@ export function addEntries(ctx: AppContext, onInquire: (id: string) => void): vo
   const cards = ctx.root.querySelectorAll('.card')
   for (let i = 0; i < cards.length; i++) {
     const card = cards[i] as HTMLElement
-    if (card.querySelector('.card-inquire')) continue
+    if (card.querySelector('.card-inquire') || card.querySelector('.field')) continue
     const id = card.getAttribute('data-suggestion-id') as string
     const item = itemWhere(ctx, function (suggestion) { return suggestion.id === id })
     const row = item && inquireRow({ canInquire: true, resolving: !!ctx.s.resolving[id], item: item }, { onInquire: onInquire })
-    if (row) card.appendChild(row)
+    if (!row) continue
+    const more = card.querySelector('.more')
+    if (more) more.appendChild(row)
+    else {
+      const box = el('div', 'more')
+      box.appendChild(row)
+      card.appendChild(box)
+    }
   }
 }
 

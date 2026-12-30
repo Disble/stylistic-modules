@@ -26,8 +26,11 @@ import type { Meta } from '../../lib/revise/revise.types'
 import type { AnalysisProfileId } from '../domain/hubWire/hubWire.types'
 import { splitText } from '../domain/chunker/chunker'
 import type { FlowState, Ports, Flow } from './flow.types'
-import { snapshotOf, tagOf, itemOf, isOpen } from './flow.helpers'
+import { snapshotOf, tagOf, proposalText, presentControlIds, restoredItems, hasOpenTracked } from './flow.helpers'
 import { POLL_INTERVAL_MS, AUTHOR, TRACKED_MESSAGE } from './flow.constants'
+import { CONFLICT_UPDATE_MESSAGE } from '../domain/updateMessages/updateMessages.constants'
+import { readAndCompare as readMarkAndCompare, conflictOf as conflictOutcome, recoverEntry, runUpdate } from './flow.update'
+import type { UpdateHost } from './flow.update.types'
 
 /** Whether the pane may accept or reject this item itself. */
 export function canResolve(state: FlowState, item: Item): boolean {
@@ -47,6 +50,7 @@ export function createFlow(ports: Ports): Flow {
   let marking: { current: Suggestion; total: number } | undefined
   let ledger: LedgerEntry[] = []
   let ledgerBlocked = false
+  const updates: { [id: string]: Promise<{ status: 'updated' } | { status: 'conflict'; text?: string } | { status: 'failed' }> } = {}
   /** What a retried query needs of the run it asks for: the text that was sent and where it sat. */
   let retained: { id: string; paragraphs: string[]; analysis: ReturnType<typeof buildAnalysisText>; offset: number; documentId: string } | undefined
 
@@ -68,6 +72,17 @@ export function createFlow(ports: Ports): Flow {
       if ((state.items[i] as Item).suggestion.id === suggestionId) return state.items[i]
     }
     return undefined
+  }
+
+  const host: UpdateHost = {
+    ports: ports,
+    entries: function () { return ledger },
+    setEntries: function (next) { ledger = next },
+    find: find,
+    state: function () { return state },
+    setState: function (next) { state = next },
+    publish: function () { publish(state) },
+    persist: persist
   }
 
   /** Polls until the analysis stops running. */
@@ -324,25 +339,35 @@ export function createFlow(ports: Ports): Flow {
         // A ledger of another version or one that cannot be read is never overwritten: the review starts empty.
         if (loaded.status === 'unsupported' || loaded.status === 'unreadable') ledgerBlocked = true
         if (loaded.status !== 'loaded') return false
-        return ports.ledger.tags().then(function (tags) {
-          const present: { [id: string]: boolean } = {}
-          for (let i = 0; i < tags.length; i++) {
-            const m = /^stylistic:(?:track-change|comment-only):(.+)$/.exec(tags[i] as string)
-            if (m) present[m[1] as string] = true
-          }
-          const settled = reconcile(loaded.snapshot.entries, present)
-          ledger = settled.entries
-          if (ledger.length === 0) return false
-          if (settled.changed) void persist()
-          const items = ledger.map(itemOf)
-          let tracked = false
-          for (let i = 0; i < ledger.length; i++) if ((ledger[i] as LedgerEntry).tracked && isOpen(ledger[i] as LedgerEntry)) tracked = true
-          selection = (ledger[ledger.length - 1] as LedgerEntry).isSelection
-          profile = undefined
-          chunkErrors = 0
-          fresh = false
-          publish({ phase: 'done', items: items, tracked: tracked })
-          return true
+        ledger = loaded.snapshot.entries
+        const notices: { [id: string]: string } = {}
+        let recovered = false
+        let chain: Promise<void> = Promise.resolve()
+        for (let i = 0; i < ledger.length; i++) {
+          const entry = ledger[i] as LedgerEntry
+          if (!entry.update) continue
+          const id = entry.suggestion.id
+          chain = chain.then(function () {
+            return recoverEntry(host, id).then(function (action) {
+              if (action === 'none') return
+              recovered = true
+              if (action === 'conflict') notices[id] = CONFLICT_UPDATE_MESSAGE
+            })
+          })
+        }
+        return chain.then(function () {
+          return ports.ledger.tags().then(function (tags) {
+            const settled = reconcile(ledger, presentControlIds(tags))
+            ledger = settled.entries
+            if (ledger.length === 0) return false
+            if (settled.changed || recovered) void persist()
+            selection = (ledger[ledger.length - 1] as LedgerEntry).isSelection
+            profile = undefined
+            chunkErrors = 0
+            fresh = false
+            publish({ phase: 'done', items: restoredItems(ledger, notices), tracked: hasOpenTracked(ledger) })
+            return true
+          })
         })
       }, function () {
         return false
@@ -399,17 +424,39 @@ export function createFlow(ports: Ports): Flow {
       if (state.tracked) return Promise.reject(new Error(TRACKED_MESSAGE))
       const item = find(suggestionId)
       if (!item || !canResolve(state, item)) return Promise.reject(new Error('Este cambio ya no se puede aceptar ni rechazar desde el panel.'))
-      ledger = recordResolutionRequest(ledger, suggestionId, action)
-      return persist().then(function () {
-        return ports.resolveChange(item.tag, action)
-      }).then(function () {
-        item.status = action === 'accept' ? 'accepted' : 'rejected'
-        publish(state)
-        ledger = recordResolution(ledger, suggestionId, action, action === 'accept' ? 'accepted' : 'rejected')
-        void persist()
-        return ports.hub.feedback(suggestionId, action, comment).then(undefined, function () {
-          // Feedback never undoes a resolved change.
+      const entry = ledger.filter(function (candidate) { return candidate.suggestion.id === suggestionId })[0]
+      const current = proposalText(item.suggestion)
+      const initial = entry && entry.initialText !== undefined ? entry.initialText : current
+      return readMarkAndCompare(host, item).then(function (result) {
+        if (!result.match) {
+          conflictOutcome(host, item, result.reading, [current, initial])
+          return Promise.reject(new Error(CONFLICT_UPDATE_MESSAGE))
+        }
+        ledger = recordResolutionRequest(ledger, suggestionId, action)
+        return persist().then(function () {
+          return ports.resolveChange(item.tag, action)
+        }).then(function () {
+          item.status = action === 'accept' ? 'accepted' : 'rejected'
+          publish(state)
+          ledger = recordResolution(ledger, suggestionId, action, action === 'accept' ? 'accepted' : 'rejected')
+          void persist()
+          return ports.hub.feedback(suggestionId, action, comment).then(undefined, function () {
+            // Feedback never undoes a resolved change.
+          })
         })
+      })
+    },
+    updateSuggestion: function (suggestionId, text, origin) {
+      const flying = updates[suggestionId]
+      if (flying) return flying
+      const run = runUpdate(host, suggestionId, text, origin)
+      updates[suggestionId] = run
+      return run.then(function (outcome) {
+        delete updates[suggestionId]
+        return outcome
+      }, function (error) {
+        delete updates[suggestionId]
+        throw error
       })
     },
     reveal: function (suggestionId) {

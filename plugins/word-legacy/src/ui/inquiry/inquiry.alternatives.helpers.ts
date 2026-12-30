@@ -4,7 +4,8 @@ import { createButton } from '../kit/button/button'
 import { clear, el } from '../kit/dom/dom'
 import { INQUIRY_COPY } from './inquiry.constants'
 import { createChevronRightIcon } from './inquiry.icons'
-import type { BaseId, BaseOption } from './inquiry.alternatives.types'
+import type { BaseId, BaseOption, AlternativeActions } from './inquiry.alternatives.types'
+import { USE_ALTERNATIVE_LABEL } from '../../domain/updateMessages/updateMessages.constants'
 
 /** Writes one change with its screen-reader wording around the visible text. */
 function appendChange(parent: HTMLElement, tag: string, label: string, text: string): void {
@@ -16,13 +17,23 @@ function appendChange(parent: HTMLElement, tag: string, label: string, text: str
 }
 
 /** One option box with its intent, full text and, when the card has bases, its comparison. */
-export function createAlternativeOption(option: InquiryAlternative, bases: BaseOption[], turnIndex: number, optionIndex: number): HTMLElement {
+export function createAlternativeOption(option: InquiryAlternative, bases: BaseOption[], turnIndex: number, optionIndex: number, actions?: AlternativeActions): HTMLElement {
   const item = el('li', 'alt inquiry-alt')
   const intentId = 'inquiry-intent-' + turnIndex + '-' + optionIndex
   const intent = el('p', 'small inquiry-alt-intent', option.intent)
   intent.id = intentId
   item.appendChild(intent)
   item.appendChild(el('p', 'new inquiry-alt-text', option.text))
+  if (actions && actions.canUse && actions.onUse) {
+    const use = createButton({
+      label: USE_ALTERNATIVE_LABEL,
+      block: true,
+      onClick: function () { (actions.onUse as (text: string) => void)(option.text) }
+    })
+    use.className += ' use-alternative'
+    use.setAttribute('aria-describedby', intentId)
+    item.appendChild(use)
+  }
   if (bases.length === 0) return item
   const wrap = el('div', 'inquiry-alt-diff')
   let open = false

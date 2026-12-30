@@ -7,3 +7,10 @@ export interface BaseOption {
   label: string
   text: string
 }
+
+/** What an option can do with the card's proposal field. */
+export interface AlternativeActions {
+  initialText?: string
+  canUse?: boolean
+  onUse?: (text: string) => void
+}

@@ -10,7 +10,7 @@ vi.mock('../word/word', function () {
     entries: [{ analysisId: 'run', recordedAt: '2026-01-01T00:00:00.000Z', isSelection: false, suggestion: suggestion, review: { kind: 'pending' }, target: { paragraph: 0, text: 'blue', occurrence: 0 } }]
   }
   return {
-    apply: vi.fn(), documentId: vi.fn(), documentTitle: vi.fn(), hostInfo: vi.fn(), isTrackingOn: vi.fn(), readDocument: vi.fn(), readSelection: vi.fn(),
+    apply: vi.fn(), readMark: vi.fn(), updateMark: vi.fn(), documentId: vi.fn(), documentTitle: vi.fn(), hostInfo: vi.fn(), isTrackingOn: vi.fn(), readDocument: vi.fn(), readSelection: vi.fn(),
     resolveChange: vi.fn(), reveal: vi.fn(), saveLedger: vi.fn(function () { return Promise.resolve() }), watchSelection: vi.fn(),
     readInquiryDocument: vi.fn(function () { return Promise.resolve({ paragraphs: ['Anterior.', '', 'The blue boat.', '', 'Siguiente.'], place: { paragraph: 2, from: 4, to: 8 } }) }),
     listControlTags: function () { return Promise.resolve(['stylistic:track-change:card1']) },

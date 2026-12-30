@@ -1,3 +1,4 @@
+import { resolve } from '../../lib/resolve/resolve'
 import { IDENTITY_NO_CRYPTO_MESSAGE } from '@stylistic/design'
 import type { Change } from '../domain/target/target.types'
 import type { InquiryDocument, InquiryDocumentPlace } from '@stylistic/core'
@@ -123,4 +124,114 @@ export function originalParagraphsIn(ooxml: string, tag: string): InquiryDocumen
     }
   }
   return matches === 1 && place ? { paragraphs: paragraphs, place: place } : { paragraphs: paragraphs }
+}
+
+/** The text under an element, deleting text included and inserted text left out. */
+function originalTextIn(node: Element): string {
+  const state: OriginalScan = { text: '', count: 0, from: 0, to: 0 }
+  scanOriginal(node, '\u0000', state)
+  return state.text
+}
+
+/** The text an element carries in its visible text nodes. */
+function insertedTextIn(node: Element): string {
+  let out = ''
+  const nodes = node.getElementsByTagNameNS(W, '*')
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i] as Element
+    if (n.localName === 't' || n.localName === 'delText') out += n.textContent || ''
+  }
+  if (node.localName === 't' || node.localName === 'delText') out += node.textContent || ''
+  return out
+}
+
+/** The control content to read: its tagged content control when present, else the body. */
+function markContainer(body: Element, tag: string): Element {
+  const sdts = body.getElementsByTagNameNS(W, 'sdt')
+  for (let i = 0; i < sdts.length; i++) {
+    const sdt = sdts[i] as Element
+    if (contentControlTag(sdt) === tag) {
+      const content = childrenW(sdt, 'sdtContent')[0]
+      if (content) return content
+    }
+  }
+  return body
+}
+
+/** What the mark in a control package holds: its proposal, its original text and whether it has a comment. */
+export function markReadingOf(ooxml: string, tag: string): { proposal?: string; originalText?: string; hasComment: boolean } | undefined {
+  const body = bodyOf(ooxml)
+  const container = markContainer(body, tag)
+  const dels = container.getElementsByTagNameNS(W, 'del')
+  const ins = container.getElementsByTagNameNS(W, 'ins')
+  const comments = container.getElementsByTagNameNS(W, 'commentReference')
+  const originalText = originalTextIn(container)
+  const reading: { proposal?: string; originalText?: string; hasComment: boolean } = { originalText: originalText, hasComment: comments.length > 0 }
+  if (ins.length > 0) {
+    let text = ''
+    for (let i = 0; i < ins.length; i++) text += insertedTextIn(ins[i] as Element)
+    reading.proposal = text
+  } else if (dels.length > 0) {
+    reading.proposal = ''
+  }
+  return reading
+}
+
+/** The author's original paragraphs of a package, insertions left out and deletions included. */
+function originalParagraphTexts(ooxml: string): string[] {
+  const body = bodyOf(ooxml)
+  const found = body.getElementsByTagNameNS(W, 'p')
+  const out: string[] = []
+  for (let i = 0; i < found.length; i++) out.push(originalTextIn(found[i] as Element))
+  return out
+}
+
+/** Whether the original text at a target's place is still intact in a package without the mark. */
+export function originalAtPlace(ooxml: string, target: { paragraph: number; text: string; occurrence: number; occurrences?: number } | undefined): 'intact' | 'changed' | 'unknown' {
+  if (!target || !target.text) return 'unknown'
+  const paragraphs = originalParagraphTexts(ooxml)
+  if (target.paragraph < 0 || target.paragraph >= paragraphs.length) return 'unknown'
+  const text = paragraphs[target.paragraph] as string
+  const positions: number[] = []
+  let from = 0
+  let index = text.indexOf(target.text, from)
+  while (index >= 0) {
+    positions.push(index)
+    from = index + target.text.length
+    index = text.indexOf(target.text, from)
+  }
+  if (positions.length === 0) return 'changed'
+  if (target.occurrences !== undefined && positions.length !== target.occurrences) return 'changed'
+  if (target.occurrence < 0 || target.occurrence >= positions.length) return 'changed'
+  return 'intact'
+}
+
+/** The package of a mark changed to a new proposal, with the original runs and any comment kept. */
+export function renewedMark(controlOoxml: string, change: Change, meta: Meta): string {
+  const rejected = resolve(controlOoxml, 'reject')
+  return rewrite(rejected, change, { author: meta.author, date: meta.date })
+}
+
+/** The content control left under `tag`, after loading the controls of the document. */
+function controlWithTag(context: Word.RequestContext, tag: string): Promise<Word.ContentControl | undefined> {
+  const controls = context.document.contentControls
+  context.load(controls, 'items/tag')
+  return context.sync().then(function () {
+    for (let i = 0; i < controls.items.length; i++) {
+      const item = controls.items[i] as Word.ContentControl
+      if (item.tag === tag) return item
+    }
+    return undefined
+  })
+}
+
+/** The control under `tag` and its package read in a real sync. */
+export function controlWithOoxml(context: Word.RequestContext, tag: string): Promise<{ control: Word.ContentControl; ooxml: string } | undefined> {
+  return controlWithTag(context, tag).then(function (control) {
+    if (!control) return undefined
+    const ooxml = control.getOoxml()
+    return context.sync().then(function () {
+      return { control: control, ooxml: ooxml.value }
+    })
+  })
 }

@@ -14,6 +14,7 @@ import { createWaitingScreen, instructionsExcerpt, motionOf } from '../waiting/w
 import type { WaitingProps } from '../waiting/waiting.types'
 import { deriveWaitingView } from '../../domain/waiting/waiting'
 import { openInquiry } from '../inquiryActions/inquiryActions'
+import { editCard, inputProposal, saveProposal, cancelEdit, restoreProposal, useAlternative } from '../appActions/appUpdate.helpers'
 
 /** What the waiting screen is given: the view at this moment and the choices it reports back. */
 export function waitingProps(ctx: AppContext): WaitingProps {
@@ -55,7 +56,14 @@ function resultsHandlers(ctx: AppContext): ResultsHandlers {
     onFeedbackInput: function (id: string, text: string): void { s.feedbackComments[id] = text },
     onDiscard: function (id: string): void { discard(ctx, [id]) },
     onDiscardAll: function (): void { discardFailed(ctx) },
-    onInquire: function (id: string): void { openInquiry(ctx, id) }
+    onInquire: function (id: string): void {
+      openInquiry(ctx, id, function (text: string) { useAlternative(ctx, id, text) })
+    },
+    onEdit: function (id: string): void { editCard(ctx, id) },
+    onEditInput: function (id: string, text: string): void { inputProposal(ctx, id, text) },
+    onSave: function (id: string): void { saveProposal(ctx, id) },
+    onCancelEdit: function (id: string): void { cancelEdit(ctx, id) },
+    onRestore: function (id: string): void { restoreProposal(ctx, id) }
   }
 }
 
@@ -139,7 +147,11 @@ function resultsView(ctx: AppContext, node: HTMLElement): void {
         stripPlayed: stripPlayed,
         wordSlow: s.wordSlow,
         trackedNotice: TRACKED_NOTICE,
-        canInquire: ctx.inquiry.available
+        canInquire: ctx.inquiry.available,
+        canUpdate: s.canUpdate,
+        editing: s.editing,
+        updating: s.updating,
+        announcement: s.announcement
       },
       resultsHandlers(ctx)
     )

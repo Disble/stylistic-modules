@@ -2,6 +2,8 @@ import type { FlowState, Ports } from '../flow/flow.types'
 import type { HubAnalysis } from '@stylistic/hub-client'
 import type { ApplyFailureBody, HubChunk, HubSuggestion } from '../domain/hubWire/hubWire.types'
 import { PARAGRAPHS } from './flowTest.constants'
+import { resolveSubtype } from '../domain/subtype/subtype'
+import type { MarkReading } from '../word/word.types'
 import type { Setup } from './flowTest.types'
 
 /** Builds a suggestion for the tests. */
@@ -39,6 +41,24 @@ export function setup(overrides: Partial<Ports> = {}, result: HubAnalysis = done
   const ledger: Setup['ledger'] = { text: undefined, tags: [], saved: [] }
   const switches = { insertWordComments: true, reportApplyFailures: true }
   let reads = 0
+  const marks: { [tag: string]: MarkReading } = {}
+  function suggestionOf(id: string): { id: string; type: string; anchor: string; suggestedText?: string } | undefined {
+    let list: { id: string; type: string; anchor: string; suggestedText?: string }[] = []
+    for (let c = 0; c < result.chunks.length; c++) {
+      const chunk = result.chunks[c] as { suggestions?: { id: string; type: string; anchor: string; suggestedText?: string }[] }
+      if (chunk.suggestions) list = list.concat(chunk.suggestions)
+    }
+    return list.filter(function (item) { return item.id === id })[0]
+  }
+  function readingFor(tag: string): MarkReading | undefined {
+    if (marks[tag]) return marks[tag]
+    const item = suggestionOf(tag.slice(tag.lastIndexOf(':') + 1))
+    if (!item) return undefined
+    if (item.type === 'comment-only') return { present: true, originalText: item.anchor, original: 'intact', hasComment: false }
+    const subtype = resolveSubtype(item as never)
+    const proposal = subtype.kind === 'bold' || subtype.kind === 'italic' ? item.anchor : (item.suggestedText || '')
+    return { present: true, proposal: proposal, originalText: item.anchor, original: 'intact', hasComment: false }
+  }
   const ports: Ports = {
     hub: {
       status: function () {
@@ -117,10 +137,25 @@ export function setup(overrides: Partial<Ports> = {}, result: HubAnalysis = done
     },
     apply: function (target, change, meta, tracked) {
       applied.push({ target: target, change: change, meta: meta, tracked: tracked })
+      if (!tracked) {
+        marks[change.tag] = { present: true, proposal: change.kind === 'replace' ? (change.text === undefined ? '' : change.text) : undefined, originalText: target.text, original: 'intact', hasComment: change.comment !== undefined }
+      }
+      return Promise.resolve()
+    },
+    readMark: function (tag, _target, tracked) {
+      if (tracked) return Promise.resolve({ present: false, original: 'unknown' })
+      const reading = readingFor(tag)
+      if (reading) return Promise.resolve({ ...reading })
+      return Promise.resolve({ present: false, original: 'unknown' })
+    },
+    updateMark: function (tag, target, change) {
+      marks[tag] = { present: true, proposal: change.kind === 'replace' ? (change.text === undefined ? '' : change.text) : undefined, originalText: target.text, original: 'intact', hasComment: change.comment !== undefined }
+      calls.push('updateMark ' + tag)
       return Promise.resolve()
     },
     resolveChange: function (tag, action) {
       calls.push('resolveChange ' + tag + ' ' + action)
+      delete marks[tag]
       return Promise.resolve()
     },
     reveal: function (tag, target) {

@@ -13,6 +13,7 @@ export function getFlow(ctx: AppContext): Flow {
     s.flow = ctx.env.createFlow(function (next) {
       onState(ctx, next)
     })
+    s.canUpdate = typeof s.flow.updateSuggestion === 'function'
   }
   return s.flow
 }

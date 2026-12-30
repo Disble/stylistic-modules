@@ -8,7 +8,8 @@ import { AMBIGUOUS_MESSAGE, DOCUMENT_UUID_SETTINGS_KEY, UUID_PATTERN, suggestion
 import type { InquiryDocument } from '@stylistic/core'
 import { IDENTITY_NOT_PERSISTED_MESSAGE, IDENTITY_UNSUPPORTED_MESSAGE } from '@stylistic/design'
 import { resolve } from '../../lib/resolve/resolve'
-import { byWord, rewrite, newUuid, originalParagraphsIn } from './word.helpers'
+import { byWord, rewrite, newUuid, originalParagraphsIn, markReadingOf, originalAtPlace, renewedMark, controlWithOoxml } from './word.helpers'
+import type { MarkReading } from './word.types'
 import { HEADING_STYLE, URL_WITH_SCHEME, WORD_EXTENSION, LEDGER_KEY } from './word.constants'
 
 /** The target is not in the document. */
@@ -91,26 +92,57 @@ export function apply(target: Target, change: Change, meta: Meta, tracked: boole
   })
 }
 
+/** Reads the mark left under `tag` and whether its original text at the place is intact when the mark is gone. */
+export function readMark(tag: string, target: Target | undefined, tracked: boolean): Promise<MarkReading> {
+  return Word.run(function (context) {
+    return controlWithOoxml(context, tag).then(function (foundControl): MarkReading | Promise<MarkReading> {
+      if (foundControl) {
+        const found = markReadingOf(foundControl.ooxml, tag)
+        if (!found) return { present: false, original: 'unknown' }
+        const reading: MarkReading = { present: true, original: found.originalText !== undefined ? 'intact' : 'unknown', hasComment: found.hasComment }
+        if (found.proposal !== undefined) reading.proposal = found.proposal
+        if (found.originalText !== undefined) reading.originalText = found.originalText
+        return reading
+      }
+      if (tracked) return { present: false, original: 'unknown' }
+      const body = context.document.body.getOoxml()
+      return context.sync().then(function (): MarkReading {
+        return { present: false, original: originalAtPlace(body.value, target) }
+      })
+    })
+  })
+}
+
+/** Rejects the old mark inside its control and marks the new text again under the same tag, checking a real read. */
+export function updateMark(tag: string, _target: Target, change: Change, meta: Meta): Promise<void> {
+  return Word.run(function (context) {
+    return controlWithOoxml(context, tag).then(function (found) {
+      if (!found) throw new TargetNotFound('No change is marked ' + tag)
+      const before = markReadingOf(found.ooxml, tag)
+      if (!before) throw new TargetNotFound('The mark ' + tag + ' changed')
+      found.control.insertOoxml(renewedMark(found.ooxml, change, meta), 'Replace')
+      return context.sync().then(function () {
+        const after = found.control.getOoxml()
+        return context.sync().then(function () {
+          const reading = markReadingOf(after.value, tag)
+          if (!reading || reading.proposal !== (change.text || '') || reading.originalText !== before.originalText) {
+            throw new Error('Word no confirmó la nueva propuesta.')
+          }
+        })
+      })
+    })
+  })
+}
+
 /** Accepts or rejects the change left under `tag`, then removes its content control, keeping the text. */
 export function resolveChange(tag: string, action: 'accept' | 'reject'): Promise<void> {
   return Word.run(function (context) {
-    const controls = context.document.contentControls
-    context.load(controls, 'items/tag')
-    return context.sync().then(function () {
-      let control: Word.ContentControl | undefined
-      for (let i = 0; i < controls.items.length; i++) {
-        const item = controls.items[i] as Word.ContentControl
-        if (item.tag === tag) control = item
-      }
-      if (!control) throw new TargetNotFound('No change is marked ' + tag)
-      const found = control
-      const ooxml = found.getOoxml()
+    return controlWithOoxml(context, tag).then(function (found) {
+      if (!found) throw new TargetNotFound('No change is marked ' + tag)
+      found.control.insertOoxml(resolve(found.ooxml, action), 'Replace')
       return context.sync().then(function () {
-        found.insertOoxml(resolve(ooxml.value, action), 'Replace')
-        return context.sync().then(function () {
-          found.delete(true)
-          return context.sync()
-        })
+        found.control.delete(true)
+        return context.sync()
       })
     })
   })

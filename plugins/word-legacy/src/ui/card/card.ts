@@ -1,6 +1,6 @@
 // One suggestion card, as the main add-in's ResultSuggestionCard draws it.
 import { el } from '../kit/dom/dom'
-import { visualState, renderBadges, appendContent, appendNotes, footerOf, inquireRow } from './card.helpers'
+import { visualState, renderBadges, appendContent, appendNotes, footerOf, moreRow, changedBlock, editBlockOf } from './card.helpers'
 import type { CardView, CardHandlers } from './card.types'
 
 
@@ -13,9 +13,18 @@ export function renderCard(view: CardView, handlers: CardHandlers): HTMLElement 
   node.appendChild(renderBadges(item))
   appendContent(node, item, handlers)
   appendNotes(node, view)
+  const live = el('div', 'sr-only card-live', view.announcement || '')
+  live.setAttribute('role', 'status')
+  live.setAttribute('aria-live', 'polite')
+  live.setAttribute('aria-atomic', 'true')
+  node.appendChild(live)
+  const changed = changedBlock(view, handlers)
+  if (changed) node.appendChild(changed)
+  const field = editBlockOf(view, handlers)
+  if (field) node.appendChild(field)
   const footer = footerOf(view, handlers)
   if (footer) node.appendChild(footer)
-  const inquire = inquireRow(view, handlers)
-  if (inquire) node.appendChild(inquire)
+  const more = moreRow(view, handlers)
+  if (more) node.appendChild(more)
   return node
 }

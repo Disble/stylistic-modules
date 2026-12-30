@@ -1,0 +1,380 @@
+import { describe, expect, it } from 'vitest'
+import { createFlow } from './flow'
+import { done, last, setup, suggestion } from '../flowTest/flowTest.helpers'
+
+/** The conflict text the spec fixes. */
+const CONFLICT_TEXT = 'El texto cambió en el documento. No se modificó nada.'
+
+/** A mark reading as the Word port returns it. */
+interface Reading {
+  present: boolean
+  proposal?: string
+  originalText?: string
+  original: 'intact' | 'changed' | 'unknown'
+  hasComment?: boolean
+}
+
+/** The document mark state a fake Word port reads and writes. */
+function documentMark(initial: Reading) {
+  const reading: Reading = { ...initial }
+  const calls: string[] = []
+  return {
+    reading: reading,
+    calls: calls,
+    readMark: function () {
+      calls.push('readMark')
+      return Promise.resolve({ ...reading })
+    },
+    updateMark: function (tag: string, _target: unknown, change: { text?: string; comment?: string }) {
+      calls.push('updateMark ' + tag + ' ' + (change.text === undefined ? '' : change.text) + (change.comment ? ' comment' : ''))
+      reading.present = true
+      reading.proposal = change.text === undefined ? '' : change.text
+      reading.original = 'intact'
+      return Promise.resolve()
+    }
+  }
+}
+
+/** A pending marked suggestion as today's plugin stores it in the ledger. */
+function storedReview(extra: { [key: string]: unknown } = {}): string {
+  const entry: { [key: string]: unknown } = {
+    analysisId: 'a1',
+    recordedAt: '2026-01-01T00:00:00.000Z',
+    isSelection: false,
+    suggestion: suggestion('s1', 'El perro corre rápido', 'perro', 'gato'),
+    review: { kind: 'pending' },
+    tracked: false,
+    target: { paragraph: 0, text: 'perro', occurrence: 0, occurrences: 1 }
+  }
+  for (const key in extra) entry[key] = extra[key]
+  return JSON.stringify({ schemaVersion: 1, entries: [entry] })
+}
+
+describe('updating a pending suggestion', () => {
+  it('persists the checkpoint before changing the mark, then keeps the suggestion pending with the new text', async function () {
+    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
+    const doc = documentMark({ present: true, proposal: 'gato', originalText: 'perro', original: 'intact', hasComment: true })
+    const order: string[] = []
+    s.ports.readMark = doc.readMark
+    s.ports.updateMark = function (tag, _target, change) {
+      const saved = JSON.parse(s.ledger.text as string)
+      order.push('checkpoint ' + JSON.stringify(saved.entries[0].update) + ' ' + saved.entries[0].initialText + ' ' + saved.entries[0].review.kind)
+      order.push('update ' + tag + ' ' + change.text + ' ' + change.comment)
+      return doc.updateMark(tag, _target, change)
+    }
+    const flow = createFlow(s.ports)
+    await flow.analyze('general')
+    order.length = 0
+    const outcome = await flow.updateSuggestion!('s1', 'nuevo', 'author')
+    expect(outcome).toEqual({ status: 'updated' })
+    expect(order[0]).toBe('checkpoint {"from":"gato","to":"nuevo"} gato pending')
+    expect(order[1]).toBe('update stylistic:track-change:s1 nuevo [estilo]\nPorque sí')
+    const saved = JSON.parse(s.ledger.text as string).entries[0]
+    expect(saved.suggestion.suggestedText).toBe('nuevo')
+    expect(saved.initialText).toBe('gato')
+    expect(saved.origin).toBe('author')
+    expect(saved.update).toBeUndefined()
+    expect(saved.review).toEqual({ kind: 'pending' })
+    expect(saved.target).toEqual({ paragraph: 0, text: 'perro', occurrence: 0, occurrences: 1 })
+    expect(last(s).items[0]?.status).toBe('marked')
+    expect(last(s).items[0]?.suggestion.suggestedText).toBe('nuevo')
+    expect(last(s).items[0]?.initialText).toBe('gato')
+    expect(s.calls.filter(function (call) { return call.indexOf('feedback') === 0 || call.indexOf('resolveChange') === 0 })).toEqual([])
+  })
+
+  it('keeps the alternative origin when an alternative is edited later', async function () {
+    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
+    const doc = documentMark({ present: true, proposal: 'gato', originalText: 'perro', original: 'intact' })
+    s.ports.readMark = doc.readMark
+    s.ports.updateMark = doc.updateMark
+    const flow = createFlow(s.ports)
+    await flow.analyze('general')
+    await flow.updateSuggestion!('s1', 'turquesa', 'alternative')
+    expect(JSON.parse(s.ledger.text as string).entries[0].origin).toBe('alternative')
+    await flow.updateSuggestion!('s1', 'esmeralda', 'author')
+    expect(JSON.parse(s.ledger.text as string).entries[0].origin).toBe('alternative')
+    expect(JSON.parse(s.ledger.text as string).entries[0].initialText).toBe('gato')
+  })
+
+  it('removes initialText and origin when the initial proposal comes back', async function () {
+    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
+    const doc = documentMark({ present: true, proposal: 'gato', originalText: 'perro', original: 'intact' })
+    s.ports.readMark = doc.readMark
+    s.ports.updateMark = doc.updateMark
+    const flow = createFlow(s.ports)
+    await flow.analyze('general')
+    await flow.updateSuggestion!('s1', 'nuevo', 'author')
+    await flow.updateSuggestion!('s1', 'gato', 'author')
+    const saved = JSON.parse(s.ledger.text as string).entries[0]
+    expect(saved.suggestion.suggestedText).toBe('gato')
+    expect(saved.initialText).toBeUndefined()
+    expect(saved.origin).toBeUndefined()
+  })
+
+  it('reports a conflict without writing when the mark no longer has the text or original the card says', async function () {
+    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
+    const doc = documentMark({ present: true, proposal: 'gato', originalText: 'perro cambiado', original: 'intact' })
+    s.ports.readMark = doc.readMark
+    s.ports.updateMark = function () { throw new Error('must not write') }
+    const flow = createFlow(s.ports)
+    await flow.analyze('general')
+    const before = s.ledger.saved.length
+    const outcome = await flow.updateSuggestion!('s1', 'nuevo', 'author')
+    expect(outcome).toEqual({ status: 'conflict' })
+    expect(doc.calls).toEqual(['readMark'])
+    expect(s.ledger.saved.length).toBe(before)
+    expect(JSON.parse(s.ledger.text as string).entries[0].suggestion.suggestedText).toBe('gato')
+  })
+
+  it('takes the document proposal when a conflict finds a known one, and writes nothing to the document', async function () {
+    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
+    const doc = documentMark({ present: true, proposal: 'gato', originalText: 'perro', original: 'intact' })
+    s.ports.readMark = doc.readMark
+    s.ports.updateMark = doc.updateMark
+    const flow = createFlow(s.ports)
+    await flow.analyze('general')
+    await flow.updateSuggestion!('s1', 'nuevo', 'alternative')
+    doc.calls.length = 0
+    // An external edit undoes the mark to the initial proposal while the card shows "nuevo".
+    doc.reading.proposal = 'gato'
+    doc.reading.originalText = 'perro'
+    const outcome = await flow.updateSuggestion!('s1', 'otro', 'author')
+    expect(outcome).toEqual({ status: 'conflict', text: 'gato' })
+    expect(doc.calls).toEqual(['readMark'])
+    const entry = JSON.parse(s.ledger.text as string).entries[0]
+    expect(entry.suggestion.suggestedText).toBe('gato')
+    expect(entry.initialText).toBeUndefined()
+    expect(entry.origin).toBeUndefined()
+    expect(entry.update).toBeUndefined()
+    expect(last(s).items[0]?.suggestion.suggestedText).toBe('gato')
+  })
+
+  it('covers Ctrl+Z after an update: the mark proposing the previous text is a conflict', async function () {
+    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
+    const doc = documentMark({ present: true, proposal: 'gato', originalText: 'perro', original: 'intact' })
+    s.ports.readMark = doc.readMark
+    s.ports.updateMark = doc.updateMark
+    const flow = createFlow(s.ports)
+    await flow.analyze('general')
+    await flow.updateSuggestion!('s1', 'nuevo', 'author')
+    // Ctrl+Z in Word took the mark back to the initial proposal while the card still shows "nuevo".
+    doc.calls.length = 0
+    doc.reading.proposal = 'gato'
+    const outcome = await flow.updateSuggestion!('s1', 'otro', 'author')
+    expect(outcome).toEqual({ status: 'conflict', text: 'gato' })
+    expect(JSON.parse(s.ledger.text as string).entries[0].update).toBeUndefined()
+    expect(doc.calls.length).toBe(1)
+  })
+
+  it('reports a failure when the operation throws, keeps the card text and leaves no checkpoint', async function () {
+    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
+    const doc = documentMark({ present: true, proposal: 'gato', originalText: 'perro', original: 'intact' })
+    s.ports.readMark = function () {
+      return Promise.resolve({ ...doc.reading, present: doc.reading.proposal !== undefined })
+    }
+    s.ports.apply = function (target, change, meta, tracked) {
+      s.applied.push({ target, change, meta, tracked })
+      doc.reading.present = true
+      doc.reading.proposal = change.text
+      return Promise.resolve()
+    }
+    // A failed mark write: the mark is put back to "gato" before reporting the failure.
+    s.ports.updateMark = function () {
+      doc.reading.present = false
+      doc.reading.proposal = undefined
+      return Promise.reject(new Error('Word no respondió'))
+    }
+    const flow = createFlow(s.ports)
+    await flow.analyze('general')
+    const outcome = await flow.updateSuggestion!('s1', 'nuevo', 'author')
+    expect(outcome).toEqual({ status: 'failed' })
+    expect(doc.reading.proposal).toBe('gato')
+    expect(doc.reading.present).toBe(true)
+    const entry = JSON.parse(s.ledger.text as string).entries[0]
+    expect(entry.suggestion.suggestedText).toBe('gato')
+    expect(entry.update).toBeUndefined()
+    expect(last(s).items[0]?.suggestion.suggestedText).toBe('gato')
+  })
+
+  it('refuses to edit a comment-only card or a tracked card, without reading or writing', async function () {
+    const comment = setup({}, done([suggestion('c1', 'Segunda frase.', 'Segunda')]))
+    const doc = documentMark({ present: true, originalText: 'Segunda', original: 'intact' })
+    comment.ports.readMark = doc.readMark
+    comment.ports.updateMark = function () { throw new Error('must not write') }
+    const flowComment = createFlow(comment.ports)
+    await flowComment.analyze('general')
+    expect(await flowComment.updateSuggestion!('c1', 'Otra', 'author')).toEqual({ status: 'failed' })
+    expect(doc.calls).toEqual([])
+
+    const tracked = setup({ isTrackingOn: function () { return Promise.resolve(true) } }, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
+    tracked.ports.readMark = doc.readMark
+    tracked.ports.updateMark = function () { throw new Error('must not write') }
+    const flowTracked = createFlow(tracked.ports)
+    await flowTracked.analyze('general')
+    expect(await flowTracked.updateSuggestion!('s1', 'nuevo', 'author')).toEqual({ status: 'failed' })
+    expect(doc.calls).toEqual([])
+  })
+})
+
+describe('reading the mark before accepting or rejecting', () => {
+  it('refuses accept when the document no longer shows the proposal the card has, and takes a known proposal', async function () {
+    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
+    const doc = documentMark({ present: true, proposal: 'gato', originalText: 'perro', original: 'intact' })
+    s.ports.readMark = doc.readMark
+    const flow = createFlow(s.ports)
+    await flow.analyze('general')
+    await flow.updateSuggestion!('s1', 'nuevo', 'author')
+    doc.reading.proposal = 'gato'
+    doc.calls.length = 0
+    await expect(flow.resolve('s1', 'accept')).rejects.toThrow(CONFLICT_TEXT)
+    expect(doc.calls).toEqual(['readMark'])
+    expect(s.calls.some(function (call) { return call.indexOf('resolveChange') === 0 || call.indexOf('feedback') === 0 })).toBe(false)
+    expect(last(s).items[0]?.status).toBe('marked')
+    expect(last(s).items[0]?.suggestion.suggestedText).toBe('gato')
+  })
+
+  it('refuses reject when the original text under the mark changed, writing nothing', async function () {
+    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
+    const doc = documentMark({ present: true, proposal: 'gato', originalText: 'perro cambiado', original: 'intact' })
+    s.ports.readMark = doc.readMark
+    const flow = createFlow(s.ports)
+    await flow.analyze('general')
+    await expect(flow.resolve('s1', 'reject')).rejects.toThrow(CONFLICT_TEXT)
+    expect(s.calls.some(function (call) { return call.indexOf('resolveChange') === 0 || call.indexOf('feedback') === 0 })).toBe(false)
+    expect(last(s).items[0]?.status).toBe('marked')
+  })
+
+  it('refuses when the mark is gone', async function () {
+    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
+    const doc = documentMark({ present: false, original: 'intact' })
+    s.ports.readMark = doc.readMark
+    const flow = createFlow(s.ports)
+    await flow.analyze('general')
+    await expect(flow.resolve('s1', 'accept')).rejects.toThrow(CONFLICT_TEXT)
+    expect(s.calls.some(function (call) { return call.indexOf('resolveChange') === 0 })).toBe(false)
+  })
+})
+
+describe('recovery of an interrupted update', () => {
+  const tags = ['stylistic:track-change:s1']
+
+  function recovering(reading: Reading, extra: { [key: string]: unknown } = {}) {
+    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
+    s.ledger.text = storedReview({ initialText: 'gato', origin: 'author', update: { from: 'gato', to: 'nuevo' }, ...extra })
+    s.ledger.tags = tags.slice()
+    s.ports.readMark = function () { return Promise.resolve({ ...reading }) }
+    s.ports.apply = function (target, change, meta, tracked) {
+      s.applied.push({ target, change, meta, tracked })
+      return Promise.resolve()
+    }
+    const flow = createFlow(s.ports)
+    return { s, flow }
+  }
+
+  it('finish: the mark already proposes the new text', async function () {
+    const { s, flow } = recovering({ present: true, proposal: 'nuevo', originalText: 'perro', original: 'intact' })
+    expect(await flow.restore()).toBe(true)
+    expect(s.applied).toEqual([])
+    const entry = JSON.parse(s.ledger.text as string).entries[0]
+    expect(entry.suggestion.suggestedText).toBe('nuevo')
+    expect(entry.initialText).toBe('gato')
+    expect(entry.update).toBeUndefined()
+    expect(last(s).items[0]?.status).toBe('marked')
+    expect(last(s).items[0]?.suggestion.suggestedText).toBe('nuevo')
+    const saves = s.ledger.saved.length
+    expect(await flow.restore()).toBe(true)
+    expect(s.ledger.saved.length).toBe(saves)
+  })
+
+  it('undo: the mark still proposes the old text', async function () {
+    const { s, flow } = recovering({ present: true, proposal: 'gato', originalText: 'perro', original: 'intact' }, { initialText: undefined, origin: undefined })
+    expect(await flow.restore()).toBe(true)
+    expect(s.applied).toEqual([])
+    const entry = JSON.parse(s.ledger.text as string).entries[0]
+    expect(entry.suggestion.suggestedText).toBe('gato')
+    expect(entry.initialText).toBeUndefined()
+    expect(entry.update).toBeUndefined()
+    expect(last(s).items[0]?.suggestion.suggestedText).toBe('gato')
+    const saves = s.ledger.saved.length
+    expect(await flow.restore()).toBe(true)
+    expect(s.ledger.saved.length).toBe(saves)
+  })
+
+  it('put-back: the mark is missing and the original is intact at its proven place', async function () {
+    const { s, flow } = recovering({ present: false, original: 'intact' }, { initialText: undefined, origin: undefined })
+    s.ledger.tags = []
+    s.ports.apply = function (target, change, meta, tracked) {
+      s.applied.push({ target, change, meta, tracked })
+      s.ledger.tags.push(change.tag)
+      return Promise.resolve()
+    }
+    expect(await flow.restore()).toBe(true)
+    expect(s.applied.length).toBe(1)
+    expect(s.applied[0]?.change).toEqual({ kind: 'replace', text: 'gato', comment: '[estilo]\nPorque sí', tag: 'stylistic:track-change:s1' })
+    expect(s.applied[0]?.target).toEqual({ paragraph: 0, text: 'perro', occurrence: 0, occurrences: 1 })
+    const entry = JSON.parse(s.ledger.text as string).entries[0]
+    expect(entry.suggestion.suggestedText).toBe('gato')
+    expect(entry.update).toBeUndefined()
+    expect(last(s).items[0]?.status).toBe('marked')
+    expect(last(s).items[0]?.suggestion.id).toBe('s1')
+    expect(last(s).items[0]?.suggestion.suggestedText).toBe('gato')
+    const saved = s.ledger.saved.length
+    s.applied.length = 0
+    expect(await flow.restore()).toBe(true)
+    expect(s.applied).toEqual([])
+    expect(s.ledger.saved.length).toBe(saved)
+  })
+
+  it('conflict: the mark is missing and the original changed', async function () {
+    const { s, flow } = recovering({ present: false, original: 'changed' }, { initialText: undefined, origin: undefined })
+    s.ledger.tags = []
+    expect(await flow.restore()).toBe(true)
+    expect(s.applied).toEqual([])
+    expect(s.calls.some(function (c) { return c.indexOf('resolveChange') === 0 })).toBe(false)
+    const entry = JSON.parse(s.ledger.text as string).entries[0]
+    expect(entry.update).toBeUndefined()
+    expect(last(s).items[0]?.updateNotice).toBe(CONFLICT_TEXT)
+    const saves = s.ledger.saved.length
+    expect(await flow.restore()).toBe(true)
+    expect(s.ledger.saved.length).toBe(saves)
+    expect(last(s).items[0]?.updateNotice).toBeUndefined()
+  })
+
+  it('conflict: the mark is missing and the place is unknown', async function () {
+    const { s, flow } = recovering({ present: false, original: 'unknown' }, { initialText: undefined, origin: undefined })
+    s.ledger.tags = []
+    expect(await flow.restore()).toBe(true)
+    expect(s.applied).toEqual([])
+    expect(last(s).items[0]?.updateNotice).toBe(CONFLICT_TEXT)
+    expect(JSON.parse(s.ledger.text as string).entries[0].update).toBeUndefined()
+  })
+
+  it('conflict: the mark proposes something else', async function () {
+    const { s, flow } = recovering({ present: true, proposal: 'otra', originalText: 'perro', original: 'intact' })
+    expect(await flow.restore()).toBe(true)
+    expect(s.applied).toEqual([])
+    expect(s.calls.some(function (c) { return c.indexOf('resolveChange') === 0 })).toBe(false)
+    expect(JSON.parse(s.ledger.text as string).entries[0].update).toBeUndefined()
+    expect(last(s).items[0]?.updateNotice).toBe(CONFLICT_TEXT)
+    const saves = s.ledger.saved.length
+    expect(await flow.restore()).toBe(true)
+    expect(s.ledger.saved.length).toBe(saves)
+  })
+
+  it('loads a stored review written by today\'s plugin and can update it afterwards', async function () {
+    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
+    s.ledger.text = storedReview()
+    s.ledger.tags = tags.slice()
+    const doc = documentMark({ present: true, proposal: 'gato', originalText: 'perro', original: 'intact' })
+    s.ports.readMark = doc.readMark
+    s.ports.updateMark = doc.updateMark
+    const flow = createFlow(s.ports)
+    expect(await flow.restore()).toBe(true)
+    expect(s.applied).toEqual([])
+    expect(last(s).items[0]?.status).toBe('marked')
+    expect(last(s).items[0]?.initialText).toBeUndefined()
+    expect(last(s).items[0]?.origin).toBeUndefined()
+    expect(await flow.updateSuggestion!('s1', 'nuevo', 'author')).toEqual({ status: 'updated' })
+    expect(JSON.parse(s.ledger.text as string).entries[0].initialText).toBe('gato')
+  })
+})

@@ -36,7 +36,13 @@ function cardViewOf(model: ResultsModel, item: Item): CardView {
     resolutionNote: model.resolutionNotes[id],
     feedbackOpen: !!model.feedbackOpen[id],
     feedbackComment: model.feedbackComments[id] || '',
-    canInquire: model.canInquire
+    canInquire: model.canInquire,
+    canUpdate: model.canUpdate,
+    editing: !!model.editing[id],
+    editText: model.editing[id] ? (model.editing[id] as { text: string }).text : '',
+    editNote: model.editing[id] ? (model.editing[id] as { note?: string }).note : undefined,
+    updating: !!model.updating[id],
+    announcement: model.announcement && model.announcement.id === id ? model.announcement.text : undefined
   }
 }
 

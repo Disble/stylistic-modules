@@ -24,5 +24,9 @@ export const ICONS: { [name: string]: Part[] } = {
   errorCircle: [{ tag: 'path', attrs: { d: 'M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm0 10.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM10 6a.5.5 0 0 0-.5.41v4.68a.5.5 0 0 0 1 0V6.41A.5.5 0 0 0 10 6Z' }, fill: true }],
   // Fluent SearchInfoFilled
   searchInfo: [{ tag: 'path', attrs: { d: 'M13.73 14.44a6.5 6.5 0 1 1 .7-.7l3.42 3.4a.5.5 0 0 1-.63.77l-.07-.06-3.42-3.41ZM9.5 8.5A.5.5 0 0 0 9 9v3a.5.5 0 0 0 1 0V9a.5.5 0 0 0-.5-.5Zm0-1a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z' }, fill: true }],
-  selection: [{ tag: 'path', attrs: { d: 'M3.5 6h13M3.5 10h13M3.5 14h8' } }]
+  selection: [{ tag: 'path', attrs: { d: 'M3.5 6h13M3.5 10h13M3.5 14h8' } }],
+  // Fluent EditRegular
+  edit: [{ tag: 'path', attrs: { d: 'M13.25 2.5a2.5 2.5 0 0 1 3.54 3.54l-.5.5-3.54-3.54.5-.5Zm-1.2 1.2 3.54 3.54-8.5 8.5c-.2.2-.47.35-.76.4l-2.74.46a.5.5 0 0 1-.58-.58l.46-2.74c.05-.29.2-.56.4-.76l8.5-8.5ZM7.5 4.75 5 7.25l-.5 3.1 3.1-.5 6.75-6.75-3.1-3.1-6.75 6.75Z' }, fill: true }],
+  // Fluent ArrowUndoRegular
+  arrowUndo: [{ tag: 'path', attrs: { d: 'M7.5 3.5 3 8l4.5 4.5M3.5 8H12a4.5 4.5 0 0 1 0 9H8' } }]
 }

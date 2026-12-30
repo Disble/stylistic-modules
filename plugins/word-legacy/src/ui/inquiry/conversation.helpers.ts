@@ -498,7 +498,11 @@ export function createAnswer(turn: InquiryTurn, turnIndex: number, actions: Conv
     selection.choose(claim, button, number, sourcesView)
   })
   if (turn.alternatives) {
-    answer.appendChild(createAlternatives(turn.alternatives, session.card, turnIndex))
+    answer.appendChild(createAlternatives(turn.alternatives, session.card, turnIndex, {
+      initialText: actions.initialText,
+      canUse: actions.canUseAlternative,
+      onUse: actions.useAlternative
+    }))
   }
   if (sourcesView) answer.appendChild(sourcesView.node)
   return answer
