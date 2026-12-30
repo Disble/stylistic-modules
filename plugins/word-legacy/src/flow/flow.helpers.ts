@@ -1,7 +1,7 @@
 import type { LedgerEntry } from '../domain/ledger/ledger.types'
 import type { Item } from '../domain/item/item.types'
 import type { Suggestion } from '../domain/suggestion/suggestion.types'
-import { suggestionTag } from '@stylistic/core'
+import { markdownFormatting, suggestionTag } from '@stylistic/core'
 import type { ProposalOrigin } from '@stylistic/core'
 import { RESOLVED_OUTSIDE_NOTE } from '@stylistic/design'
 import type { FlowState, PublishContext } from './flow.types'
@@ -77,36 +77,43 @@ export function snapshotOf(state: FlowState, context: PublishContext): FlowState
   if (state.tracked !== undefined) copy.tracked = state.tracked
   return { ...copy, ...reviewFields(state, context) }
 }
-import { resolveSubtype } from '../domain/subtype/subtype'
 import type { MarkReading } from '../word/word.types'
 
 /** The proposal the card shows and asks the document to hold. */
 export function proposalText(suggestion: Suggestion): string {
   if (suggestion.type === 'comment-only') return ''
-  const subtype = resolveSubtype(suggestion)
-  if (subtype.kind === 'bold' || subtype.kind === 'italic') return suggestion.anchor
   return suggestion.suggestedText === undefined ? '' : suggestion.suggestedText
 }
 
-/** Whether the document mark is still the one the card shows. */
-export function markMatches(reading: MarkReading, suggestion: Suggestion): boolean {
-  if (!reading.present) return false
-  if (reading.originalText !== suggestion.anchor) return false
-  if (suggestion.type === 'comment-only') return reading.proposal === undefined
-  const subtype = resolveSubtype(suggestion)
-  if (subtype.kind === 'bold' || subtype.kind === 'italic') return reading.proposal === undefined || reading.proposal === suggestion.anchor
-  return reading.proposal === proposalText(suggestion)
+/** Whether the mark proposes the text that marking `text` produces, format changes included. */
+export function markProposes(reading: MarkReading, suggestion: Suggestion, text: string): boolean {
+  if (!reading.present || suggestion.type === 'comment-only') return false
+  const formatting = markdownFormatting(text, suggestion.anchor)
+  if (formatting !== null) return reading.proposal === undefined || reading.proposal === text
+  return reading.proposal === text
 }
 
-/** What the document proposes now when the reading still holds a text the card can show. */
-export function documentProposal(reading: MarkReading, suggestion: Suggestion): string | undefined {
-  if (!reading.present) return undefined
-  if (reading.proposal !== undefined) return reading.proposal
-  if (suggestion.type !== 'comment-only') {
-    const subtype = resolveSubtype(suggestion)
-    if ((subtype.kind === 'bold' || subtype.kind === 'italic') && reading.originalText !== undefined) return reading.originalText
+/** Whether the document mark is still the one the card shows, with the original text the card knows. */
+export function markMatches(reading: MarkReading, suggestion: Suggestion, text: string, original?: string): boolean {
+  if (!reading.present) return false
+  if (original !== undefined && reading.originalText !== original) return false
+  if (suggestion.type === 'comment-only') return reading.proposal === undefined
+  return markProposes(reading, suggestion, text)
+}
+
+/** The other proposals a card knows about, for the Ctrl+Z case: the initial one and a checkpoint's. */
+export function otherKnownProposals(entry: LedgerEntry | undefined, current: string): string[] {
+  const out: string[] = []
+  function add(text: string | undefined): void {
+    if (text !== undefined && text !== current && out.indexOf(text) < 0) out.push(text)
   }
-  return undefined
+  if (!entry) return out
+  add(entry.initialText)
+  if (entry.update) {
+    add(entry.update.from)
+    add(entry.update.to)
+  }
+  return out
 }
 
 /** Which suggestion ids still have a tagged control in the document. */

@@ -26,10 +26,10 @@ import type { Meta } from '../../lib/revise/revise.types'
 import type { AnalysisProfileId } from '../domain/hubWire/hubWire.types'
 import { splitText } from '../domain/chunker/chunker'
 import type { FlowState, Ports, Flow } from './flow.types'
-import { snapshotOf, tagOf, proposalText, resolutionProposal, presentControlIds, restoredItems, hasOpenTracked } from './flow.helpers'
+import { snapshotOf, tagOf, proposalText, resolutionProposal, otherKnownProposals, presentControlIds, restoredItems, hasOpenTracked } from './flow.helpers'
 import { POLL_INTERVAL_MS, AUTHOR, TRACKED_MESSAGE } from './flow.constants'
 import { CONFLICT_UPDATE_MESSAGE } from '../domain/updateMessages/updateMessages.constants'
-import { readAndCompare as readMarkAndCompare, conflictOf as conflictOutcome, recoverEntry, runUpdate } from './flow.update'
+import { readMarking, conflictOf as conflictOutcome, recoverEntry, runUpdate } from './flow.update'
 import type { UpdateHost } from './flow.update.types'
 
 /** Whether the pane may accept or reject this item itself. */
@@ -422,17 +422,13 @@ export function createFlow(ports: Ports): Flow {
     },
     resolve: function (suggestionId, action, comment) {
       if (state.tracked) return Promise.reject(new Error(TRACKED_MESSAGE))
-      const item = find(suggestionId)
-      if (!item || !canResolve(state, item)) return Promise.reject(new Error('Este cambio ya no se puede aceptar ni rechazar desde el panel.'))
+      const foundItem = find(suggestionId)
+      if (!foundItem || !canResolve(state, foundItem)) return Promise.reject(new Error('Este cambio ya no se puede aceptar ni rechazar desde el panel.'))
+      const item = foundItem
       const entry = ledger.filter(function (candidate) { return candidate.suggestion.id === suggestionId })[0]
       const current = proposalText(item.suggestion)
-      const initial = entry && entry.initialText !== undefined ? entry.initialText : current
       const reported = resolutionProposal(entry, item.suggestion)
-      return readMarkAndCompare(host, item).then(function (result) {
-        if (!result.match) {
-          conflictOutcome(host, item, result.reading, [current, initial])
-          return Promise.reject(new Error(CONFLICT_UPDATE_MESSAGE))
-        }
+      function proceed(): Promise<void> {
         ledger = recordResolutionRequest(ledger, suggestionId, action)
         return persist().then(function () {
           return ports.resolveChange(item.tag, action)
@@ -446,7 +442,13 @@ export function createFlow(ports: Ports): Flow {
             // Feedback never undoes a resolved change.
           })
         })
-      })
+      }
+      if (!entry || (entry.initialText === undefined && entry.update === undefined)) return proceed()
+      return readMarking(host, item).then(function (reading) {
+        const outcome = conflictOutcome(host, item, reading, otherKnownProposals(entry, current))
+        if (outcome.text !== undefined) return Promise.reject(new Error(CONFLICT_UPDATE_MESSAGE))
+        return proceed()
+      }, proceed)
     },
     updateSuggestion: function (suggestionId, text, origin) {
       const flying = updates[suggestionId]

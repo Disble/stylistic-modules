@@ -7,7 +7,8 @@ import type { Change, Target } from '../domain/target/target.types'
 import type { Meta } from '../../lib/revise/revise.types'
 import type { MarkReading } from '../word/word.types'
 import type { UpdateHost } from './flow.update.types'
-import { itemOf, proposalText, markMatches, documentProposal, tagOf } from './flow.helpers'
+import { itemOf, proposalText, markProposes, markMatches, tagOf } from './flow.helpers'
+import { resolveSubtype } from '../domain/subtype/subtype'
 import { copyEntry } from '../domain/ledger/ledger.helpers'
 import { finishUpdate, startUpdate, undoUpdate } from '../domain/ledger/ledger'
 import { buildStylisticCommentContent } from '../domain/comment/comment'
@@ -50,21 +51,26 @@ function setEntryProposal(entry: LedgerEntry, text: string, initial: string): vo
   }
 }
 
-/** Compares a mark reading with the card's current proposal. */
-export function readAndCompare(host: UpdateHost, item: Item): Promise<{ reading: MarkReading; match: boolean }> {
-  return host.ports.readMark(item.tag, item.target, !!host.state().tracked).then(function (reading) {
-    return { reading: reading, match: markMatches(reading, item.suggestion) }
-  })
+/** Reads the mark under a card without comparing it. */
+export function readMarking(host: UpdateHost, item: Item): Promise<MarkReading> {
+  return host.ports.readMark(item.tag, item.target, !!host.state().tracked)
 }
 
-/** The conflict outcome of a reading: takes the document text when it is a known proposal. */
+/** The conflict outcome of a reading: takes the known proposal the document holds when there is one. */
 export function conflictOf(host: UpdateHost, item: Item, reading: MarkReading, allowed: string[]): { status: 'conflict'; text?: string } {
   const current = proposalText(item.suggestion)
-  const found = documentProposal(reading, item.suggestion)
-  if (found === undefined || found === current || allowed.indexOf(found) < 0) return { status: 'conflict' }
+  let found: string | undefined
+  for (let i = 0; i < allowed.length; i++) {
+    const candidate = allowed[i] as string
+    if (candidate !== current && markProposes(reading, item.suggestion, candidate)) {
+      found = candidate
+      break
+    }
+  }
+  if (found === undefined) return { status: 'conflict' }
   mutateEntry(host, item.suggestion.id, function (entry) {
     const initial = entry.initialText !== undefined ? entry.initialText : proposalText(entry.suggestion)
-    setEntryProposal(entry, found, initial)
+    setEntryProposal(entry, found as string, initial)
   })
   syncCard(host, item.suggestion.id)
   host.publish()
@@ -73,10 +79,12 @@ export function conflictOf(host: UpdateHost, item: Item, reading: MarkReading, a
 }
 
 /** What the recovery decision needs to know about the current mark. */
-function recoveryFound(reading: MarkReading): { proposal?: string; original: 'intact' | 'changed' | 'unknown' } {
+function recoveryFound(reading: MarkReading, suggestion: Suggestion, checkpoint: UpdateCheckpoint): { proposal?: string; original: 'intact' | 'changed' | 'unknown' } {
   const found: { proposal?: string; original: 'intact' | 'changed' | 'unknown' } = { original: reading.original }
   if (!reading.present) return found
   if (reading.proposal !== undefined) found.proposal = reading.proposal
+  else if (markProposes(reading, suggestion, checkpoint.from)) found.proposal = checkpoint.from
+  else if (markProposes(reading, suggestion, checkpoint.to)) found.proposal = checkpoint.to
   else if (reading.originalText !== undefined) found.proposal = reading.originalText
   return found
 }
@@ -93,7 +101,7 @@ export function recoverEntry(host: UpdateHost, suggestionId: string): Promise<'f
   const tag = tagOf(suggestion)
   const state = host.state()
   return host.ports.readMark(tag, found.target, !!state.tracked).then(function (reading) {
-    const action = decideRecovery(checkpoint, recoveryFound(reading))
+    const action = decideRecovery(checkpoint, recoveryFound(reading, suggestion, checkpoint))
     if (action === 'conflict') {
       mutateEntry(host, suggestionId, function (current) { delete current.update })
       return 'conflict'
@@ -110,7 +118,11 @@ export function recoverEntry(host: UpdateHost, suggestionId: string): Promise<'f
       mutateEntry(host, suggestionId, function (current) { delete current.update })
       return 'conflict'
     }
-    const change: Change = { kind: 'replace', text: checkpoint.from, tag: tag }
+    const restored = { ...suggestion, suggestedText: checkpoint.from } as Suggestion
+    const restoredSubtype = resolveSubtype(restored)
+    const change: Change = restoredSubtype.kind === 'replace'
+      ? { kind: 'replace', text: restoredSubtype.text, tag: tag }
+      : { kind: restoredSubtype.kind === 'comment' ? 'replace' : restoredSubtype.kind, tag: tag }
     if (host.ports.settings().insertWordComments) change.comment = buildStylisticCommentContent(suggestion.category, suggestion.justification)
     const meta: Meta = { author: AUTHOR, date: host.ports.now().toISOString() }
     return host.ports.apply(found.target, change, meta, false).then(function () {
@@ -173,12 +185,17 @@ export function runUpdate(host: UpdateHost, suggestionId: string, text: string, 
   let initial = from
   for (let i = 0; i < entries.length; i++) if ((entries[i] as LedgerEntry).suggestion.id === suggestionId && (entries[i] as LedgerEntry).initialText !== undefined) initial = (entries[i] as LedgerEntry).initialText as string
   if (allowed.indexOf(initial) < 0) allowed.push(initial)
-  return readAndCompare(host, item).then(function (result) {
-    if (!result.match) return conflictOf(host, item, result.reading, allowed)
+  return readMarking(host, item).then(function (reading) {
+    const expectedOriginal = item.target && item.target.text !== undefined ? item.target.text : undefined
+    if (!markMatches(reading, item.suggestion, from, expectedOriginal)) return conflictOf(host, item, reading, allowed)
     const effective = originFor(entries, suggestionId, origin)
     return beginCheckpoint(host, suggestionId, { from: from, to: text }, effective).then(function () {
-      const change: Change = { kind: 'replace', text: text, tag: item.tag }
-      if (result.reading.hasComment) change.comment = buildStylisticCommentContent(item.suggestion.category, item.suggestion.justification)
+      const next = { ...item.suggestion, suggestedText: text } as Suggestion
+      const subtype = resolveSubtype(next)
+      const change: Change = subtype.kind === 'replace'
+        ? { kind: 'replace', text: subtype.text, tag: item.tag }
+        : { kind: subtype.kind === 'comment' ? 'replace' : subtype.kind, tag: item.tag }
+      if (reading.hasComment) change.comment = buildStylisticCommentContent(item.suggestion.category, item.suggestion.justification)
       const meta: Meta = { author: AUTHOR, date: host.ports.now().toISOString() }
       return host.ports.updateMark(item.tag, item.target as Target, change, meta).then(function () {
         finishProposal(host, suggestionId)

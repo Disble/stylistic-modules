@@ -233,25 +233,54 @@ describe('reading the mark before accepting or rejecting', () => {
     expect(last(s).items[0]?.suggestion.suggestedText).toBe('gato')
   })
 
-  it('refuses reject when the original text under the mark changed, writing nothing', async function () {
-    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
-    const doc = documentMark({ present: true, proposal: 'gato', originalText: 'perro cambiado', original: 'intact' })
-    s.ports.readMark = doc.readMark
-    const flow = createFlow(s.ports)
-    await flow.analyze('general')
-    await expect(flow.resolve('s1', 'reject')).rejects.toThrow(CONFLICT_TEXT)
-    expect(s.calls.some(function (call) { return call.indexOf('resolveChange') === 0 || call.indexOf('feedback') === 0 })).toBe(false)
-    expect(last(s).items[0]?.status).toBe('marked')
+  const partialSuggestion = suggestion('s1', 'El perro grande corre', 'perro', 'Un *gato* grande')
+  const partialTarget = { paragraph: 0, text: 'perro grande', occurrence: 0, occurrences: 1 }
+  const partialTag = 'stylistic:track-change:s1'
+
+  it('accepts and rejects unchanged suggestions without reading, even with document text different from the anchor and partial Markdown', async function () {
+    const actions: ('accept' | 'reject')[] = ['accept', 'reject']
+    for (let i = 0; i < actions.length; i++) {
+      const action = actions[i] as 'accept' | 'reject'
+      const s = setup()
+      s.ledger.text = storedReview({ suggestion: partialSuggestion, target: partialTarget })
+      s.ledger.tags = [partialTag]
+      let reads = 0
+      s.ports.readMark = function () {
+        reads++
+        return Promise.resolve({ present: false, original: 'unknown' })
+      }
+      const flow = createFlow(s.ports)
+      await flow.restore()
+      await flow.resolve('s1', action)
+      expect(reads).toBe(0)
+      expect(s.calls).toContain('resolveChange ' + partialTag + ' ' + action)
+      expect(last(s).items[0]?.status).toBe(action === 'accept' ? 'accepted' : 'rejected')
+    }
   })
 
-  it('refuses when the mark is gone', async function () {
-    const s = setup({}, done([suggestion('s1', 'El perro corre rápido', 'perro', 'gato')]))
-    const doc = documentMark({ present: false, original: 'intact' })
+  it('changes, accepts and restores a suggestion whose document text differs from the anchor and whose proposal has partial Markdown', async function () {
+    const s = setup()
+    s.ledger.text = storedReview({ suggestion: partialSuggestion, target: partialTarget })
+    s.ledger.tags = [partialTag]
+    const doc = documentMark({ present: true, proposal: 'Un *gato* grande', originalText: 'perro grande', original: 'intact' })
     s.ports.readMark = doc.readMark
+    s.ports.updateMark = doc.updateMark
     const flow = createFlow(s.ports)
-    await flow.analyze('general')
-    await expect(flow.resolve('s1', 'accept')).rejects.toThrow(CONFLICT_TEXT)
-    expect(s.calls.some(function (call) { return call.indexOf('resolveChange') === 0 })).toBe(false)
+    await flow.restore()
+    expect(await flow.updateSuggestion!('s1', 'Un *gato* veloz', 'author')).toEqual({ status: 'updated' })
+    let entry = JSON.parse(s.ledger.text as string).entries[0]
+    expect(entry.suggestion.suggestedText).toBe('Un *gato* veloz')
+    expect(entry.initialText).toBe('Un *gato* grande')
+    expect(entry.update).toBeUndefined()
+    expect(doc.calls).toContain('updateMark ' + partialTag + ' Un *gato* veloz')
+    expect(await flow.updateSuggestion!('s1', 'Un *gato* grande', 'author')).toEqual({ status: 'updated' })
+    entry = JSON.parse(s.ledger.text as string).entries[0]
+    expect(entry.suggestion.suggestedText).toBe('Un *gato* grande')
+    expect(entry.initialText).toBeUndefined()
+    expect(await flow.updateSuggestion!('s1', 'Un *gato* ligero', 'author')).toEqual({ status: 'updated' })
+    await flow.resolve('s1', 'accept')
+    expect(s.calls).toContain('resolveChange ' + partialTag + ' accept')
+    expect(last(s).items[0]?.status).toBe('accepted')
   })
 })
 

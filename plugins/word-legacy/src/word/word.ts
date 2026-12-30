@@ -125,7 +125,8 @@ export function updateMark(tag: string, _target: Target, change: Change, meta: M
         const after = found.control.getOoxml()
         return context.sync().then(function () {
           const reading = markReadingOf(after.value, tag)
-          if (!reading || reading.proposal !== (change.text || '') || reading.originalText !== before.originalText) {
+          const expectedProposal = change.kind === 'replace' ? (change.text || '') : undefined
+          if (!reading || reading.proposal !== expectedProposal || reading.originalText !== before.originalText) {
             throw new Error('Word no confirmó la nueva propuesta.')
           }
         })

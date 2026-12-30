@@ -372,7 +372,9 @@ p { margin: 0; }
 .field > * + * { margin-top: 4px; }
 .field label { font-size: var(--font-size-caption); line-height: var(--line-height-caption); font-weight: 600; }
 .field textarea, .field .textarea-compact { display: block; width: 100%; box-sizing: border-box; margin-top: 0; padding: 6px 10px; border: 1px solid var(--color-stroke); border-bottom-color: var(--color-text-muted); border-radius: var(--radius-s); background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: var(--font-size-body); line-height: var(--line-height-body); resize: vertical; }
-.field textarea:focus { border: 1px solid var(--color-stroke); border-bottom-color: var(--color-text-muted); padding: 6px 10px; }
+.field textarea:focus { border: 1px solid var(--color-stroke); border-bottom-color: var(--color-text-muted); padding: 6px 10px; outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.field textarea:focus:not(:focus-visible) { outline: 0; }
+.field textarea:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -1px; }
 .field .small { font-size: var(--font-size-caption); line-height: var(--line-height-caption); color: var(--color-text-muted); }
 .field .field-note { color: var(--color-danger-text); }
 .edit-actions { display: -ms-flexbox; display: flex; -ms-flex-wrap: wrap; flex-wrap: wrap; -ms-flex-align: center; align-items: center; margin-top: 4px; }
