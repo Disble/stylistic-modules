@@ -44,8 +44,11 @@ export function render(ctx: AppContext): void {
   clear(root)
   const app = el('div', 'app')
   const viewNode = body(ctx)
-  // Settings and results keep a fixed top part; only their own list scrolls, so the body itself does not.
-  const split = s.view === 'settings' ? ' app-body-settings' : viewNode.querySelector('.results-scroll') ? ' app-body-split' : ''
+  // Settings, results and the inquiry keep a fixed top part; only their own list scrolls, so the body does not.
+  const inquiryView = !!ctx.inquiry.open || !!viewNode.querySelector('.inquiry')
+  const split = inquiryView
+    ? ' app-body-inquiry'
+    : s.view === 'settings' ? ' app-body-settings' : viewNode.querySelector('.results-scroll') ? ' app-body-split' : ''
   const content = el('div', 'app-body' + split)
   content.appendChild(viewNode)
   app.appendChild(content)

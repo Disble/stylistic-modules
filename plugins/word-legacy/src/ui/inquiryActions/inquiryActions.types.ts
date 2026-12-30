@@ -1,3 +1,4 @@
+import type { InquiryModel, InquirySession } from '@stylistic/core'
 import type { Suggestion } from '../../domain/suggestion/suggestion.types'
 import type { InquiryPanel } from '../inquiry/inquiry.types'
 
@@ -7,6 +8,7 @@ import type { InquiryPanel } from '../inquiry/inquiry.types'
  */
 export interface InquiryEntry {
   suggestion: Suggestion
+  session: InquirySession
   panel: InquiryPanel
 }
 
@@ -14,6 +16,12 @@ export interface InquiryEntry {
 export interface InquiryState {
   /** The hub answers questions for this pane. */
   available: boolean
+  /** The hub announced progress for the questions of this pane. */
+  progress: boolean
+  /** The models the hub offers, the usual one first, when it announced any. */
+  models?: readonly InquiryModel[]
+  /** The model the hub usually uses. */
+  defaultModel?: string | null
   /** One per card asked about in the review on screen. */
   entries: InquiryEntry[]
   open: InquiryEntry | undefined

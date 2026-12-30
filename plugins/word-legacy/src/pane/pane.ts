@@ -2,9 +2,10 @@ import { createFlow } from '../flow/flow'
 import { createHub, readToken } from '@stylistic/hub-client'
 import type { Hub } from '@stylistic/hub-client'
 import { createLocalPreferences } from '../domain/preferences/preferences'
+import type { Suggestion } from '../domain/suggestion/suggestion.types'
 import { addinVersion } from '../version/version'
 import { mountApp } from '../ui/app/app'
-import { apply, documentId, documentTitle, hostInfo, isTrackingOn, listControlTags, loadLedger, preferenceStorage, readDocument, readSelection, resolveChange, reveal, saveLedger, watchSelection } from '../word/word'
+import { apply, documentId, documentTitle, hostInfo, isTrackingOn, listControlTags, loadLedger, preferenceStorage, readDocument, readInquiryDocument, readSelection, resolveChange, reveal, saveLedger, watchSelection } from '../word/word'
 
 /** Starts the pane: builds the ports from Word and the hub client, and mounts the app. */
 export function startPane(): void {
@@ -26,6 +27,20 @@ export function startPane(): void {
     canInquire: function () {
       return Promise.resolve().then(function () { return getHub().canInquire() }).catch(function () { return false })
     },
+    inquiryAvailability: function () {
+      return Promise.resolve().then(function () {
+        const current = getHub()
+        return current.inquiryAvailability ? current.inquiryAvailability() : current.canInquire().then(function (available) {
+          return { available: available === true, progress: false }
+        })
+      }).catch(function () { return { available: false, progress: false } })
+    },
+    inquiryProgress: function (progressId) {
+      return Promise.resolve().then(function () {
+        const current = getHub()
+        return current.inquiryProgress ? current.inquiryProgress(progressId) : []
+      })
+    },
     inquire: function (body) { return getHub().inquire(body) },
     preferences: function () { return getHub().preferences() },
     savePreferences: function (text) { return getHub().savePreferences(text) },
@@ -34,6 +49,13 @@ export function startPane(): void {
 
   function start(): void {
     const root = document.getElementById('app') as HTMLElement
+    const inquiries = {
+      canInquire: lazyHub.canInquire,
+      inquiryAvailability: lazyHub.inquiryAvailability,
+      inquiryProgress: lazyHub.inquiryProgress,
+      inquire: lazyHub.inquire,
+      readInquiry: function (_cardId: string, card: Suggestion) { return readInquiryDocument(card) }
+    }
     mountApp(root, {
       createFlow: function (onState) {
         return createFlow({
@@ -66,7 +88,7 @@ export function startPane(): void {
         })
       },
       hub: getHub,
-      inquiries: lazyHub,
+      inquiries: inquiries,
       prefs: prefs,
       documentTitle: documentTitle,
       watchSelection: watchSelection

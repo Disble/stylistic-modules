@@ -1,4 +1,5 @@
 import { inquiryExcerpt, InquirySession } from '@stylistic/core'
+import type { InquiryDocument, InquiryModel, InquiryStep } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
 import type { Item } from '../../domain/item/item.types'
 import type { Suggestion } from '../../domain/suggestion/suggestion.types'
@@ -18,8 +19,30 @@ export function entryOf(ctx: AppContext, item: Item, onBack: () => void): Inquir
   const entries = ctx.inquiry.entries
   for (let i = 0; i < entries.length; i++) if ((entries[i] as InquiryEntry).suggestion === item.suggestion) return entries[i] as InquiryEntry
   const suggestion = item.suggestion
-  const session = new InquirySession(suggestion, inquiryExcerpt(suggestion), function (request) { return ctx.env.inquiries.inquire(request) })
-  const entry = { suggestion: suggestion, panel: createInquiryPanel({ item: item, session: session, onBack: onBack, onLayout: ctx.render }) }
+  const host = ctx.env.inquiries as AppContext['env']['inquiries'] & {
+    readInquiry?: (cardId: string, suggestion: Suggestion) => InquiryDocument | Promise<InquiryDocument | undefined> | undefined
+    inquiryProgress?: (progressId: string) => Promise<readonly InquiryStep[]>
+  }
+  const readInquiry = host.readInquiry
+  const progressOf = host.inquiryProgress
+  const session = new InquirySession(
+    suggestion,
+    inquiryExcerpt(suggestion),
+    function (request) { return ctx.env.inquiries.inquire(request) },
+    readInquiry ? function () { return readInquiry(suggestion.id, suggestion) } : undefined,
+    {
+      progress: ctx.inquiry.progress === true,
+      models: ctx.inquiry.models as readonly InquiryModel[] | undefined,
+      defaultModel: ctx.inquiry.defaultModel,
+      ...(progressOf ? { progressOf: function (id: string) { return progressOf(id) } } : {}),
+      later: function (run: () => void, ms: number) {
+        const timer = setTimeout(run, ms)
+        return function () { clearTimeout(timer) }
+      },
+      now: function () { return new Date().getTime() }
+    }
+  )
+  const entry = { suggestion: suggestion, session: session, panel: createInquiryPanel({ item: item, session: session, onBack: onBack, onLayout: ctx.render }) }
   entries.push(entry)
   return entry
 }

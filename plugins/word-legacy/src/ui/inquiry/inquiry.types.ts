@@ -24,6 +24,8 @@ export interface ConversationActions {
   declineWeb: () => void
   /** Opens a source link outside the pane when it is http or https. */
   openOriginal: (url: string) => void
+  /** A part around the conversation changed its height. */
+  onLayout: () => void
 }
 
 /** The questions and answers so far. */

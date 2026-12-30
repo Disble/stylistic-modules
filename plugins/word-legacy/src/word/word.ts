@@ -4,10 +4,11 @@ import { paragraphs } from '../../lib/read/read'
 import type { Target, Change } from '../domain/target/target.types'
 import type { Meta } from '../../lib/revise/revise.types'
 import { occurrencesMatch } from '../domain/occurrences/occurrences'
-import { AMBIGUOUS_MESSAGE, DOCUMENT_UUID_SETTINGS_KEY, UUID_PATTERN } from '@stylistic/core'
+import { AMBIGUOUS_MESSAGE, DOCUMENT_UUID_SETTINGS_KEY, UUID_PATTERN, suggestionTag } from '@stylistic/core'
+import type { InquiryDocument } from '@stylistic/core'
 import { IDENTITY_NOT_PERSISTED_MESSAGE, IDENTITY_UNSUPPORTED_MESSAGE } from '@stylistic/design'
 import { resolve } from '../../lib/resolve/resolve'
-import { byWord, rewrite, newUuid } from './word.helpers'
+import { byWord, rewrite, newUuid, originalParagraphsIn } from './word.helpers'
 import { HEADING_STYLE, URL_WITH_SCHEME, WORD_EXTENSION, LEDGER_KEY } from './word.constants'
 
 /** The target is not in the document. */
@@ -111,6 +112,17 @@ export function resolveChange(tag: string, action: 'accept' | 'reject'): Promise
           return context.sync()
         })
       })
+    })
+  })
+}
+
+/** Reads the author's original paragraphs and a suggestion's place without changing the document. */
+export function readInquiryDocument(card: { id: string; type: 'track-change' | 'comment-only' }): Promise<InquiryDocument | undefined> {
+  const tag = suggestionTag(card.type, card.id)
+  return Word.run(function (context) {
+    const ooxml = context.document.body.getOoxml()
+    return context.sync().then(function () {
+      return originalParagraphsIn(ooxml.value, tag)
     })
   })
 }

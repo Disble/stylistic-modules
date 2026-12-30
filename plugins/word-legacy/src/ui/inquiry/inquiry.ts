@@ -1,9 +1,12 @@
 // The editorial questions about one card. The panel reads its session and changes neither the card nor the document.
 import { createButton } from '../kit/button/button'
 import { el } from '../kit/dom/dom'
+import { createSelect } from '../kit/select/select'
 import { createTextArea } from '../kit/textarea/textarea'
 import { INQUIRY_COPY, QUESTION_MAX_LENGTH } from './inquiry.constants'
-import { createConversation, createHead, createReference, openOriginalLink } from './inquiry.helpers'
+import { createConversation } from './inquiry.conversation'
+import { createHead, createReference, openOriginalLink } from './inquiry.helpers'
+import { createSendIcon } from './inquiry.icons'
 import type { InquiryPanel, InquiryPanelOptions } from './inquiry.types'
 
 /** The panel of one card: the way back, the card for reference, the conversation and the question box. */
@@ -13,14 +16,15 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
   const conversation = createConversation(session, {
     allowWeb: function () { allowWeb() },
     declineWeb: function () { declineWeb() },
-    openOriginal: openOriginalLink
+    openOriginal: openOriginalLink,
+    onLayout: options.onLayout
   })
-  const label = el('label', 'field-label', INQUIRY_COPY.question)
+  const label = el('label', 'sr-only', INQUIRY_COPY.question)
   label.setAttribute('for', 'inquiry-question')
   const box = createTextArea({
     id: 'inquiry-question',
     ariaLabel: INQUIRY_COPY.question,
-    placeholder: '',
+    placeholder: INQUIRY_COPY.question,
     rows: 2,
     maxLength: QUESTION_MAX_LENGTH,
     value: '',
@@ -28,24 +32,65 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
     onInput: function (value) {
       const failed = !!session.error
       session.edit(value)
-      if (failed) conversation.draw()
-      send.disabled = !session.canSend
+      if (failed) draw()
+      else send.disabled = !session.canSend
     }
   })
-  const send = createButton({ label: INQUIRY_COPY.send, variant: 'primary', onClick: ask })
+  const send = createButton({
+    ariaLabel: INQUIRY_COPY.send,
+    variant: 'primary',
+    iconOnly: true,
+    icon: createSendIcon(),
+    onClick: ask
+  })
+
+  /** The model selector, drawn only when the hub announced models. */
+  let select: HTMLSelectElement | undefined
+  if (session.modelOptions.length > 0) {
+    const choices: { value: string; label: string }[] = []
+    let initial = ''
+    for (let i = 0; i < session.modelOptions.length; i++) {
+      const model = session.modelOptions[i]
+      if (!model) continue
+      if (i === 0) initial = model.id
+      choices.push({
+        value: model.id,
+        label: model.name + (model.isDefault ? INQUIRY_COPY.modelDefault : '')
+      })
+    }
+    select = createSelect({
+      ariaLabel: INQUIRY_COPY.model,
+      choices: choices,
+      value: session.selectedModel !== undefined ? session.selectedModel : initial,
+      onChange: function (value) {
+        let isDefault = false
+        for (let i = 0; i < session.modelOptions.length; i++) {
+          const model = session.modelOptions[i]
+          if (model && model.id === value && model.isDefault) isDefault = true
+        }
+        if (isDefault) session.chooseModel(undefined)
+        else session.chooseModel(value)
+      }
+    })
+  }
 
   /** While a question is on its way the conversation shows it and the box is empty; a failure gives it back. */
   function draw(): void {
     conversation.draw()
-    box.value = session.pending && !session.pendingWeb ? '' : session.draft
-    box.readOnly = session.pending
-    send.disabled = !session.canSend
+    const next = session.pending && !session.pendingWeb ? '' : session.draft
+    if (box.value !== next) box.value = next
+    if (box.readOnly !== session.pending) box.readOnly = session.pending
+    if (send.disabled === session.canSend) send.disabled = !session.canSend
+    if (select) {
+      const desired = session.selectedModel !== undefined ? session.selectedModel : (session.modelOptions[0] ? session.modelOptions[0].id : '')
+      if (select.value !== desired) select.value = desired
+    }
   }
 
   function ask(): void {
     const sent = session.send()
     if (!sent) return
-    if (session.turns.length === 0) reference.collapse()
+    reference.collapse()
     draw()
     options.onLayout()
     conversation.showLatest()
@@ -62,6 +107,7 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
   function allowWeb(): void {
     const sent = session.allowWeb()
     if (!sent) return
+    reference.collapse()
     draw()
     options.onLayout()
     conversation.showLatest()
@@ -88,21 +134,26 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
     ask()
   })
 
-  const composer = el('div', 'inquiry-composer')
+  const row = el('div', 'compose-row')
+  if (select) row.appendChild(select)
+  row.appendChild(send)
+  const composer = el('div', 'composer inquiry-composer')
   composer.appendChild(label)
   composer.appendChild(box)
-  composer.appendChild(send)
-  const node = el('section', 'inquiry')
+  composer.appendChild(row)
+  const node = el('section', 'inquiry consult')
   node.setAttribute('aria-label', INQUIRY_COPY.title)
   node.appendChild(createHead(options.onBack))
   node.appendChild(reference.node)
   node.appendChild(conversation.node)
   node.appendChild(composer)
   draw()
+  session.subscribe(function () { draw() })
 
   return {
     node: node,
     shown: function () {
+      draw()
       conversation.showLatest()
       box.focus()
     }

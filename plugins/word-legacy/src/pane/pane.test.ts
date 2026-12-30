@@ -12,6 +12,7 @@ vi.mock('../word/word', function () {
   return {
     apply: vi.fn(), documentId: vi.fn(), documentTitle: vi.fn(), hostInfo: vi.fn(), isTrackingOn: vi.fn(), readDocument: vi.fn(), readSelection: vi.fn(),
     resolveChange: vi.fn(), reveal: vi.fn(), saveLedger: vi.fn(function () { return Promise.resolve() }), watchSelection: vi.fn(),
+    readInquiryDocument: vi.fn(function () { return Promise.resolve({ paragraphs: ['Anterior.', '', 'The blue boat.', '', 'Siguiente.'], place: { paragraph: 2, from: 4, to: 8 } }) }),
     listControlTags: function () { return Promise.resolve(['stylistic:track-change:card1']) },
     loadLedger: function () { return Promise.resolve(JSON.stringify(ledger)) },
     preferenceStorage: function () { return { get: function () { return undefined }, set: function () {} } }
@@ -63,6 +64,7 @@ function inquiryLines(): string[] {
 beforeEach(function () {
   requests.length = 0
   availability.status = 200
+  availability.body = '{"available":true}'
   vi.stubGlobal('XMLHttpRequest', FakeXhr)
 })
 
@@ -98,11 +100,29 @@ describe('the pane opened from the hub', () => {
           body: {
             question: 'Why?',
             card: { id: 'card1', type: 'track-change', category: 'Style', severity: 'low', context: 'The blue boat.', anchor: 'blue', suggestedText: 'green', justification: 'Check it.' },
-            surrounding: { before: 'The ', after: ' boat.' }
+            surrounding: { before: 'Anterior.\n\n\n\nThe ', after: ' boat.\n\n\n\nSiguiente.' }
           }
         })
+        expect(word.readInquiryDocument).toHaveBeenCalledWith({ id: 'card1', context: 'The blue boat.', anchor: 'blue', suggestedText: 'green', justification: 'Check it.', category: 'Style', severity: 'low', type: 'track-change' })
         const untouched = [word.readDocument, word.readSelection, word.apply, word.resolveChange, word.reveal, word.saveLedger]
         for (let i = 0; i < untouched.length; i++) expect(untouched[i]).not.toHaveBeenCalled()
+      })
+    })
+  })
+
+  it('sends a new progressId per question when the hub announces progress', () => {
+    availability.body = JSON.stringify({ available: true, progress: true, models: [{ id: 'a/one', name: 'Uno' }], defaultModel: 'a/one' })
+    return openPane('secret').then(function (app) {
+      ;(app.querySelector('.card-inquire .btn') as HTMLElement).click()
+      const box = app.querySelector('.inquiry textarea') as HTMLTextAreaElement
+      box.value = 'Why?'
+      box.dispatchEvent(new Event('input'))
+      ;(app.querySelector('.inquiry-composer .btn-primary') as HTMLElement).click()
+      return pause().then(function () {
+        const posts = requests.filter(function (request) { return request.line === 'POST /inquiries' })
+        expect(posts).toHaveLength(1)
+        expect((posts[0]?.body as { progressId?: string }).progressId).toMatch(/^[A-Za-z0-9-]{16,64}$/)
+        expect((posts[0]?.body as { model?: string }).model).toBeUndefined()
       })
     })
   })

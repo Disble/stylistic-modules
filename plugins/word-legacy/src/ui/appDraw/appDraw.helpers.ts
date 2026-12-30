@@ -46,12 +46,12 @@ export function showsInquiry(ctx: AppContext): boolean {
 
 /** A card's questions: the conversation gets the height the rest leaves; on a very short pane the body scrolls. */
 export function fitInquiry(content: HTMLElement, height: number): void {
-  const log = content.querySelector('.inquiry-log') as HTMLElement | null
-  if (!log) return
-  const parts = (log.parentNode as HTMLElement).children
-  let taken = 20
-  for (let i = 0; i < parts.length; i++) if (parts[i] !== log) taken += Math.ceil((parts[i] as HTMLElement).getBoundingClientRect().height)
-  log.style.height = Math.max(0, height - taken) + 'px'
+  const body = content.querySelector('.consult-body') as HTMLElement | null
+  if (!body) return
+  const parts = (body.parentNode as HTMLElement).children
+  let taken = 0
+  for (let i = 0; i < parts.length; i++) if (parts[i] !== body) taken += Math.ceil((parts[i] as HTMLElement).getBoundingClientRect().height)
+  body.style.height = Math.max(0, height - taken) + 'px'
 }
 
 /** The settings body, under its fixed header, gets the height that is left. */

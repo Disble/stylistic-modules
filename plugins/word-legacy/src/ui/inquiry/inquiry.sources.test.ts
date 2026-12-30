@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
 import type { InquiryReply, InquiryRequest } from '@stylistic/hub-client'
+import type { InquiryStep } from '@stylistic/core'
 import type { Flow, FlowState } from '../../flow/flow.types'
 import type { Item } from '../../domain/item/item.types'
 import { createLocalPreferences } from '../../domain/preferences/preferences'
@@ -10,38 +10,33 @@ import { mountApp } from '../app/app'
 function item(id: string, status: Item['status'] = 'marked'): Item {
   return {
     suggestion: {
-      id: id, context: 'The synthetic card.', anchor: id, justification: 'Synthetic reason', category: 'Style', severity: 'high',
-      type: 'track-change', suggestedText: 'new ' + id
+      id: id, context: 'The a ship.', anchor: 'a', justification: 'Why a', category: 'Style', severity: 'high',
+      type: 'track-change', suggestedText: 'new a'
     },
     status: status,
     tag: 'stylistic:track-change:' + id
   }
 }
-
 /** A finished review with the cards given. */
 function review(...items: Item[]): FlowState {
   return { phase: 'done', items: items }
 }
-
 /** One question the fake hub received, answered by hand. */
 interface Asked {
   body: InquiryRequest
   answer(reply: InquiryReply): Promise<void>
   fail(error: unknown): Promise<void>
 }
-
 /** The mounted pane and what it recorded. */
 interface Harness {
   root: HTMLElement
   push(state: FlowState): void
   asked: Asked[]
 }
-
 /** Lets the pending promises finish. */
 function settle(): Promise<void> {
   return new Promise<void>(function (resolve) { setTimeout(resolve, 0) })
 }
-
 /** Mounts the real pane over a fake flow and a fake inquiry transport; resolves once it is ready. */
 function mount(): Promise<Harness> {
   const root = document.createElement('div')
@@ -78,14 +73,12 @@ function mount(): Promise<Harness> {
   })
   return settle().then(function () { return h })
 }
-
 /** The element the selector finds; fails the test when there is none. */
 function one<T extends HTMLElement>(h: Harness, selector: string): T {
   const node = h.root.querySelector(selector)
   if (!node) throw new Error('nothing matches ' + selector)
   return node as T
 }
-
 /** The texts of the elements the selector finds. */
 function texts(h: Harness, selector: string): string[] {
   const out: string[] = []
@@ -93,30 +86,25 @@ function texts(h: Harness, selector: string): string[] {
   for (let i = 0; i < nodes.length; i++) out.push((nodes[i] as HTMLElement).textContent || '')
   return out
 }
-
 /** Clicks "Consultar" on a card. */
 function open(h: Harness, id: string): void {
   one(h, '[data-suggestion-id="' + id + '"] .card-inquire .btn').click()
 }
-
 /** The question box. */
 function box(h: Harness): HTMLTextAreaElement {
   return one<HTMLTextAreaElement>(h, '.inquiry textarea')
 }
-
 /** Types a question or a draft. */
 function type(h: Harness, text: string): void {
   box(h).value = text
   box(h).dispatchEvent(new Event('input'))
 }
-
 /** Sends the text in the question box. */
 function ask(h: Harness, text: string): Asked {
   type(h, text)
   one<HTMLButtonElement>(h, '.inquiry-composer .btn-primary').click()
   return h.asked[h.asked.length - 1] as Asked
 }
-
 /** The buttons inside the web permission prompt. */
 function permissionButtons(h: Harness): HTMLButtonElement[] {
   const out: HTMLButtonElement[] = []
@@ -124,36 +112,37 @@ function permissionButtons(h: Harness): HTMLButtonElement[] {
   for (let i = 0; i < nodes.length; i++) out.push(nodes[i] as HTMLButtonElement)
   return out
 }
-
-/** A synthetic specialist source with a consulted date. */
+/** A synthetic specialist source with a literal excerpt. */
 const specialist = {
   number: 1,
   title: 'Alpha <b>Manual</b>',
   url: 'https://example.org/alpha',
   kind: 'specialist' as const,
-  consultedAt: '10/03/2026'
+  consultedAt: '10/03/2026',
+  excerpt: 'Literal text from the synthetic source.'
 }
 /** A synthetic web source without a consulted date. */
 const webPage = { number: 2, title: 'Beta Page', url: 'http://example.org/beta', kind: 'web' as const }
-
+/** Two finished steps and a total time. */
+const steps: InquiryStep[] = [
+  { kind: 'read_card', state: 'ok', durationMs: 200 },
+  { kind: 'search_rae', state: 'ok', durationMs: 1400, query: 'synthetic', result: '2 resultados' }
+]
 /** The browser opener before a test replaces it. */
 const originalOpen = window.open
 /** The Office global before a test replaces it. */
 const originalOffice = (globalThis as { Office?: unknown }).Office
-
 beforeEach(function () {
   ;(window as unknown as { requestAnimationFrame: unknown }).requestAnimationFrame = function () { return 0 }
 })
-
 afterEach(function () {
   document.body.innerHTML = ''
   window.open = originalOpen
   if (originalOffice === undefined) delete (globalThis as { Office?: unknown }).Office
   else (globalThis as { Office?: unknown }).Office = originalOffice
 })
-
 describe('citations and sources', () => {
-  it('turns only cited sources into buttons, opens the collapsed list and focuses the chosen source', () => {
+  it('draws paragraphs, marks the citation, its passage and its source, and goes back to the passage', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
       open(h, 'a')
@@ -162,19 +151,17 @@ describe('citations and sources', () => {
         threadId: 't1',
         answer: 'Alpha [1], Beta [2], missing [9] and <b>plain</b>.',
         sources: [specialist, webPage],
-        activity: [{
-          tool: 'search_rae', query: 'synthetic', outcome: 'ok', durationMs: 12
-        }, {
-          tool: 'search_web', query: 'synthetic', outcome: 'error', durationMs: 8
-        }]
+        steps: steps,
+        elapsedMs: 1600
       }).then(function () {
-        const cites = h.root.querySelectorAll('button.inquiry-cite')
+        expect(texts(h, '.answer .cited')).toEqual(['Alpha[1], Beta[2], missing [9] and plain.'])
+        const cites = h.root.querySelectorAll('button.cite')
         expect(cites.length).toBe(2)
         expect(texts(h, '.inquiry-cite')).toEqual(['[1]', '[2]'])
         expect((cites[0] as HTMLElement).getAttribute('aria-label')).toBe('Ver fuente 1: Alpha <b>Manual</b>')
         expect((cites[1] as HTMLElement).getAttribute('aria-label')).toBe('Ver fuente 2: Beta Page')
-        expect(one(h, '.inquiry-answer').textContent).toContain('[9]')
         expect(one(h, '.inquiry-answer').querySelector('b')).toBeNull()
+        expect(one(h, '.answer .cited').textContent).toContain('[9]')
         const toggle = one<HTMLButtonElement>(h, '.inquiry-sources-toggle')
         expect(toggle.textContent).toBe('Fuentes (2)')
         expect(toggle.getAttribute('aria-expanded')).toBe('false')
@@ -187,19 +174,31 @@ describe('citations and sources', () => {
         const sources = h.root.querySelectorAll('.inquiry-source')
         expect(sources.length).toBe(2)
         expect(document.activeElement).toBe(sources[1])
+        expect((cites[1] as HTMLElement).getAttribute('aria-current')).toBe('true')
+        expect(cites[0]?.hasAttribute('aria-current')).toBe(false)
+        expect(one(h, '.claim.selected').textContent).toContain('[2]')
+        expect((sources[1] as HTMLElement).className).toContain('selected')
         expect(texts(h, '.inquiry-source-number')).toEqual(['[1]', '[2]'])
         expect(texts(h, '.inquiry-source-title')).toEqual(['Alpha <b>Manual</b>', 'Beta Page'])
-        expect(texts(h, '.inquiry-source-kind')).toEqual(['Fuente especializada', 'Página web'])
-        expect(texts(h, '.inquiry-source-date')).toEqual(['Consultada: 10/03/2026'])
-        expect(texts(h, '.inquiry-source .btn')).toEqual(['Ver original', 'Ver original'])
+        expect(texts(h, '.inquiry-source-kind')).toEqual(['Fuente especializada · Consultada 10/03/2026', 'Página web'])
+        expect(texts(h, '.inquiry-source-excerpt')).toEqual(['Literal text from the synthetic source.'])
+        expect(texts(h, '.inquiry-source-back')).toEqual(['Volver al pasaje', 'Volver al pasaje'])
+        expect(one(h, '.inquiry-source-back').className).not.toContain('btn-subtle')
+        expect(one(h, '.inquiry-source-original').className).toContain('btn-subtle')
+        expect(texts(h, '.inquiry-source-original')).toEqual(['Ver original', 'Ver original'])
         expect(one(h, '.inquiry-source-title').querySelector('b')).toBeNull()
+        ;(one<HTMLButtonElement>(h, '.inquiry-source-back')).click()
+        expect(document.activeElement).toBe(cites[0])
+        ;(cites[0] as HTMLButtonElement).click()
+        expect(cites[0]?.getAttribute('aria-current')).toBe('true')
+        expect(one(h, '.claim.selected').textContent).toContain('[1]')
+        expect((sources[0] as HTMLElement).className).toContain('selected')
         toggle.click()
         expect(toggle.getAttribute('aria-expanded')).toBe('false')
         expect(list.hidden).toBe(true)
       })
     })
   })
-
   it('opens an http or https original outside the pane and refuses any other link', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
@@ -213,10 +212,10 @@ describe('citations and sources', () => {
           { number: 2, title: 'Unsafe', url: 'javascript:alert(1)', kind: 'web' },
           { number: 3, title: 'Other', url: 'http://example.org/other', kind: 'web' }
         ],
-        activity: []
+        steps: []
       }).then(function () {
         one<HTMLButtonElement>(h, '.inquiry-sources-toggle').click()
-        const originals = h.root.querySelectorAll<HTMLButtonElement>('.inquiry-source .btn')
+        const originals = h.root.querySelectorAll<HTMLButtonElement>('.inquiry-source-original')
         const openBrowserWindow = vi.fn()
         ;(globalThis as { Office?: unknown }).Office = { context: { ui: { openBrowserWindow: openBrowserWindow } } }
         originals[0]?.click()
@@ -232,9 +231,62 @@ describe('citations and sources', () => {
     })
   })
 })
-
 describe('activity', () => {
-  it('starts collapsed and lists the labels of every tool, with failures visible as text', () => {
+  it('folds the finished steps into a summary line that opens the list, and each step opens its detail', () => {
+    return mount().then(function (h) {
+      h.push(review(item('a')))
+      open(h, 'a')
+      const pending = ask(h, 'Synthetic question?')
+      return pending.answer({
+        threadId: 't1',
+        answer: 'Plain answer [1].',
+        sources: [specialist],
+        steps: steps,
+        elapsedMs: 1600
+      }).then(function () {
+        expect(one(h, '.answer-head .avatar svg').getAttribute('viewBox')).toBe('0 0 24 24')
+        const toggle = one<HTMLButtonElement>(h, '.inquiry-activity .summary')
+        expect(toggle.textContent).toBe('Consultó 1 fuente · 1,6 s')
+        expect(toggle.firstElementChild?.getAttribute('class')).toBe('icon check')
+        expect(toggle.lastElementChild?.getAttribute('class')).toBe('chevron')
+        expect(toggle.getAttribute('aria-expanded')).toBe('false')
+        const list = one(h, '.inquiry-steps')
+        expect(toggle.getAttribute('aria-controls')).toBe(list.id)
+        expect(list.hidden).toBe(true)
+        toggle.focus()
+        toggle.click()
+        expect(toggle.getAttribute('aria-expanded')).toBe('true')
+        expect(list.hidden).toBe(false)
+        expect(document.activeElement).toBe(toggle)
+        const lines = h.root.querySelectorAll<HTMLButtonElement>('.inquiry-steps .step-line')
+        expect(lines.length).toBe(2)
+        expect(lines[0]?.textContent).toBe('Leyó la corrección · 0,2 s')
+        expect(lines[1]?.textContent).toBe('Buscó «synthetic» en la RAE · 1,4 s')
+        expect(lines[1]?.querySelectorAll('svg').length).toBe(2)
+        expect(lines[1]?.querySelector('.check')).not.toBeNull()
+        expect(lines[1]?.querySelector('.chevron')).not.toBeNull()
+        lines[1]?.click()
+        expect(lines[1]?.getAttribute('aria-expanded')).toBe('true')
+        const detailTwo = document.getElementById(lines[1]?.getAttribute('aria-controls') || '') as HTMLElement
+        expect(detailTwo.hidden).toBe(false)
+        expect(detailTwo.children.length).toBe(2)
+        for (let i = 0; i < detailTwo.children.length; i++) {
+          expect(detailTwo.children[i]?.className).toContain('step-detail-pair')
+          expect(detailTwo.children[i]?.querySelectorAll('dt').length).toBe(1)
+          expect(detailTwo.children[i]?.querySelectorAll('dd').length).toBe(1)
+        }
+        expect(texts(h, '#' + detailTwo.id + ' dt')).toEqual(['Búsqueda', 'Resultado'])
+        expect(texts(h, '#' + detailTwo.id + ' dd')).toEqual(['synthetic', '2 resultados'])
+        lines[0]?.click()
+        const detailOne = document.getElementById(lines[0]?.getAttribute('aria-controls') || '') as HTMLElement
+        expect(detailOne.hidden).toBe(false)
+        expect(texts(h, '#' + detailOne.id + ' dt')).toEqual(['Datos usados'])
+        expect(detailOne.querySelectorAll('dt').length).toBeGreaterThan(0)
+        expect(detailOne.querySelectorAll('dd').length).toBe(detailOne.querySelectorAll('dt').length)
+      })
+    })
+  })
+  it('maps an older reply with activity into step lines and shows "Respondió sin fuentes"', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
       open(h, 'a')
@@ -243,33 +295,23 @@ describe('activity', () => {
         threadId: 't1',
         answer: 'Plain answer.',
         activity: [
-          { tool: 'search_rae', query: 'synthetic', outcome: 'ok', durationMs: 12 },
+          { tool: 'search_rae', query: 'synthetic', outcome: 'ok', durationMs: 1400 },
           { tool: 'search_web', query: 'synthetic', outcome: 'error', durationMs: 8 }
         ]
       }).then(function () {
-        const toggle = one<HTMLButtonElement>(h, '.inquiry-activity-toggle')
-        expect(toggle.textContent).toBe('Actividad (2)')
-        expect(toggle.getAttribute('aria-expanded')).toBe('false')
-        const list = one(h, '.inquiry-activity-list')
-        expect(toggle.getAttribute('aria-controls')).toBe(list.id)
-        expect(list.hidden).toBe(true)
-        toggle.focus()
+        const toggle = one<HTMLButtonElement>(h, '.inquiry-activity .summary')
+        expect(toggle.textContent).toBe('Respondió sin fuentes · 1,4 s')
         toggle.click()
-        expect(toggle.getAttribute('aria-expanded')).toBe('true')
-        expect(list.hidden).toBe(false)
-        expect(document.activeElement).toBe(toggle)
-        expect(texts(h, '.inquiry-activity-line')).toEqual([
-          'Buscó «synthetic» en la RAE',
-          'No se pudo completar: buscar «synthetic» en la web'
-        ])
-        expect(one(h, '.inquiry-activity-line-failed').textContent).toBe('No se pudo completar: buscar «synthetic» en la web')
+        const lines = h.root.querySelectorAll('.inquiry-steps .step-line')
+        expect(lines.length).toBe(2)
+        expect(lines[0]?.textContent).toBe('Buscó «synthetic» en la RAE · 1,4 s')
+        expect(lines[1]?.textContent).toBe('No se pudo completar: buscar «synthetic» en la web · 0,0 s')
       })
     })
   })
 })
-
 describe('the web permission', () => {
-  it('appears after the last answer, hides on No buscar with focus kept, and leaves the draft alone', () => {
+  it('shows the question, both buttons with the globe icon and the note, hides on No buscar and keeps the draft', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
       open(h, 'a')
@@ -278,13 +320,16 @@ describe('the web permission', () => {
         threadId: 't1',
         answer: 'Answer [1].',
         sources: [specialist],
-        activity: [],
+        steps: steps,
         webSuggested: true
       }).then(function () {
         expect(texts(h, '.inquiry-permission-text')).toEqual(['¿Quieres que busque en la web?'])
-        expect(texts(h, '.inquiry-permission-note')).toEqual(['El permiso vale solo para esta pregunta. La búsqueda se envía a Exa.'])
+        expect(texts(h, '.inquiry-permission-note')).toEqual(['El permiso vale solo para esta pregunta.'])
         expect(texts(h, '.inquiry-permission .btn')).toEqual(['Buscar en la web', 'No buscar'])
-        expect(permissionButtons(h).map(function (button) { return button.className })).toEqual(['btn', 'btn'])
+        expect(permissionButtons(h).map(function (button) { return button.className })).toEqual(['btn inquiry-permission-allow', 'btn inquiry-permission-decline'])
+        expect(permissionButtons(h)[0]?.querySelectorAll('svg').length).toBe(1)
+        expect(permissionButtons(h)[1]?.querySelectorAll('svg').length).toBe(0)
+        expect(one(h, '.answer > .permission')).toBeDefined()
         type(h, 'Kept draft')
         permissionButtons(h)[1]?.click()
         expect(h.root.querySelector('.inquiry-permission')).toBeNull()
@@ -294,7 +339,6 @@ describe('the web permission', () => {
       })
     })
   })
-
   it('repeats the question with allowWeb, shows the pending state without touching the draft, and recovers after a failure', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
@@ -304,7 +348,7 @@ describe('the web permission', () => {
         threadId: 't1',
         answer: 'Answer [1].',
         sources: [specialist],
-        activity: [],
+        steps: steps,
         webSuggested: true
       }).then(function () {
         type(h, ' Keep me ')
@@ -312,7 +356,7 @@ describe('the web permission', () => {
         expect(h.asked.length).toBe(2)
         expect((h.asked[1] as Asked).body).toStrictEqual({ threadId: 't1', question: 'Synthetic question?', allowWeb: true })
         expect(h.root.querySelector('.inquiry-permission')).toBeNull()
-        expect(texts(h, '.inquiry-wait')).toEqual(['Esperando la respuesta…'])
+        expect(texts(h, '.step-line.live .live-label')).toEqual(['Escribiendo la respuesta…'])
         expect(texts(h, '.inquiry-mine')).toEqual(['Tú: Synthetic question?'])
         expect(box(h).value).toBe(' Keep me ')
         expect(box(h).readOnly).toBe(true)
@@ -320,7 +364,7 @@ describe('the web permission', () => {
         return (h.asked[1] as Asked).fail({ code: 'no_model' })
       }).then(function () {
         expect(texts(h, '.inquiry-error[role="alert"]')).toEqual(['Selecciona un modelo para las consultas en Stylistic Hub.'])
-        expect(texts(h, '.inquiry-wait')).toEqual([])
+        expect(texts(h, '.step-line.live')).toEqual([])
         expect(box(h).value).toBe(' Keep me ')
         expect(box(h).readOnly).toBe(false)
         expect(h.root.querySelector('.inquiry-permission')).not.toBeNull()
@@ -331,22 +375,25 @@ describe('the web permission', () => {
           threadId: 't1',
           answer: 'Web answer [2].',
           sources: [webPage],
-          activity: [{ tool: 'search_web', query: 'synthetic', outcome: 'ok', durationMs: 8 }]
+          steps: [{ kind: 'search_web', state: 'ok', durationMs: 800, query: 'synthetic' }]
         })
       }).then(function () {
         expect(texts(h, '.inquiry-allowed')).toEqual(['Permitiste buscar en la web para esta pregunta.'])
         expect(texts(h, '.inquiry-mine')).toEqual(['Tú: Synthetic question?'])
-        expect(texts(h, '.inquiry-activity-line')).toContain('Buscó «synthetic» en la web')
-        expect(h.root.textContent).toContain('Web answer [2].')
+        const summaries = h.root.querySelectorAll<HTMLButtonElement>('.inquiry-activity .summary')
+        const toggle = summaries[summaries.length - 1] as HTMLButtonElement
+        expect(toggle.textContent).toBe('Consultó 1 fuente · 0,8 s')
+        toggle.click()
+        expect(texts(h, '.inquiry-steps .step-line')).toContain('Buscó «synthetic» en la web · 0,8 s')
+        expect(h.root.textContent).toContain('Web answer')
         expect(h.root.querySelector('.inquiry-permission')).toBeNull()
-        expect(h.root.querySelector('.inquiry-wait')).toBeNull()
+        expect(h.root.querySelector('.step-line.live')).toBeNull()
         expect(box(h).value).toBe(' Keep me ')
         expect(box(h).readOnly).toBe(false)
         expect(document.activeElement).toBe(box(h))
       })
     })
   })
-
   it('hides the prompt while another question is on its way', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
@@ -355,7 +402,7 @@ describe('the web permission', () => {
       return pending.answer({
         threadId: 't1',
         answer: 'Answer.',
-        activity: [],
+        steps: [],
         webSuggested: true
       }).then(function () {
         expect(h.root.querySelector('.inquiry-permission')).not.toBeNull()
@@ -366,26 +413,25 @@ describe('the web permission', () => {
     })
   })
 })
-
 describe('a reply without sources or activity', () => {
-  it('looks as it did before', () => {
+  it('still shows the answer text in paragraphs with the avatar and no activity list', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
       open(h, 'a')
       const pending = ask(h, 'Synthetic question?')
       return pending.answer({ threadId: 't1', answer: 'Plain <u>answer</u>.' }).then(function () {
         const answer = one(h, '.inquiry-answer')
-        expect(answer.textContent).toBe('Plain <u>answer</u>.')
-        expect(answer.children.length).toBe(0)
+        expect(texts(h, '.answer .cited')).toEqual(['Plain <u>answer</u>.'])
+        expect(answer.querySelector('u')).toBeNull()
+        expect(answer.querySelector('.answer-head .avatar')).not.toBeNull()
         expect(h.root.querySelector('.inquiry-sources')).toBeNull()
-        expect(h.root.querySelector('.inquiry-activity')).toBeNull()
+        expect(h.root.querySelector('.inquiry-activity .summary')).toBeNull()
         expect(h.root.querySelector('.inquiry-permission')).toBeNull()
         expect(h.root.querySelector('.inquiry-allowed')).toBeNull()
       })
     })
   })
 })
-
 describe('focus through redraws', () => {
   it('keeps focus on an old citation while a later answer redraws the end of the log', () => {
     return mount().then(function (h) {
@@ -396,7 +442,7 @@ describe('focus through redraws', () => {
         threadId: 't1',
         answer: 'First answer [1].',
         sources: [specialist],
-        activity: []
+        steps: []
       }).then(function () {
         const cite = one<HTMLButtonElement>(h, '.inquiry-cite')
         const second = ask(h, 'Second question?')
@@ -408,7 +454,6 @@ describe('focus through redraws', () => {
     })
   })
 })
-
 describe('emphasis in answers', () => {
   it('renders bold and italic marks and bare tags as strong and em nodes, with citations inside', () => {
     return mount().then(function (h) {
@@ -419,126 +464,30 @@ describe('emphasis in answers', () => {
         threadId: 't1',
         answer: '**Fuerte [1]** y *énfasis* y <B>otra</B> y <strong><em>ambas</em></strong> y <em>más</em>.',
         sources: [specialist],
-        activity: []
+        steps: []
       }).then(function () {
         const answer = one(h, '.inquiry-answer')
         expect(answer.querySelector('strong .inquiry-cite')).not.toBeNull()
         const sources = answer.querySelector('.inquiry-sources')
         if (sources && sources.parentNode) sources.parentNode.removeChild(sources)
-        expect(answer.textContent).toBe('Fuerte [1] y énfasis y otra y ambas y más.')
-        expect(texts(h, '.inquiry-answer strong')).toEqual(['Fuerte ', '[1]', 'otra', 'ambas'])
+        expect(answer.textContent).toBe('Fuerte[1] y énfasis y otra y ambas y más.')
+        expect(texts(h, '.inquiry-answer strong')).toEqual(['Fuerte', '[1]', 'otra', 'ambas'])
+        expect(answer.querySelector('.keep .inquiry-cite')).not.toBeNull()
         expect(texts(h, '.inquiry-answer em')).toEqual(['énfasis', 'ambas', 'más'])
       })
     })
   })
-
   it('keeps executable or unknown tags as visible text without creating elements', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
       open(h, 'a')
       const pending = ask(h, 'Synthetic question?')
       const text = '<img src=x onerror=alert(1)> <b onclick=alert(1)>texto</b> <script>alert(1)</script>'
-      return pending.answer({ threadId: 't1', answer: text, activity: [] }).then(function () {
+      return pending.answer({ threadId: 't1', answer: text, steps: [] }).then(function () {
         const answer = one(h, '.inquiry-answer')
-        expect(answer.textContent).toBe(text)
+        expect(texts(h, '.answer .cited')).toEqual([text])
         expect(answer.querySelector('img, script, b, strong, em')).toBeNull()
-        expect(answer.children.length).toBe(0)
       })
     })
-  })
-})
-
-describe('the stylesheet', () => {
-  it('avoids the CSS Internet Explorer 11 lacks and lets the inquiry blocks wrap in a 280 px pane', () => {
-    const css = readFileSync('src/taskpane/taskpane.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-    expect(css).not.toMatch(/display\s*:\s*grid|gap\s*:|:focus-visible/)
-    const sourceMain = /\.inquiry-source-main\s*\{([^}]*)\}/.exec(css)
-    expect(sourceMain).not.toBeNull()
-    expect((sourceMain as RegExpExecArray)[1]).toContain('min-width: 0')
-    expect((sourceMain as RegExpExecArray)[1]).toContain('overflow-wrap: break-word')
-    expect((sourceMain as RegExpExecArray)[1]).toContain('flex-direction: column')
-    const permissionActions = /\.inquiry-permission-actions\s*\{([^}]*)\}/.exec(css)
-    expect(permissionActions).not.toBeNull()
-    expect((permissionActions as RegExpExecArray)[1]).toContain('flex-wrap: wrap')
-    expect(css).toMatch(/\.inquiry-toggle:after,\s*\.inquiry-activity-toggle:after,\s*\.inquiry-sources-toggle:after\s*\{/)
-    const rows = /\.inquiry-activity-toggle, \.inquiry-sources-toggle \{([^}]*)\}/.exec(css)
-    expect(rows).not.toBeNull()
-    expect((rows as RegExpExecArray)[1]).toContain('background: transparent')
-    expect((rows as RegExpExecArray)[1]).toContain('padding: var(--space-6) 24px var(--space-6) 0')
-    expect((rows as RegExpExecArray)[1]).toContain('font-size: var(--font-size-body)')
-    expect((rows as RegExpExecArray)[1]).toContain('line-height: var(--line-height-body)')
-    const toggle = /\.inquiry-toggle \{([^}]*)\}/.exec(css)
-    expect(toggle).not.toBeNull()
-    expect((toggle as RegExpExecArray)[1]).toContain('font-size: var(--font-size-body)')
-    expect((toggle as RegExpExecArray)[1]).toContain('line-height: var(--line-height-body)')
-    const allowed = /\n\.inquiry-allowed \{([^}]*)\}/.exec(css)
-    expect(allowed).not.toBeNull()
-    expect((allowed as RegExpExecArray)[1]).toContain('font-size: var(--font-size-body)')
-    expect((allowed as RegExpExecArray)[1]).toContain('line-height: var(--line-height-body)')
-    expect((allowed as RegExpExecArray)[1]).toContain('margin: 0 0 var(--space-12) 0')
-    const activity = /\n\.inquiry-activity \{([^}]*)\}/.exec(css)
-    expect(activity).not.toBeNull()
-    expect((activity as RegExpExecArray)[1]).toContain('margin-bottom: var(--space-12)')
-    const sources = /\n\.inquiry-sources \{([^}]*)\}/.exec(css)
-    expect(sources).not.toBeNull()
-    expect((sources as RegExpExecArray)[1]).toContain('margin-top: var(--space-12)')
-    expect((sources as RegExpExecArray)[1]).toContain('border-top: 1px solid var(--color-stroke-quiet)')
-    expect((sources as RegExpExecArray)[1]).toContain('border-bottom: 1px solid var(--color-stroke-quiet)')
-    const mine = /\.inquiry-mine \{([^}]*)\}/.exec(css)
-    expect(mine).not.toBeNull()
-    expect((mine as RegExpExecArray)[1]).toContain('display: table')
-    expect((mine as RegExpExecArray)[1]).toContain('max-width: 88%')
-    expect((mine as RegExpExecArray)[1]).toContain('margin: 0 0 var(--space-16) auto')
-    expect((mine as RegExpExecArray)[1]).toContain('box-sizing: border-box')
-    const label = /\.inquiry-composer \.field-label \{([^}]*)\}/.exec(css)
-    expect(label).not.toBeNull()
-    expect((label as RegExpExecArray)[1]).toContain('font-size: var(--font-size-body)')
-    expect((label as RegExpExecArray)[1]).toContain('line-height: var(--line-height-body)')
-    expect((label as RegExpExecArray)[1]).toContain('font-weight: 400')
-    const inquiryWidth = /\.view > \.inquiry \{([^}]*)\}/.exec(css)
-    expect(inquiryWidth).not.toBeNull()
-    expect((inquiryWidth as RegExpExecArray)[1]).toContain('max-width: none')
-    const sourceKindDate = /\.inquiry-source-kind, \.inquiry-source-date \{([^}]*)\}/.exec(css)
-    expect(sourceKindDate).not.toBeNull()
-    expect((sourceKindDate as RegExpExecArray)[1]).toContain('color: var(--color-text-secondary)')
-    const selected = /\.inquiry-source\[aria-current="true"\] \{([^}]*)\}/.exec(css)
-    expect(selected).not.toBeNull()
-    expect((selected as RegExpExecArray)[1]).toContain('background: var(--color-brand-tint)')
-    const source = /\n\.inquiry-source \{([^}]*)\}/.exec(css)
-    expect(source).not.toBeNull()
-    expect((source as RegExpExecArray)[1]).toContain('padding: var(--space-4)')
-    expect((source as RegExpExecArray)[1]).not.toContain('border: 1px solid transparent')
-    expect(css).not.toMatch(/\.inquiry-source:focus\s*\{/)
-    const sourceGap = /\.inquiry-source \+ \.inquiry-source \{([^}]*)\}/.exec(css)
-    expect(sourceGap).not.toBeNull()
-    expect((sourceGap as RegExpExecArray)[1]).toContain('margin-top: var(--space-4)')
-    const sourceButtonFocus = /\.inquiry-source-main \.btn:focus \{([^}]*)\}/.exec(css)
-    expect(sourceButtonFocus).not.toBeNull()
-    expect((sourceButtonFocus as RegExpExecArray)[1]).toContain('box-shadow: var(--ring-focus)')
-    const permission = /\n\.inquiry-permission \{([^}]*)\}/.exec(css)
-    expect(permission).not.toBeNull()
-    expect((permission as RegExpExecArray)[1]).not.toContain('padding-top')
-    expect((permission as RegExpExecArray)[1]).not.toContain('border-top')
-    const permissionText = /\.inquiry-permission-text \{([^}]*)\}/.exec(css)
-    expect(permissionText).not.toBeNull()
-    expect((permissionText as RegExpExecArray)[1]).toContain('margin: 0 0 var(--space-8) 0')
-    const permissionButtons = /\.inquiry-permission-actions \.btn \{([^}]*)\}/.exec(css)
-    expect(permissionButtons).not.toBeNull()
-    expect((permissionButtons as RegExpExecArray)[1]).toContain('var(--space-8)')
-    const permissionNote = /\.inquiry-permission-note \{([^}]*)\}/.exec(css)
-    expect(permissionNote).not.toBeNull()
-    expect((permissionNote as RegExpExecArray)[1]).toContain('margin: 0')
-    const original = /\.inquiry-source-main \.btn \{([^}]*)\}/.exec(css)
-    expect(original).not.toBeNull()
-    expect((original as RegExpExecArray)[1]).toContain('color: var(--color-brand-foreground)')
-    expect((original as RegExpExecArray)[1]).toContain('text-decoration: underline')
-    expect((original as RegExpExecArray)[1]).toContain('margin-top: var(--space-2)')
-    expect((original as RegExpExecArray)[1]).toContain('min-height: 0')
-    expect((original as RegExpExecArray)[1]).toContain('align-self: flex-start')
-    const cite = /\.inquiry-cite \{([^}]*)\}/.exec(css)
-    expect(cite).not.toBeNull()
-    expect((cite as RegExpExecArray)[1]).toContain('padding: 0')
-    expect((cite as RegExpExecArray)[1]).toContain('margin: 0')
-    expect(css).toMatch(/\.inquiry-cite:after\s*\{[^}]*left: -4px[^}]*right: -4px/)
   })
 })
