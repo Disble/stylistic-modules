@@ -24,7 +24,12 @@ import type {
   SuggestionActionResult,
   DocumentReviewState,
 } from "@stylistic/ui";
-import type { IDocumentPort, IResolutionObservabilityPort } from "../../domain/ports";
+import type {
+  IDocumentPort,
+  IResolutionObservabilityPort,
+  ISuggestionUpdatePort,
+  SuggestionMarkReading,
+} from "../../domain/ports";
 import type { TextSource } from "../../domain/TextSource.types";
 import { NoopResolutionObservabilityAdapter } from "../observability/NoopResolutionObservabilityAdapter";
 import { PendingCommentExecutor } from "./apply-comments/PendingCommentExecutor";
@@ -38,10 +43,13 @@ import type { TextLocator } from "./WordTextLocatorContext";
 import { getDefaultTextLocator } from "./WordTextLocatorContext";
 import { WordTextSourceAdapter } from "./WordTextSourceAdapter";
 import { WordTrackChangesAdapter } from "./WordTrackChangesAdapter";
+import { UpdateSuggestionCommand } from "./UpdateSuggestionCommand";
 
 /** Facade that exposes document-review operations through Office.js. */
-export class WordAdapter implements IDocumentPort {
+export class WordAdapter implements IDocumentPort, ISuggestionUpdatePort {
   private readonly documentIdentityAdapter = new WordDocumentIdentityAdapter();
+
+  private readonly updateSuggestionCommand = new UpdateSuggestionCommand();
 
   private readonly textSourceAdapter = new WordTextSourceAdapter(this.documentIdentityAdapter);
 
@@ -128,6 +136,30 @@ export class WordAdapter implements IDocumentPort {
   /** Navigates to the real suggestion artifact when available. */
   async navigateToText(target: Suggestion): Promise<SuggestionNavigationResult> {
     return this.suggestionNavigationAdapter.navigateToText(target);
+  }
+
+  /** Reads the document mark of one suggestion for update and resolution checks. */
+  readSuggestionMark(target: Suggestion): Promise<SuggestionMarkReading> {
+    return this.updateSuggestionCommand.readMark(target);
+  }
+
+  /** Rejects the current mark inside its wrapper and applies the new proposal with the same id. */
+  updatePendingSuggestion(target: Suggestion, text: string, originalText: string): Promise<void> {
+    return this.updateSuggestionCommand.update(target, text, originalText);
+  }
+
+  /** Puts the previous proposal back at a proven place when recovery finds no mark. */
+  putBackPendingSuggestion(
+    target: Suggestion,
+    text: string,
+    originalText: string
+  ): Promise<boolean> {
+    return this.updateSuggestionCommand.putBack(target, text, originalText);
+  }
+
+  /** Removes a leftover update-operation control after recovery. */
+  cleanupSuggestionUpdateOperation(target: Suggestion): Promise<void> {
+    return this.updateSuggestionCommand.cleanupOperation(target);
   }
 
   /** Subscribes to host selection changes for live previews in the UI. */

@@ -15,14 +15,24 @@
  * @module ReviewLedgerRepository
  */
 
-import type { IPendingArtifactsPort, IReviewLedgerPort } from "../../ports";
+import type { ProposalOrigin, UpdateCheckpoint } from "@stylistic/core";
+import { decideRecovery } from "@stylistic/core";
+import type {
+  IPendingArtifactsPort,
+  IReviewLedgerPort,
+  ISuggestionUpdatePort,
+  SuggestionUpdateRecoveryAction,
+} from "../../ports";
 import { ReviewLedger } from "@stylistic/ui";
 import type {
   DiscardedLedgerEntry,
+  LedgerEntry,
   RecordedAnalysis,
   RecordedResolution,
   RecordedResolutionRequest,
+  Suggestion,
 } from "@stylistic/ui";
+import { recoveryFound } from "../../suggestion/SuggestionProposal";
 import type {
   ReviewLedgerRepositoryState,
   ReviewLedgerRestoreResult,
@@ -35,7 +45,8 @@ export class ReviewLedgerRepository {
 
   constructor(
     private readonly ledgerPort: IReviewLedgerPort,
-    private readonly artifactsPort: IPendingArtifactsPort
+    private readonly artifactsPort: IPendingArtifactsPort,
+    private readonly suggestionUpdatePort?: ISuggestionUpdatePort
   ) {}
 
   /** Reads the ledger and settles it against Word, writing it back when Word disagreed. */
@@ -46,6 +57,7 @@ export class ReviewLedgerRepository {
       if (state.status === "blocked") {
         return { status: "unavailable", reason: state.reason };
       }
+      const recovered = await this.recoverPendingUpdates(state.ledger);
       let idsPresentInWord: ReadonlySet<string>;
       try {
         idsPresentInWord = await this.artifactsPort.getPendingSuggestionIds();
@@ -53,12 +65,182 @@ export class ReviewLedgerRepository {
         console.error("[ReviewLedger] Could not read pending artifacts from Word.", error);
         return failed;
       }
-      const { ledger, changed } = state.ledger.reconcile(idsPresentInWord);
-      if (changed) {
-        await this.persist(ledger);
+      const reconciled = recovered.ledger.reconcile(idsPresentInWord);
+      if (recovered.changed || reconciled.changed) {
+        await this.persist(reconciled.ledger);
       }
-      return { status: "restored", ledger };
+      return { status: "restored", ledger: reconciled.ledger };
     });
+  }
+
+  /** Reads the stored entry of one suggestion, or undefined when absent. */
+  entry(suggestionId: string): Promise<LedgerEntry | undefined> {
+    return this.enqueue<LedgerEntry | undefined>(undefined, async () => {
+      const state = await this.loaded();
+      if (state.status !== "ready") {
+        return undefined;
+      }
+      return state.ledger.entries.find((entry) => entry.suggestion.id === suggestionId);
+    });
+  }
+
+  /** Writes the update checkpoint and first-change fields before the document changes. */
+  startUpdate(
+    suggestionId: string,
+    from: string,
+    to: string,
+    origin: ProposalOrigin
+  ): Promise<void> {
+    return this.mutate((ledger) => ledger.startUpdate(suggestionId, from, to, origin));
+  }
+
+  /** Clears the checkpoint once the document shows the new proposal. */
+  finishUpdate(suggestionId: string): Promise<void> {
+    return this.mutate((ledger) => ledger.finishUpdate(suggestionId));
+  }
+
+  /** Clears the checkpoint once the document kept the previous proposal. */
+  undoUpdate(suggestionId: string): Promise<void> {
+    return this.mutate((ledger) => ledger.undoUpdate(suggestionId));
+  }
+
+  /** Shows a known document proposal on one entry without changing the document. */
+  setProposal(suggestionId: string, text: string): Promise<void> {
+    return this.mutate((ledger) => this.withProposal(ledger, suggestionId, text));
+  }
+
+  /** Recovers one interrupted update from the document state and persists the result. */
+  recoverUpdate(suggestionId: string): Promise<SuggestionUpdateRecoveryAction> {
+    return this.enqueue<SuggestionUpdateRecoveryAction>("conflict", async () => {
+      const state = await this.loaded();
+      if (state.status !== "ready" || !this.suggestionUpdatePort) {
+        return "none";
+      }
+      const entry = state.ledger.entries.find(
+        (candidate) => candidate.suggestion.id === suggestionId
+      );
+      if (!entry?.update) {
+        return "none";
+      }
+      const recovered = await this.recoverOne(state.ledger, entry.suggestion, entry.update);
+      await this.persist(recovered.ledger);
+      return recovered.action;
+    });
+  }
+
+  /** Recovers every checkpoint entry before reconcile would treat a missing mark as resolved outside. */
+  private async recoverPendingUpdates(
+    ledger: ReviewLedger
+  ): Promise<{ ledger: ReviewLedger; changed: boolean }> {
+    if (!this.suggestionUpdatePort) {
+      return { ledger, changed: false };
+    }
+    let current = ledger;
+    let changed = false;
+    for (const entry of ledger.entries) {
+      if (!entry.update) {
+        continue;
+      }
+      const recovered = await this.recoverOne(current, entry.suggestion, entry.update);
+      current = recovered.ledger;
+      changed = true;
+    }
+    return { ledger: current, changed };
+  }
+
+  /** Applies the S3 recovery decision for one checkpoint entry. */
+  private async recoverOne(
+    ledger: ReviewLedger,
+    suggestion: Suggestion,
+    checkpoint: UpdateCheckpoint
+  ): Promise<{ ledger: ReviewLedger; action: SuggestionUpdateRecoveryAction }> {
+    const port = this.suggestionUpdatePort as ISuggestionUpdatePort;
+    try {
+      const reading = await port.readSuggestionMark(suggestion);
+      const action = decideRecovery(checkpoint, recoveryFound(reading));
+      if (action === "finish") {
+        await this.cleanupOperationSafely(port, suggestion);
+        return { ledger: ledger.finishUpdate(suggestion.id), action };
+      }
+      if (action === "undo") {
+        await this.cleanupOperationSafely(port, suggestion);
+        return { ledger: ledger.undoUpdate(suggestion.id), action };
+      }
+      if (action === "put-back") {
+        const restored = await port
+          .putBackPendingSuggestion(
+            suggestion,
+            checkpoint.from,
+            reading.originalText ?? suggestion.anchor
+          )
+          .catch(() => false);
+        if (restored) {
+          await this.cleanupOperationSafely(port, suggestion);
+          return { ledger: ledger.undoUpdate(suggestion.id), action };
+        }
+      }
+    } catch (error) {
+      console.warn("[ReviewLedger] Could not read the suggestion mark during recovery.", error);
+    }
+    console.warn(
+      `[ReviewLedger] Update checkpoint for suggestion "${suggestion.id}" conflicts with the document.`
+    );
+    await this.cleanupOperationSafely(port, suggestion);
+    return {
+      ledger: this.clearUpdateCheckpoint(ledger, suggestion.id),
+      action: "conflict",
+    };
+  }
+
+  /** Removes the operation control, never failing the recovery because of it. */
+  private async cleanupOperationSafely(
+    port: ISuggestionUpdatePort,
+    suggestion: Suggestion
+  ): Promise<void> {
+    try {
+      await port.cleanupSuggestionUpdateOperation(suggestion);
+    } catch (error) {
+      console.warn("[ReviewLedger] Could not clean up the update operation control.", error);
+    }
+  }
+
+  /** Replaces one entry's proposal and clears initial fields when the initial one returns. */
+  private withProposal(ledger: ReviewLedger, suggestionId: string, text: string): ReviewLedger {
+    const snapshot = ledger.toSnapshot();
+    let changed = false;
+    const entries = snapshot.entries.map((entry) => {
+      if (entry.suggestion.id !== suggestionId) {
+        return entry;
+      }
+      const next: LedgerEntry = {
+        ...entry,
+        suggestion: { ...entry.suggestion, suggestedText: text },
+      };
+      if (next.initialText !== undefined && next.initialText === text) {
+        delete next.initialText;
+        delete next.origin;
+      }
+      if (JSON.stringify(next) === JSON.stringify(entry)) {
+        return entry;
+      }
+      changed = true;
+      return next;
+    });
+    return changed ? ReviewLedger.fromSnapshot({ ...snapshot, entries }) : ledger;
+  }
+
+  /** Removes one entry's checkpoint without changing its proposal. */
+  private clearUpdateCheckpoint(ledger: ReviewLedger, suggestionId: string): ReviewLedger {
+    const snapshot = ledger.toSnapshot();
+    const entries = snapshot.entries.map((entry) => {
+      if (entry.suggestion.id !== suggestionId) {
+        return entry;
+      }
+      const next: LedgerEntry = { ...entry };
+      delete next.update;
+      return next;
+    });
+    return ReviewLedger.fromSnapshot({ ...snapshot, entries });
   }
 
   /**

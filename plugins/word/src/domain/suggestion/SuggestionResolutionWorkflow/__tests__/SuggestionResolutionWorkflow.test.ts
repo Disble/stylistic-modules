@@ -244,3 +244,65 @@ describe("SuggestionResolutionWorkflow", () => {
     expect(feedbackPort.sendFeedback).toHaveBeenCalledOnce();
   });
 });
+
+describe("SuggestionResolutionWorkflow proposal feedback", () => {
+  /** Builds a workflow over a resolved document, returning the feedback spy. */
+  function setupWithProvider(
+    provider: (
+      id: string
+    ) => Promise<{ text: string; origin: "alternative" | "author" } | undefined>
+  ) {
+    const documentPort = {
+      acceptSuggestion: vi.fn().mockResolvedValue(makeActionResult()),
+      rejectSuggestion: vi.fn().mockResolvedValue(makeActionResult({ status: "rejected" })),
+    } as unknown as IDocumentPort;
+    const sendFeedback = vi.fn().mockResolvedValue(undefined);
+    const workflow = new SuggestionResolutionWorkflow(documentPort, { sendFeedback }, provider);
+    return { workflow, sendFeedback };
+  }
+
+  it("passes the proposal on accept and reject when the entry has one", async () => {
+    const { workflow, sendFeedback } = setupWithProvider(async () => ({
+      text: "turquesa",
+      origin: "alternative",
+    }));
+    const suggestion = makeSuggestion();
+
+    await workflow.acceptSuggestion(suggestion, "Bien");
+    await workflow.rejectSuggestion(suggestion);
+
+    expect(sendFeedback).toHaveBeenNthCalledWith(1, {
+      suggestionId: suggestion.id,
+      action: "accept",
+      comment: "Bien",
+      proposal: { text: "turquesa", origin: "alternative" },
+    });
+    expect(sendFeedback).toHaveBeenNthCalledWith(2, {
+      suggestionId: suggestion.id,
+      action: "reject",
+      proposal: { text: "turquesa", origin: "alternative" },
+    });
+  });
+
+  it("omits the proposal when the entry has none or the read fails, and still sends", async () => {
+    const provider = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("ledger down"))
+      .mockResolvedValueOnce(undefined);
+    const { workflow, sendFeedback } = setupWithProvider(provider);
+    const suggestion = makeSuggestion();
+
+    await workflow.acceptSuggestion(suggestion);
+    await workflow.rejectSuggestion(suggestion);
+
+    expect(sendFeedback).toHaveBeenCalledTimes(2);
+    expect(sendFeedback.mock.calls[0]?.[0]).toEqual({
+      suggestionId: suggestion.id,
+      action: "accept",
+    });
+    expect(sendFeedback.mock.calls[1]?.[0]).toEqual({
+      suggestionId: suggestion.id,
+      action: "reject",
+    });
+  });
+});

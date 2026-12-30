@@ -15,6 +15,7 @@ Monorepo of the modules (plugins) the Stylistic Hub installs. Bun workspaces: `p
 ## Working here
 
 - Each plugin has its own instructions; read them before touching it: `plugins/word/AGENTS.md`, `plugins/word-legacy/README.md`.
+- Driving real Word on Windows (copies only, own process, task-pane clicks, screenshots, Office.js probes): `.claude/skills/word-automation/SKILL.md`.
 - `bun run verify` at the root is what CI runs. Run it before pushing.
 - Commit hooks run per workspace (`lefthook.yml`). `dharness check` is a local gate only, never CI.
 - Conventional commits. A stable release tag must be on `main`. To release a module, follow `.claude/skills/module-release/SKILL.md`. Every module lives in a folder of its own (`x/x.ts`, `x/x.constants.ts`, `x/x.test.ts`), never flat in `src/`.

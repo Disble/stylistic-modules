@@ -1,0 +1,1 @@
+export { UpdateSuggestionCommand } from "./UpdateSuggestionCommand";

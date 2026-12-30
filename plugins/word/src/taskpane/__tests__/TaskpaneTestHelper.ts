@@ -30,6 +30,10 @@ const hoistedTaskpaneMocks = vi.hoisted(() => ({
   feedbackSendFeedback: vi.fn<(payload: any) => Promise<void>>(),
   reportApplyFailure: vi.fn<(report: any) => Promise<void>>(),
   getDocumentUuid: vi.fn<() => Promise<string>>(),
+  readSuggestionMark: vi.fn<(target: Suggestion) => Promise<any>>(),
+  updatePendingSuggestion: vi.fn<(target: Suggestion, text: string) => Promise<void>>(),
+  putBackPendingSuggestion: vi.fn<(target: Suggestion, text: string) => Promise<boolean>>(),
+  cleanupSuggestionUpdateOperation: vi.fn<(target: Suggestion) => Promise<void>>(),
   cancelAnalysis: vi.fn<(analysisId: string) => Promise<void>>(),
   getAnalysis: vi.fn<(analysisId: string) => Promise<any>>(),
   ledgerLoad: vi.fn<() => Promise<any>>(),
@@ -115,6 +119,22 @@ vi.mock("../../adapters/word/WordAdapter", () => ({
 
     getDocumentUuid() {
       return hoistedTaskpaneMocks.getDocumentUuid();
+    }
+
+    readSuggestionMark(target: Suggestion) {
+      return hoistedTaskpaneMocks.readSuggestionMark(target);
+    }
+
+    updatePendingSuggestion(target: Suggestion, text: string) {
+      return hoistedTaskpaneMocks.updatePendingSuggestion(target, text);
+    }
+
+    putBackPendingSuggestion(target: Suggestion, text: string) {
+      return hoistedTaskpaneMocks.putBackPendingSuggestion(target, text);
+    }
+
+    cleanupSuggestionUpdateOperation(target: Suggestion) {
+      return hoistedTaskpaneMocks.cleanupSuggestionUpdateOperation(target);
     }
 
     getCleanupPreview() {
@@ -266,6 +286,16 @@ export function resetTaskpaneHarness() {
   taskpaneMocks.feedbackSendFeedback.mockResolvedValue(undefined);
   taskpaneMocks.reportApplyFailure.mockResolvedValue(undefined);
   taskpaneMocks.getDocumentUuid.mockResolvedValue("8f14e45f-ceea-467a-a866-051b5c2b1b1a");
+  taskpaneMocks.readSuggestionMark.mockImplementation(async (target: Suggestion) => ({
+    present: true,
+    proposal: target.suggestedText,
+    originalText: target.anchor,
+    original: "intact",
+    hasComment: true,
+  }));
+  taskpaneMocks.updatePendingSuggestion.mockResolvedValue(undefined);
+  taskpaneMocks.putBackPendingSuggestion.mockResolvedValue(true);
+  taskpaneMocks.cleanupSuggestionUpdateOperation.mockResolvedValue(undefined);
   taskpaneMocks.cancelAnalysis.mockResolvedValue(undefined);
   taskpaneMocks.getAnalysis.mockRejectedValue(new Error("poll timeout"));
   taskpaneMocks.cancelAnalysis.mockClear();

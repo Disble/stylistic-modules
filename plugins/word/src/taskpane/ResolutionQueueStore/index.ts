@@ -1,1 +1,1 @@
-export { registerWordTaskQueue } from "./ResolutionQueueStore";
+export { enqueueWordTask, registerWordTaskQueue } from "./ResolutionQueueStore";

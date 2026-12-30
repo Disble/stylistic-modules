@@ -14,11 +14,15 @@ import type { IDocumentPort, IFeedbackPort } from "../../ports";
 import type {
   Suggestion,
   FeedbackDispatchStatus,
-  FeedbackPayload,
   ResolutionAction,
   SuggestionActionResult,
   SuggestionResolutionWorkflowResult,
 } from "@stylistic/ui";
+import type {
+  FeedbackPayloadWithProposal,
+  FeedbackProposal,
+  ProposalOf,
+} from "./SuggestionResolutionWorkflow.types";
 
 /**
  * Workflow-oriented façade for suggestion resolution semantics.
@@ -26,7 +30,8 @@ import type {
 export class SuggestionResolutionWorkflow {
   constructor(
     private readonly documentPort: IDocumentPort,
-    private readonly feedbackPort: IFeedbackPort
+    private readonly feedbackPort: IFeedbackPort,
+    private readonly proposalOf?: ProposalOf
   ) {}
 
   /** Resolves one suggestion as accepted. */
@@ -80,7 +85,8 @@ export class SuggestionResolutionWorkflow {
     }
 
     try {
-      const payload = this.buildFeedbackPayload(suggestion, action, comment);
+      const proposal = await this.readProposal(suggestion.id);
+      const payload = this.buildFeedbackPayload(suggestion, action, comment, proposal);
       const feedbackPromise = this.feedbackPort.sendFeedback(payload);
       void feedbackPromise.catch(() => undefined);
       return "sent";
@@ -104,14 +110,28 @@ export class SuggestionResolutionWorkflow {
   private buildFeedbackPayload(
     suggestion: Suggestion,
     action: ResolutionAction,
-    comment?: string
-  ): FeedbackPayload {
+    comment?: string,
+    proposal?: FeedbackProposal
+  ): FeedbackPayloadWithProposal {
     const trimmedComment = comment?.trim();
 
     return {
       suggestionId: suggestion.id,
       action,
       ...(trimmedComment ? { comment: trimmedComment } : {}),
+      ...(proposal ? { proposal } : {}),
     };
+  }
+
+  /** Reads the proposal to report, ignoring a ledger read failure so feedback still goes out. */
+  private async readProposal(suggestionId: string): Promise<FeedbackProposal | undefined> {
+    if (!this.proposalOf) {
+      return undefined;
+    }
+    try {
+      return await this.proposalOf(suggestionId);
+    } catch {
+      return undefined;
+    }
   }
 }

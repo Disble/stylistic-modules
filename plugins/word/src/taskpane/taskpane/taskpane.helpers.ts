@@ -2,7 +2,7 @@
 
 import { createHub } from "@stylistic/hub-client";
 import type { Hub } from "@stylistic/hub-client";
-import type { InquiryCard } from "@stylistic/core";
+import type { InquiryCard, ProposalOrigin, UpdateOutcome } from "@stylistic/core";
 import { ConsoleResolutionObservabilityAdapter } from "../../adapters/observability/ConsoleResolutionObservabilityAdapter";
 import { HubAnalysisAdapter } from "../../adapters/hub/HubAnalysisAdapter";
 import { HubApplyFailureDiagnosticsAdapter } from "../../adapters/hub/HubApplyFailureDiagnosticsAdapter";
@@ -37,11 +37,15 @@ import type {
 import { ReviewLedgerRecordingResolver } from "../../domain/review/ReviewLedgerRecordingResolver";
 import { ReviewLedgerRepository } from "../../domain/review/ReviewLedgerRepository";
 import { ReviewSessionMediator } from "../../domain/review/ReviewSessionMediator";
+import { SuggestionProposalGuard } from "../../domain/suggestion/SuggestionProposalGuard";
+import { SuggestionUpdateWorkflow } from "../../domain/suggestion/SuggestionUpdateWorkflow";
+import { proposalOfEntry } from "../../domain/suggestion/SuggestionProposal";
 import { DEFAULT_PROFILES, POLL_INTERVAL_MS } from "../../infrastructure/config";
 import { createFetchRequest } from "../../infrastructure/hub/HubFetchTransport";
 import { buildHubApiBaseUrl, readHubToken } from "../../infrastructure/hub/HubConnection.helpers";
 import type { ResultsPanelDeps } from "@stylistic/ui";
 import type { TaskpaneAnalysisHandlersRuntime } from "../TaskpaneAnalysisHandlers";
+import { enqueueWordTask } from "../ResolutionQueueStore";
 import { refreshCleanupVisibility } from "../TaskpaneBootstrap";
 import type { TaskpaneBootstrapRuntime } from "../TaskpaneBootstrap";
 import type { TaskpaneComposition } from "./taskpane.types";
@@ -82,15 +86,46 @@ export function createTaskpaneComposition(): TaskpaneComposition {
       }),
       userPreferencesPort
     );
-  const reviewSessionMediator = new ReviewSessionMediator(documentPort, feedbackPort);
   const reviewLedgerRepository = new ReviewLedgerRepository(
     new WordCustomXmlReviewLedgerAdapter(),
-    new WordPendingSuggestionArtifactsAdapter()
+    new WordPendingSuggestionArtifactsAdapter(),
+    documentPort
+  );
+  const reviewSessionMediator = new ReviewSessionMediator(
+    documentPort,
+    feedbackPort,
+    async (suggestionId) => proposalOfEntry(await reviewLedgerRepository.entry(suggestionId))
   );
   const recordingResolver = new ReviewLedgerRecordingResolver(
     reviewSessionMediator,
     reviewLedgerRepository
   );
+  const updateWorkflow = new SuggestionUpdateWorkflow(documentPort, reviewLedgerRepository);
+  const resolutionGuard = new SuggestionProposalGuard(recordingResolver, updateWorkflow);
+  const runningUpdates = new Map<string, Promise<UpdateOutcome>>();
+  const updateSuggestion = (
+    target: Parameters<NonNullable<ResultsPanelDeps["updateSuggestion"]>>[0],
+    text: string,
+    origin: ProposalOrigin
+  ): Promise<UpdateOutcome> => {
+    const running = runningUpdates.get(target.id);
+    if (running) {
+      return running;
+    }
+    let outcome: UpdateOutcome = { status: "failed" };
+    const promise = enqueueWordTask(async () => {
+      try {
+        outcome = await updateWorkflow.updateSuggestion(target, text, origin);
+      } catch {
+        outcome = { status: "failed" };
+      }
+    }).then(() => outcome);
+    runningUpdates.set(target.id, promise);
+    void promise.finally(() => {
+      runningUpdates.delete(target.id);
+    });
+    return promise;
+  };
 
   const orchestrator = new PipelineOrchestrator([
     new ReadTextHandler(),
@@ -128,11 +163,12 @@ export function createTaskpaneComposition(): TaskpaneComposition {
   // Deps injected into the card renderer: closures over the ports above.
   const cardRendererDeps: ResultsPanelDeps = {
     navigateToText: (target) => documentPort.navigateToText(target),
-    acceptSuggestion: (s, comment) => recordingResolver.acceptSuggestion(s, comment),
-    rejectSuggestion: (s, comment) => recordingResolver.rejectSuggestion(s, comment),
+    acceptSuggestion: (s, comment) => resolutionGuard.acceptSuggestion(s, comment),
+    rejectSuggestion: (s, comment) => resolutionGuard.rejectSuggestion(s, comment),
     discardSuggestions: (ids) => reviewLedgerRepository.discard(ids),
     reinstateSuggestions: (discarded) => reviewLedgerRepository.reinstate(discarded),
     inquiries,
+    updateSuggestion,
   };
 
   const bootstrapRuntime: TaskpaneBootstrapRuntime = {
