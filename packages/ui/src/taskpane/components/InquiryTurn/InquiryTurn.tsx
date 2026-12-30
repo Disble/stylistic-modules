@@ -19,6 +19,7 @@ export function InquiryTurn({
   alternativeBase,
   onToggleAlternative,
   onSelectAlternativeBase,
+  onUseAlternative,
   isSourcesOpen,
   isActivityOpen,
   isDetailOpen,
@@ -92,6 +93,7 @@ export function InquiryTurn({
             isOpen={isAlternativeOpen}
             onSelectBase={onSelectAlternativeBase}
             onToggle={onToggleAlternative}
+            onUse={onUseAlternative}
           />
         ) : null}
         {turn.sources.length > 0 ? (

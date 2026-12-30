@@ -59,6 +59,8 @@ export type InquiryPanelViewModel = Readonly<{
   isActivityOpen: (turnId: number) => boolean;
   isAlternativeOpen: (turnId: number, optionIndex: number) => boolean;
   alternativeBase: (turnId: number, optionIndex: number) => InquiryAlternativeBase | undefined;
+  canUseAlternative: boolean;
+  onUseAlternative: (text: string) => void;
   onToggleAlternative: (turnId: number, optionIndex: number) => void;
   onSelectAlternativeBase: (
     turnId: number,

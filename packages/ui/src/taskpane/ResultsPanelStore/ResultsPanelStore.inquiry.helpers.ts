@@ -145,7 +145,8 @@ export function viewInquiry(session: InquirySession): ResultsPanelInquiry {
   const surrounding = session.surrounding;
   const models = session.modelOptions.map((model) => ({ ...model }));
   return {
-    card,
+    card: session.currentCard,
+    initialCard: card,
     draft,
     pending,
     error,

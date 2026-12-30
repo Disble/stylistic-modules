@@ -47,7 +47,7 @@ export type InquiryRequest =
       /** Sent only when the hub announced alternatives. */
       alternatives?: true
     }
-  | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true }
+  | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true; currentText?: string }
 
 /** One supporting source the investigator consulted. */
 export interface InquirySource {
@@ -106,6 +106,7 @@ export interface InquiryAvailability {
   available: boolean
   progress: boolean
   alternatives?: boolean
+  proposalText?: boolean
   models?: InquiryModel[]
   defaultModel?: string | null
 }
@@ -162,7 +163,7 @@ export interface Hub {
   poll(analysisId: string): Promise<HubAnalysis>
   cancel(analysisId: string): Promise<void>
   /** The author's comment is trimmed and left out when empty; the contract allows 4000 characters. */
-  feedback(suggestionId: string, action: 'accept' | 'reject', comment?: string): Promise<void>
+  feedback(suggestionId: string, action: 'accept' | 'reject', comment?: string, proposal?: { text: string; origin: 'alternative' | 'author' }): Promise<void>
   /** Asks about a suggestion without resolving it. One request, never retried: each one spends a model call. Needs the `inquiries` scope. */
   inquire(body: InquiryRequest): Promise<InquiryReply>
   /** Whether this caller has inquiry access on this server; not a model readiness check. */

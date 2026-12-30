@@ -7,12 +7,16 @@ import {
   clearTaskpaneAsyncAnalysisSession,
   closeResultsPanelInquiry,
   discardResultsPanelSuggestion,
+  editResultsPanelSuggestion,
   editResultsPanelInquiry,
   getResultsPanelState,
   openResultsPanelInquiry,
   resetResultsPanelState,
   resetTaskpaneShellState,
+  saveResultsPanelSuggestion,
   sendResultsPanelInquiry,
+  setResultsPanelSuggestionDraft,
+  useResultsPanelAlternative,
   setSelectionPreviewSnapshot,
   useResultsPanelStore
 } from '@stylistic/ui'
@@ -36,6 +40,7 @@ function pane(suggestions: HubSuggestion[], hub?: Partial<Hub>, initialText = TE
   const marks: Mark[] = []
   const saved: { review?: Review } = {}
   let path = 'a.md'
+  const saves: string[] = []
   const note: NoteHandle = {
     get path() {
       return path
@@ -51,7 +56,7 @@ function pane(suggestions: HubSuggestion[], hub?: Partial<Hub>, initialText = TE
   }
   const ports = {
     note: () => note,
-    store: { loadReview: async () => saved.review, saveReview: async (_path: string, review: Review) => void (saved.review = review), moveReview: async () => undefined },
+    store: { loadReview: async () => saved.review, saveReview: async (savePath: string, review: Review) => { saves.push(savePath); saved.review = review }, moveReview: async () => undefined },
     analyse: async () => ({ ok: true, suggestions }),
     resume: async () => ({ ok: true, suggestions: [] }),
     later: () => () => undefined,
@@ -71,7 +76,7 @@ function pane(suggestions: HubSuggestion[], hub?: Partial<Hub>, initialText = TE
     saved.review = next.review
     await session.restore()
   }
-  return { session, ports, text: () => text, type: (typed: string) => void (text = typed), saved, showNote }
+  return { session, ports, saves, text: () => text, type: (typed: string) => void (text = typed), saved, showNote }
 }
 
 beforeEach(() => {
@@ -254,5 +259,74 @@ describe('the pane over the real session', () => {
     await session.closeReview()
     expect(getResultsPanelState().visible).toBe(false)
     expect(getResultsPanelState().cards).toEqual([])
+  })
+})
+
+describe('the pane updates the pending proposal through the real Obsidian entry', () => {
+  it('changes the stored review and the note only on accept, with origin author or alternative, keeping the mark', async () => {
+    const { session, saved, saves, text, ports } = pane([
+      change('a', 'Ellas llego tarde.', 'llego', 'llegaron'),
+      change('b', 'Marta nadie dijo nada.', 'nadie', 'nadie más')
+    ])
+    await session.analyse()
+    await vi.waitFor(() => expect(getResultsPanelState().canUpdate).toBe(true))
+    saves.length = 0
+
+    editResultsPanelSuggestion('a')
+    setResultsPanelSuggestionDraft('a', 'llegaron ya')
+    await saveResultsPanelSuggestion('a')
+    expect(saves).toEqual(['a.md'])
+    expect(text()).toBe(TEXT)
+    expect(saved.review?.cards[0]).toMatchObject({ proposed: 'llegaron ya', initialText: 'llegaron', origin: 'author', status: 'pending' })
+
+    useResultsPanelAlternative('b', 'nadie más aquí')
+    setResultsPanelSuggestionDraft('b', 'nadie más aquí ya')
+    await saveResultsPanelSuggestion('b')
+    await acceptResultsPanelSuggestion('b')
+    await acceptResultsPanelSuggestion('a')
+
+    expect(text()).toContain('Ellas llegaron ya tarde.')
+    expect(text()).toContain('Marta nadie más aquí ya dijo nada.')
+    expect(ports.feedback).toHaveBeenCalledWith('b', 'accept', undefined, { text: 'nadie más aquí ya', origin: 'alternative' })
+    expect(ports.feedback).toHaveBeenCalledWith('a', 'accept', undefined, { text: 'llegaron ya', origin: 'author' })
+  })
+
+  it('loads a review stored by beta.3 and lets it be edited and accepted', async () => {
+    const oldReview: Review = {
+      documentId: 'old',
+      cards: [{ id: 'a', category: 'estilo', type: 'track-change', context: 'Ellas llego tarde.', anchor: 'llego', proposed: 'llegaron', justification: 'Mejora el texto.', status: 'pending' }]
+    }
+    const { session, text, saved, ports } = pane([], undefined, TEXT)
+    saved.review = oldReview
+    await session.restore()
+    await vi.waitFor(() => expect(getResultsPanelState().canUpdate).toBe(true))
+    editResultsPanelSuggestion('a')
+    setResultsPanelSuggestionDraft('a', 'llegaron ya')
+    await saveResultsPanelSuggestion('a')
+    await acceptResultsPanelSuggestion('a')
+    expect(text()).toContain('Ellas llegaron ya tarde.')
+    expect(ports.feedback).toHaveBeenCalledWith('a', 'accept', undefined, { text: 'llegaron ya', origin: 'author' })
+  })
+
+  it('does not send currentText in a follow-up to a hub that did not announce proposalText', async () => {
+    const inquire = vi.fn<Hub['inquire']>().mockResolvedValue({ threadId: 't', answer: 'Sí.' })
+    const hub = {
+      canInquire: async () => true,
+      inquiryAvailability: async () => ({ available: true, progress: false }),
+      inquire
+    } as unknown as Partial<Hub>
+    const { session } = pane([change('a', 'Ellas llego tarde.', 'llego', 'llegaron')], hub)
+    await session.analyse()
+    await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(true))
+    openResultsPanelInquiry('a')
+    editResultsPanelInquiry('¿Por qué?')
+    await sendResultsPanelInquiry()
+    editResultsPanelSuggestion('a')
+    setResultsPanelSuggestionDraft('a', 'llegaron ya')
+    await saveResultsPanelSuggestion('a')
+    await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(true))
+    editResultsPanelInquiry('¿Y ahora?')
+    await sendResultsPanelInquiry()
+    expect(inquire.mock.calls[1]?.[0]).not.toHaveProperty('currentText')
   })
 })

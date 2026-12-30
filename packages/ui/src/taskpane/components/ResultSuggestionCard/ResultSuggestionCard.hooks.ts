@@ -37,6 +37,7 @@ export function useResultSuggestionCard(
 
   const classes: ResultSuggestionCardClasses = {
     root: styles.root,
+    body: styles.body,
     card: `${styles.card} ${resolveStateClass(styles, cardVisualState, CARD_STATE_CLASS_SLOTS)}`.trim(),
     stateStripe:
       `${styles.stripeBase} ${resolveStateClass(styles, cardVisualState, STRIPE_CLASS_SLOTS)}`.trim(),
@@ -60,6 +61,18 @@ export function useResultSuggestionCard(
     footer: styles.footer,
     actions: styles.actions,
     feedbackTextarea: styles.feedbackTextarea,
+    changed: styles.changed,
+    changedButton: styles.changedButton,
+    small: styles.small,
+    field: styles.field,
+    fieldLabel: styles.fieldLabel,
+    fieldInput: styles.fieldInput,
+    editActions: styles.editActions,
+    saveButton: styles.saveButton,
+    more: styles.more,
+    moreButton: styles.moreButton,
+    updateError: styles.updateError,
+    sr: styles.sr,
   };
 
   const actionCopy = isCommentOnly ? COMMENT_ACTION_COPY : SUGGESTION_ACTION_COPY;

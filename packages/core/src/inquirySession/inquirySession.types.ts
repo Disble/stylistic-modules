@@ -64,6 +64,7 @@ export interface InquiryAvailability {
   available: boolean
   progress: boolean
   alternatives?: boolean
+  proposalText?: boolean
   models?: readonly InquiryModel[]
   defaultModel?: string | null
 }
@@ -89,7 +90,15 @@ export interface InquirySentContext {
 export type AskInquiry = (
   request:
     | (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string; alternatives?: true })
-    | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true }
+    | {
+        threadId: string
+        question: string
+        allowWeb?: true
+        progressId?: string
+        model?: string
+        alternatives?: true
+        currentText?: string
+      }
 ) => Promise<InquiryReply>
 
 /** What one answer carries besides the thread; an older hub omits all of it. */

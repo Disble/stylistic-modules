@@ -36,6 +36,8 @@ export type InquiryAlternativesClasses = ClassSlots<
   | "removed"
   | "added"
   | "srOnly"
+  | "use"
+  | "note"
 >;
 
 /** Props of one turn's alternatives with their differences. */
@@ -46,4 +48,6 @@ export type InquiryAlternativesProps = Readonly<{
   baseOf: (optionIndex: number) => InquiryAlternativeBase | undefined;
   onToggle: (optionIndex: number) => void;
   onSelectBase: (optionIndex: number, base: InquiryAlternativeBase) => void;
+  /** Opens this option in the card field; absent when the host cannot update proposals. */
+  onUse?: (text: string) => void;
 }>;

@@ -1008,3 +1008,47 @@ describe('progress, steps and models in a session', () => {
     })
   })
 })
+
+describe('the current proposal in a session', () => {
+  const proposalCard = { ...card, suggestedText: 'celeste' }
+  const reply = { threadId: 'thread', answer: 'Because.' }
+
+  it('shows the current proposal without changing the captured card', () => {
+    const session = new InquirySession(proposalCard, surrounding, vi.fn().mockResolvedValue(reply))
+    session.setProposal('turquesa')
+    expect(session.card.suggestedText).toBe('celeste')
+    expect(session.currentCard.suggestedText).toBe('turquesa')
+  })
+
+  it('sends currentText only in follow-ups, only when announced and only when the proposal differs from the first question', () => {
+    const ask = vi.fn().mockResolvedValue(reply)
+    const session = new InquirySession(proposalCard, surrounding, ask, undefined, { proposalText: true })
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      expect(ask.mock.calls[0]?.[0]).toStrictEqual({ question: 'Why?', card: proposalCard, surrounding })
+      session.setProposal('turquesa')
+      session.edit('And?')
+      return session.send()!
+    }).then(() => {
+      expect(ask.mock.calls[1]?.[0]).toStrictEqual({ threadId: 'thread', question: 'And?', currentText: 'turquesa' })
+      const silent = vi.fn().mockResolvedValue(reply)
+      const without = new InquirySession(proposalCard, surrounding, silent)
+      without.edit('Why?')
+      return without.send()!.then(() => {
+        without.setProposal('turquesa')
+        without.edit('And?')
+        return without.send()!
+      }).then(() => {
+        expect(silent.mock.calls[1]?.[0]).not.toHaveProperty('currentText')
+        const firstAsk = vi.fn().mockResolvedValue(reply)
+        const first = new InquirySession(proposalCard, surrounding, firstAsk, undefined, { proposalText: true })
+        first.setProposal('turquesa')
+        first.edit('Why?')
+        return first.send()!.then(() => {
+          expect(firstAsk.mock.calls[0]?.[0]).toMatchObject({ card: { suggestedText: 'turquesa' } })
+          expect(firstAsk.mock.calls[0]?.[0]).not.toHaveProperty('currentText')
+        })
+      })
+    })
+  })
+})

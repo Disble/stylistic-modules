@@ -9,6 +9,7 @@ import {
   sendResultsPanelInquiry,
   setResultsPanelInquiryModel,
   useResultsPanelStore,
+  useResultsPanelAlternative,
 } from "../../ResultsPanelStore";
 import { INQUIRY_LIVE_CLOCK_MS, INQUIRY_PANEL_COPY } from "./InquiryPanel.constants";
 import { useInquiryPanelStyles } from "./InquiryPanel.styles";
@@ -18,6 +19,7 @@ import type { InquiryPanelDisclosures, InquiryPanelViewModel } from "./InquiryPa
 export function useInquiryPanel(): InquiryPanelViewModel {
   const inquiry = useResultsPanelStore((state) => state.inquiry);
   const canInquire = useResultsPanelStore((state) => state.canInquire);
+  const canUpdate = useResultsPanelStore((state) => state.canUpdate === true);
   const styles = useInquiryPanelStyles();
   const hasTurns = inquiry !== undefined && inquiry.turns.length > 0;
   const isPending = inquiry?.pending === true;
@@ -256,6 +258,12 @@ export function useInquiryPanel(): InquiryPanelViewModel {
       disclosures.alternatives[`${turnId}:${optionIndex}`]?.open === true,
     alternativeBase: (turnId, optionIndex) =>
       disclosures.alternatives[`${turnId}:${optionIndex}`]?.base,
+    canUseAlternative: canUpdate && inquiry?.card.type === "track-change",
+    onUseAlternative: (text) => {
+      if (inquiry) {
+        useResultsPanelAlternative(inquiry.card.id, text);
+      }
+    },
     onToggleAlternative: (turnId, optionIndex) => {
       setDisclosures((current) => {
         const key = `${turnId}:${optionIndex}`;

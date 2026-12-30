@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { captureEditorialInquiry } from '../index'
+import { captureEditorialInquiry, sameInquiryCard } from '../index'
 
 const card = {
   id: '0123456789abcdef', type: 'track-change' as const, category: 'Style',
@@ -34,5 +34,18 @@ describe('captureEditorialInquiry', () => {
     expect(captureEditorialInquiry(question, note, excerpt)).toStrictEqual({
       question, card: comment, surrounding: excerpt
     })
+  })
+})
+
+describe('sameInquiryCard', () => {
+  const initial = {
+    ...card, suggestedText: 'celeste', original: 'azul'
+  }
+  const changed = { ...initial, suggestedText: 'turquesa', initialText: 'celeste' }
+
+  it('compares the initial card when the current proposal has changed', () => {
+    expect(sameInquiryCard(initial, changed)).toBe(true)
+    expect(sameInquiryCard(initial, { ...changed, initialText: 'otra' })).toBe(false)
+    expect(sameInquiryCard(initial, { ...initial, suggestedText: 'turquesa' })).toBe(false)
   })
 })

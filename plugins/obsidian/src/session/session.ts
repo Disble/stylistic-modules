@@ -1,8 +1,8 @@
 import { REVIEW_CLOSED_MESSAGE, buildDiscardToastMessage } from '@stylistic/design'
-import { acceptCard, discardCards, keptOutside, rejectCard, restoreCards, restoreReview } from '../review/review'
+import { acceptCard, discardCards, finishUpdate, keptOutside, rejectCard, restoreCards, restoreReview, startUpdate } from '../review/review'
 import type { AnalysisResult } from '../analysis/analysis.types'
 import type { RemovedCard, Review, Selection } from '../review/review.types'
-import { isAccepted, isPending, markedText, placeSuggestions, settleMark } from './session.helpers'
+import { conflictTextOf, isAccepted, isPending, markedText, placeSuggestions, proposalOf, settleMark } from './session.helpers'
 import { NO_NOTE_MESSAGE, SELECTION_PREVIEW_LENGTH, UNDO_DURATION_MS } from './session.constants'
 import type { NoteHandle, PendingQuery, SelectionPreview, Session, SessionPorts, SessionState } from './session.types'
 
@@ -144,22 +144,57 @@ export function createSession(ports: SessionPorts): Session {
       await keep(note.path, review)
       set({ message: undefined })
     },
+    async update(id, from, to, origin) {
+      const review = state.review
+      const path = state.path
+      if (!review || !path) return { status: 'failed' }
+      const card = review.cards.find((candidate) => candidate.id === id && candidate.status === 'pending')
+      if (!card || card.type !== 'track-change') return { status: 'failed' }
+      const note = shown()
+      const marked = markedText(note, id)
+      if (
+        !note ||
+        !marked ||
+        card.original === undefined ||
+        marked.text !== card.original ||
+        (card.proposed ?? '') !== from
+      ) {
+        const text = marked ? conflictTextOf(marked.text, from, to, card.initialText) : undefined
+        return text === undefined ? { status: 'conflict' } : { status: 'conflict', text }
+      }
+      const changed = finishUpdate(startUpdate(review, id, from, to, origin), id)
+      try {
+        await ports.store.saveReview(path, changed)
+      } catch {
+        return { status: 'failed' }
+      }
+      set({ path, review: changed })
+      return { status: 'updated' }
+    },
     async accept(id, comment) {
       if (!state.review || !state.path) return
       const pending = isPending(state.review, id)
+      const proposal = proposalOf(state.review.cards.find((candidate) => candidate.id === id))
       const note = shown()
       const marked = markedText(note, id)
       const { review, replacement } = acceptCard(state.review, id, marked?.text)
       settleMark(note, marked, id, replacement)
       await keep(state.path, review)
-      if (pending && isAccepted(review, id)) ports.feedback(id, 'accept', comment)
+      if (pending && isAccepted(review, id)) {
+        if (proposal) ports.feedback(id, 'accept', comment, proposal)
+        else ports.feedback(id, 'accept', comment)
+      }
     },
     async reject(id, comment) {
       if (!state.review || !state.path) return
       const pending = isPending(state.review, id)
+      const proposal = proposalOf(state.review.cards.find((candidate) => candidate.id === id))
       shown()?.removeMark(id)
       await keep(state.path, rejectCard(state.review, id))
-      if (pending) ports.feedback(id, 'reject', comment)
+      if (pending) {
+        if (proposal) ports.feedback(id, 'reject', comment, proposal)
+        else ports.feedback(id, 'reject', comment)
+      }
     },
     discard: discardCardsOf,
     async undoDiscard() {

@@ -60,34 +60,57 @@ export function createCardsFromLedger(entries: readonly LedgerEntry[]): ResultsP
   return entries.map((entry) => {
     const suggestion: Suggestion = entry.suggestion;
     const { review } = entry;
+    let card: ResultsPanelCardState;
 
     switch (review.kind) {
       case "pending":
       case "resolution-requested":
-        return createCard(suggestion, undefined);
+        card = createCard(suggestion, undefined);
+        break;
       case "apply-failed":
-        return createCard(suggestion, {
+        card = createCard(suggestion, {
           suggestion,
           reason: review.reason,
           message: review.message,
           ...(review.stage ? { locateFailure: { stage: review.stage } } : {}),
         });
+        break;
       case "resolved":
-        return createProcessedCard(
+        card = createProcessedCard(
           suggestion,
           review.action === "accept" ? "accepted" : "rejected",
           undefined
         );
+        break;
       case "closed":
-        return review.status === "resolved-outside-stylistic"
-          ? createProcessedCard(suggestion, "unobservable", RESOLVED_OUTSIDE_NOTE)
-          : createProcessedCard(
-              suggestion,
-              mapResultStatusToState(review.status),
-              getResolutionNote(mapResultStatusToState(review.status), review.status)
-            );
+        card =
+          review.status === "resolved-outside-stylistic"
+            ? createProcessedCard(suggestion, "unobservable", RESOLVED_OUTSIDE_NOTE)
+            : createProcessedCard(
+                suggestion,
+                mapResultStatusToState(review.status),
+                getResolutionNote(mapResultStatusToState(review.status), review.status)
+              );
+        break;
     }
+
+    return cardWithLedgerUpdate(card, entry);
   });
+}
+
+/** Keeps the initial proposal and origin an updated ledger entry carries. */
+function cardWithLedgerUpdate(
+  card: ResultsPanelCardState,
+  entry: LedgerEntry
+): ResultsPanelCardState {
+  if (entry.initialText === undefined && entry.origin === undefined) {
+    return card;
+  }
+  return {
+    ...card,
+    ...(entry.initialText !== undefined ? { initialText: entry.initialText } : {}),
+    ...(entry.origin !== undefined ? { origin: entry.origin } : {}),
+  };
 }
 
 /** Orders cards by lifecycle group, keeping each group's relative order. */
@@ -263,7 +286,14 @@ export function showResultsPanelCards(
   if (previous.review === context.review) {
     for (const card of cards) {
       const session = previous.inquiries.get(card.suggestion.id);
-      if (session && isAwaitingAuthor(card) && sameInquiryCard(session.card, card.suggestion)) {
+      const candidate =
+        card.initialText !== undefined
+          ? { ...card.suggestion, initialText: card.initialText }
+          : card.suggestion;
+      if (session && isAwaitingAuthor(card) && sameInquiryCard(session.card, candidate)) {
+        if (typeof card.suggestion.suggestedText === "string") {
+          session.setProposal(card.suggestion.suggestedText);
+        }
         inquiries.set(card.suggestion.id, session);
       }
     }
@@ -276,8 +306,10 @@ export function showResultsPanelCards(
     if (!kept) session.stopPolling();
   });
   const { inquiry } = useResultsPanelStore.getState();
-  const keptInquiry =
-    inquiry && inquiries.has(inquiry.card.id) ? { ...inquiry, canSend: false } : undefined;
+  const keptSession = inquiry ? inquiries.get(inquiry.card.id) : undefined;
+  const keptInquiry = keptSession
+    ? { ...inquiry!, card: keptSession.currentCard, initialCard: keptSession.card, canSend: false }
+    : undefined;
 
   RESULTS_PANEL_SESSION.context = { ...context, inquiries };
   clearToastTimer();
@@ -286,6 +318,7 @@ export function showResultsPanelCards(
     {
       activeFilter: "all",
       canInquire: false,
+      canUpdate: Boolean(context.deps?.updateSuggestion),
       cards: sortCards(cards),
       inquiry: keptInquiry,
       review: context.review,

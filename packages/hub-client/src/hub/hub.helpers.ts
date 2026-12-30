@@ -157,6 +157,7 @@ export function cleanInquiryAvailability(value: unknown): InquiryAvailability {
   if (!isRecord(value) || value.available !== true) return { available: false, progress: false }
   const availability: InquiryAvailability = { available: true, progress: value.progress === true }
   if (value.alternatives === true) availability.alternatives = true
+  if (value.proposalText === true) availability.proposalText = true
   const models = cleanModels(value.models)
   if (models !== undefined) availability.models = models
   if (value.defaultModel === null) availability.defaultModel = null
@@ -190,7 +191,7 @@ export function cleanInquiryProgress(value: unknown): InquiryStep[] {
  * Copies a question request and keeps the newer fields only when this hub announced them. The caller's object is
  * left untouched, and an older hub sees exactly the request it always did.
  */
-export function cleanInquiryRequest(body: InquiryRequest, allowProgress: boolean, allowModels: boolean, allowAlternatives: boolean): InquiryRequest {
+export function cleanInquiryRequest(body: InquiryRequest, allowProgress: boolean, allowModels: boolean, allowAlternatives: boolean, allowProposalText = false): InquiryRequest {
   const copy: { [key: string]: unknown } = {}
   const source = body as unknown as { [key: string]: unknown }
   for (const key in source) {
@@ -199,6 +200,7 @@ export function cleanInquiryRequest(body: InquiryRequest, allowProgress: boolean
   if (!allowProgress) delete copy.progressId
   if (!allowModels) delete copy.model
   if (!allowAlternatives || copy.alternatives !== true) delete copy.alternatives
+  if (!allowProposalText || typeof copy.currentText !== 'string') delete copy.currentText
   return copy as unknown as InquiryRequest
 }
 

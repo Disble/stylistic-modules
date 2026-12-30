@@ -16,12 +16,13 @@ export function captureEditorialInquiry(
   return { question, card, surrounding: { before: surrounding.before, after: surrounding.after } }
 }
 
-/** Whether both cards carry the same text, as the shared panel compares them before keeping a conversation. */
-export function sameInquiryCard(card: InquiryCard, candidate: InquiryCard): boolean {
+/** Whether both cards carry the same text, comparing the candidate's initial proposal when it carries one. */
+export function sameInquiryCard(card: InquiryCard, candidate: InquiryCard & { initialText?: string }): boolean {
+  const candidateText = candidate.initialText !== undefined ? candidate.initialText : candidate.suggestedText
   return (
     card.context === candidate.context &&
     (card.original ?? card.anchor) === (candidate.original ?? candidate.anchor) &&
-    card.suggestedText === candidate.suggestedText &&
+    card.suggestedText === candidateText &&
     card.justification === candidate.justification
   )
 }

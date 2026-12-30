@@ -39,7 +39,14 @@ vi.mock("../../../ResultsPanelStore", async (importOriginal) => {
   };
 });
 
-import { resetResultsPanelState } from "../../../ResultsPanelStore";
+import {
+  getResultsPanelState,
+  openResultsPanelInquiry,
+  resetResultsPanelState,
+  saveResultsPanelSuggestion,
+  setResultsPanelSuggestionDraft,
+} from "../../../ResultsPanelStore";
+import { InquiryReference } from "../../InquiryReference";
 import { ask, open, render, textOf } from "./InquiryPanelTestHelper";
 
 /** Alternatives with two options, a title and a line break kept inside the second option. */
@@ -188,7 +195,7 @@ describe("InquiryPanel alternatives", () => {
     expect(field.focus).not.toHaveBeenCalled();
   });
 
-  it("never offers Usar esta alternativa", async () => {
+  it("offers no use action when the host cannot update", async () => {
     await open(vi.fn<AskInquiry>().mockResolvedValue(ALTERNATIVES_REPLY));
     await ask("¿Otra forma?");
     const tree = render().current;
@@ -230,3 +237,75 @@ function elementText(value: unknown): string {
   }
   return "";
 }
+
+describe("using an alternative from the inquiry", () => {
+  beforeEach(() => {
+    resetResultsPanelState();
+  });
+
+  afterEach(() => {
+    resetResultsPanelState();
+  });
+
+  it("closes the inquiry and opens the card field with that text and origin alternative", async () => {
+    const update = vi.fn().mockResolvedValue({ status: "updated" });
+    await open(
+      vi.fn<AskInquiry>().mockResolvedValue(ALTERNATIVES_REPLY),
+      () => Promise.resolve(true),
+      undefined,
+      undefined,
+      { updateSuggestion: update }
+    );
+    await ask("¿Otra forma?");
+    const tree = render().current;
+    const uses = findByTestId(tree, "inquiry-use-alternative");
+    expect(uses).toHaveLength(2);
+    expect(textOf(tree)).toContain(
+      "Se abre en la tarjeta para que la revises. El documento no cambia hasta que aceptes."
+    );
+
+    uses[0].props.onClick();
+
+    expect(getResultsPanelState().inquiry).toBeUndefined();
+    expect(getResultsPanelState().cards[0]).toMatchObject({
+      editOpen: true,
+      editText: "texto nuevo",
+      editOrigin: "alternative",
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("keeps the conversation after the proposal changes, showing the current proposal and comparing with the initial one", async () => {
+    const update = vi.fn().mockResolvedValue({ status: "updated" });
+    await open(
+      vi.fn<AskInquiry>().mockResolvedValue(ALTERNATIVES_REPLY),
+      () => Promise.resolve(true),
+      undefined,
+      undefined,
+      { updateSuggestion: update }
+    );
+    await ask("¿Otra forma?");
+    getByTestId(
+      findByTestId(render().current, "inquiry-alternative")[0],
+      "inquiry-use-alternative"
+    ).props.onClick();
+    setResultsPanelSuggestionDraft("a", "texto nuevo revisado");
+    await saveResultsPanelSuggestion("a");
+    await vi.waitFor(() =>
+      expect(getResultsPanelState().cards[0].suggestion.suggestedText).toBe("texto nuevo revisado")
+    );
+
+    openResultsPanelInquiry("a");
+    const reopened = render();
+    const tree = reopened.current;
+    const reference = findElements(tree, (element) => element.type === InquiryReference)[0];
+    expect(reference.props.card.suggestedText).toBe("texto nuevo revisado");
+    expect(findByTestId(tree, "inquiry-asked")).toHaveLength(1);
+    expect(textOf(tree)).toContain("Otras formas");
+
+    findByTestId(tree, "inquiry-differences-toggle")[0].props.onClick();
+    const del = findElements(reopened.current, (element) => element.type === "del")[0];
+    expect(elementText(del)).toBe("[se quita: sugerido]");
+    expect(elementText(del)).not.toContain("revisado");
+  });
+});

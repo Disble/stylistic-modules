@@ -33,6 +33,7 @@ export function ResultsPanel(): React.JSX.Element | null {
     summaryText,
     toast,
     toggleFeedback,
+    update,
     visible,
     visibleCards,
   } = useResultsPanel();
@@ -114,6 +115,7 @@ export function ResultsPanel(): React.JSX.Element | null {
                   onNavigate={navigateToSuggestion}
                   onReject={rejectSuggestion}
                   onToggleFeedback={toggleFeedback}
+                  update={update}
                 />
               ))}
             </ul>

@@ -85,6 +85,8 @@ export interface InquirySessionOptions {
   progress?: boolean | (() => boolean)
   /** Whether the hub announced alternatives, or a check of the current announcement; without it no alternatives is requested. */
   alternatives?: boolean | (() => boolean)
+  /** Whether the hub announced the current proposal in follow-ups, or a check of the current announcement. */
+  proposalText?: boolean | (() => boolean)
   /** The models the hub offers; absent when it announced none. */
   models?: readonly InquiryModel[]
   /** The model the hub usually uses. */
@@ -106,6 +108,9 @@ export class InquirySession {
   private resolvedSurrounding?: EditorialInquiry['surrounding']
   private readonly progressSetting: boolean | (() => boolean)
   private readonly alternativesSetting: boolean | (() => boolean)
+  private readonly proposalTextSetting: boolean | (() => boolean)
+  private currentText?: string
+  private firstText?: string
   private readonly progressOf?: (progressId: string) => Promise<readonly InquiryStep[]>
   private readonly later?: (run: () => void, ms: number) => () => void
   private readonly now: () => number
@@ -135,9 +140,12 @@ export class InquirySession {
     options?: InquirySessionOptions
   ) {
     this.snapshot = captureEditorialInquiry('', source, fitInquirySurrounding(surrounding))
+    this.currentText = this.snapshot.card.suggestedText
+    this.firstText = this.snapshot.card.suggestedText
     const settings = options ?? {}
     this.progressSetting = settings.progress === undefined ? false : settings.progress
     this.alternativesSetting = settings.alternatives === undefined ? false : settings.alternatives
+    this.proposalTextSetting = settings.proposalText === undefined ? false : settings.proposalText
     this.progressOf = settings.progressOf
     this.later = settings.later
     this.now = settings.now ?? function () { return new Date().getTime() }
@@ -170,8 +178,28 @@ export class InquirySession {
     return typeof setting === 'function' ? setting() === true : setting === true
   }
 
+  private proposalTextAvailable(): boolean {
+    const setting = this.proposalTextSetting
+    return typeof setting === 'function' ? setting() === true : setting === true
+  }
+
   get card(): Readonly<InquiryCard> {
     return this.snapshot.card
+  }
+
+  /** The card with its current pending proposal, while the captured card stays the first one. */
+  get currentCard(): Readonly<InquiryCard> {
+    if (this.currentText === this.snapshot.card.suggestedText) return this.snapshot.card
+    const changed: InquiryCard = { ...this.snapshot.card }
+    if (this.currentText === undefined) delete changed.suggestedText
+    else changed.suggestedText = this.currentText
+    return changed
+  }
+
+  /** Shows the proposal the pending suggestion has now; it does not change the captured card or the thread. */
+  setProposal(text: string): void {
+    if (this.snapshot.card.type !== 'track-change' || this.currentText === text) return
+    this.currentText = text
   }
 
   /** The surrounding text the session sent or would send with the first question. */
@@ -354,9 +382,11 @@ export class InquirySession {
 
   /** Sends the first or a following question with the surrounding already fixed. */
   private askNow(question: string, surrounding: EditorialInquiry['surrounding']): Promise<void> | undefined {
+    const cardNow = this.currentCard
+    if (!this.threadId) this.firstText = cardNow.suggestedText
     const request = this.threadId
       ? { threadId: this.threadId, question: question }
-      : { ...this.snapshot, question: question, surrounding: surrounding }
+      : { ...this.snapshot, card: cardNow, question: question, surrounding: surrounding }
     this.pending = true
     this.error = ''
     this.webDeclined = true
@@ -370,7 +400,7 @@ export class InquirySession {
   private submit(
     request:
       | (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string; alternatives?: true })
-      | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true },
+      | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true; currentText?: string },
     question: string,
     webAllowed: boolean
   ): Promise<void> | undefined {
@@ -408,16 +438,19 @@ export class InquirySession {
     })
   }
 
-  /** Adds the chosen model and, when announced, the progressId and alternatives to a question request. */
+  /** Adds the chosen model and, when announced, the progressId, alternatives and current proposal. */
   private requestOf(
     request:
       | (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string; alternatives?: true })
-      | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true },
+      | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true; currentText?: string },
     progressId: string | undefined
-  ): (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string; alternatives?: true }) | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true } {
+  ): (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string; alternatives?: true }) | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true; currentText?: string } {
     if (progressId !== undefined) request.progressId = progressId
     if (this.chosenModel !== undefined) request.model = this.chosenModel
     if (this.alternativesAvailable()) request.alternatives = true
+    if ('threadId' in request && this.proposalTextAvailable() && this.currentText !== this.firstText && this.currentText !== undefined) {
+      request.currentText = this.currentText
+    }
     return request
   }
 

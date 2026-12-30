@@ -30,5 +30,7 @@ export function useInquiryAlternatives(): InquiryAlternativesClasses {
     removed: styles.removed,
     added: styles.added,
     srOnly: styles.srOnly,
+    use: styles.use,
+    note: styles.note,
   };
 }
