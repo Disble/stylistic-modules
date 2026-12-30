@@ -108,3 +108,5 @@ Current taskpane guardrail suites live under:
 
 These are valid tests, but they are still Tier 2 compared with strict adapter
 and workflow coverage.
+
+Real Word on Windows (copies only, own process): [word-automation skill](../../.claude/skills/word-automation/SKILL.md); Word 2016 checks live on the VM in [`word-2016-vm.md`](../../word-legacy/docs/word-2016-vm.md).

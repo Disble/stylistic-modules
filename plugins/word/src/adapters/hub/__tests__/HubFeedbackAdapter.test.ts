@@ -78,3 +78,24 @@ describe("HubFeedbackAdapter", () => {
     );
   });
 });
+
+describe("HubFeedbackAdapter proposal", () => {
+  it("forwards the optional proposal as the fourth feedback argument", async () => {
+    const feedback = vi.fn().mockResolvedValue(undefined);
+    const adapter = new HubFeedbackAdapter({
+      feedback,
+    } as unknown as import("@stylistic/hub-client").Hub);
+    const payload = {
+      suggestionId: "s1",
+      action: "accept" as const,
+      proposal: { text: "turquesa", origin: "alternative" as const },
+    };
+
+    await adapter.sendFeedback(payload);
+
+    expect(feedback).toHaveBeenCalledWith("s1", "accept", undefined, {
+      text: "turquesa",
+      origin: "alternative",
+    });
+  });
+});

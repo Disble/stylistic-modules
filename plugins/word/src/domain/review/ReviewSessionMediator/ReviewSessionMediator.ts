@@ -22,6 +22,7 @@ import type {
 } from "@stylistic/ui";
 import { DocumentReviewStateMachine } from "@stylistic/ui";
 import { SuggestionResolutionWorkflow } from "../../suggestion/SuggestionResolutionWorkflow";
+import type { ProposalOf } from "../../suggestion/SuggestionResolutionWorkflow";
 
 /**
  * Explicit mediator for taskpane review coordination.
@@ -31,9 +32,14 @@ export class ReviewSessionMediator {
 
   constructor(
     private readonly documentPort: IDocumentPort,
-    feedbackPort: IFeedbackPort
+    feedbackPort: IFeedbackPort,
+    proposalOf?: ProposalOf
   ) {
-    this.resolutionWorkflow = new SuggestionResolutionWorkflow(documentPort, feedbackPort);
+    this.resolutionWorkflow = new SuggestionResolutionWorkflow(
+      documentPort,
+      feedbackPort,
+      proposalOf
+    );
   }
 
   private readonly resolutionWorkflow: SuggestionResolutionWorkflow;

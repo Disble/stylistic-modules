@@ -16,6 +16,10 @@ const SUGGESTION: Suggestion = {
 const doubles = vi.hoisted(() => ({
   navigateToText: vi.fn(),
   rejectSuggestion: vi.fn(),
+  readSuggestionMark: vi.fn(),
+  updatePendingSuggestion: vi.fn(),
+  ledgerLoad: vi.fn(),
+  ledgerSave: vi.fn(),
   diagnosticsOptions: undefined as
     { addinVersion: string; readHost: () => { platform: string; version: string } } | undefined,
   diagnosticsHub: undefined as Hub | undefined,
@@ -25,6 +29,22 @@ const doubles = vi.hoisted(() => ({
 vi.mock("../../../adapters/word/WordAdapter", () => ({
   WordAdapter: class {
     navigateToText = doubles.navigateToText;
+    readSuggestionMark = doubles.readSuggestionMark;
+    updatePendingSuggestion = doubles.updatePendingSuggestion;
+    putBackPendingSuggestion = vi.fn().mockResolvedValue(true);
+    cleanupSuggestionUpdateOperation = vi.fn().mockResolvedValue(undefined);
+  },
+}));
+vi.mock("../../../adapters/word/ledger/WordCustomXmlReviewLedgerAdapter", () => ({
+  WordCustomXmlReviewLedgerAdapter: class {
+    load = doubles.ledgerLoad;
+    save = doubles.ledgerSave;
+    clear = vi.fn().mockResolvedValue(undefined);
+  },
+}));
+vi.mock("../../../adapters/word/ledger/WordPendingSuggestionArtifactsAdapter", () => ({
+  WordPendingSuggestionArtifactsAdapter: class {
+    getPendingSuggestionIds = vi.fn().mockResolvedValue(new Set());
   },
 }));
 vi.mock("../../../adapters/word/WordInquirySourceAdapter", () => ({
@@ -50,6 +70,7 @@ vi.mock("../../../domain/review/ReviewLedgerRecordingResolver", () => ({
 
 import { createTaskpaneComposition } from "../taskpane.helpers";
 import type { Hub } from "@stylistic/hub-client";
+import { ReviewLedger } from "@stylistic/ui";
 import type { Suggestion } from "@stylistic/ui";
 
 describe("createTaskpaneComposition", () => {
@@ -59,6 +80,15 @@ describe("createTaskpaneComposition", () => {
     doubles.diagnosticsOptions = undefined;
     doubles.diagnosticsHub = undefined;
     doubles.readInquiry.mockReset().mockResolvedValue({ paragraphs: [] });
+    doubles.readSuggestionMark.mockReset().mockImplementation(async (target: Suggestion) => ({
+      present: true,
+      proposal: target.suggestedText,
+      originalText: target.anchor,
+      original: "intact",
+    }));
+    doubles.updatePendingSuggestion.mockReset().mockResolvedValue(undefined);
+    doubles.ledgerLoad.mockReset().mockResolvedValue({ status: "absent" });
+    doubles.ledgerSave.mockReset().mockResolvedValue(undefined);
     (globalThis as { Office?: unknown }).Office = {
       context: { diagnostics: { platform: 3, version: "16.0.1" } },
     };
@@ -176,5 +206,52 @@ describe("createTaskpaneComposition", () => {
     await bootstrapRuntime.cardRendererDeps.rejectSuggestion(suggestion, "no me gusta");
 
     expect(doubles.rejectSuggestion).toHaveBeenCalledWith(suggestion, "no me gusta");
+  });
+
+  it("updates a pending proposal on the queue and ignores a second click while it runs", async () => {
+    doubles.ledgerLoad.mockResolvedValue({
+      status: "loaded",
+      snapshot: ReviewLedger.empty()
+        .recordAnalysis({
+          analysisId: "a1",
+          isSelection: false,
+          recordedAt: "2026-12-30T10:00:00.000Z",
+          suggestions: [SUGGESTION],
+          failures: [],
+        })
+        .toSnapshot(),
+    });
+    const pending = Promise.resolve();
+    doubles.updatePendingSuggestion.mockReturnValueOnce(pending);
+    const { bootstrapRuntime } = createTaskpaneComposition();
+    const update = bootstrapRuntime.cardRendererDeps.updateSuggestion!;
+
+    const first = update(SUGGESTION, "nuevo", "author");
+    const second = update(SUGGESTION, "nuevo", "author");
+
+    expect(second).toBe(first);
+    await expect(first).resolves.toEqual({ status: "updated" });
+    expect(doubles.updatePendingSuggestion).toHaveBeenCalledOnce();
+  });
+
+  it("reports a failed update when the host reading throws", async () => {
+    doubles.ledgerLoad.mockResolvedValue({
+      status: "loaded",
+      snapshot: ReviewLedger.empty()
+        .recordAnalysis({
+          analysisId: "a1",
+          isSelection: false,
+          recordedAt: "2026-12-30T10:00:00.000Z",
+          suggestions: [SUGGESTION],
+          failures: [],
+        })
+        .toSnapshot(),
+    });
+    doubles.readSuggestionMark.mockRejectedValueOnce(new Error("host busy"));
+    const { bootstrapRuntime } = createTaskpaneComposition();
+
+    await expect(
+      bootstrapRuntime.cardRendererDeps.updateSuggestion!(SUGGESTION, "nuevo", "author")
+    ).resolves.toEqual({ status: "failed" });
   });
 });

@@ -178,3 +178,35 @@ describe("ReviewSessionMediator", () => {
     });
   });
 });
+
+describe("ReviewSessionMediator proposal feedback", () => {
+  it("passes the ledger proposal provider to the resolution workflow", async () => {
+    const documentPort = {
+      acceptSuggestion: vi.fn().mockResolvedValue(
+        makeActionResult({
+          pendingAfter: {
+            pendingStylisticArtifacts: 0,
+            hasPendingStylisticArtifacts: false,
+            trackChangesActive: true,
+          },
+          documentState: "ready-to-disable-track-changes",
+          cleanupPreview: { deletable: 0, kept: 0 },
+        })
+      ),
+      getCleanupPreview: vi.fn(),
+    } as unknown as IDocumentPort;
+    const sendFeedback = vi.fn().mockResolvedValue(undefined);
+    const mediator = new ReviewSessionMediator(documentPort, { sendFeedback }, async () => ({
+      text: "turquesa",
+      origin: "alternative",
+    }));
+
+    await mediator.acceptSuggestion(makeSuggestion());
+
+    expect(sendFeedback).toHaveBeenCalledWith(
+      expect.objectContaining({
+        proposal: { text: "turquesa", origin: "alternative" },
+      })
+    );
+  });
+});
