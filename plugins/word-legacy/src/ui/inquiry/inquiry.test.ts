@@ -146,14 +146,14 @@ describe('the entry on a card', () => {
     })
   })
 
-  it('is on the pending cards only, after a single check for the whole pane', () => {
+  it('is on the pending cards only, asking again for each shown or refreshed review', () => {
     return mount().then(function (h) {
       h.push(review(item('a'), item('b'), item('c', 'accepted'), item('d', 'rejected'), item('e', 'closed'), item('f', 'failed')))
       h.push(review(item('a'), item('b'), item('c', 'accepted'), item('d', 'rejected'), item('e', 'closed'), item('f', 'failed')))
       expect(texts(h, '.card-inquire .btn')).toEqual(['Consultar', 'Consultar'])
       expect(h.root.querySelector('[data-suggestion-id="a"] .card-inquire')).not.toBeNull()
       expect(h.root.querySelector('[data-suggestion-id="b"] .card-inquire')).not.toBeNull()
-      expect(h.probes.count).toBe(1)
+      expect(h.probes.count).toBe(3)
       one(h, '[data-suggestion-id="a"] .btn-primary').click()
       expect(h.root.querySelector('[data-suggestion-id="a"] .card-inquire')).toBeNull()
     })

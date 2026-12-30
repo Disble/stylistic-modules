@@ -5,7 +5,7 @@ import type { AppContext } from '../app/app.types'
 import type { Item } from '../../domain/item/item.types'
 import { createLocalPreferences } from '../../domain/preferences/preferences'
 import { mountApp } from '../app/app'
-import type { InquiryDocument } from '@stylistic/core'
+import type { InquiryAvailability, InquiryDocument } from '@stylistic/core'
 import { createInquiryState, detectInquiries, openInquiry, stopAllInquiries } from './inquiryActions'
 import { entryOf } from './inquiryActions.helpers'
 
@@ -187,6 +187,165 @@ describe('the model and progress of a card', () => {
     })
   })
 
+  it('asks again each time a review is shown or refreshed, keeping current access while the answer is pending', async function () {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    let available = true
+    let checks = 0
+    let answer: ((value: InquiryAvailability) => void) | undefined
+    let immediate = true
+    let push: (state: FlowState) => void = function () {}
+    const flow: Flow = {
+      analyze: function () { return Promise.resolve() },
+      restore: function () { return Promise.resolve(false) },
+      clearLedger: function () { return Promise.resolve() },
+      discardFailed: function () { return function () {} },
+      retryQuery: function () { return Promise.resolve() },
+      cancel: function () { return Promise.resolve() },
+      resolve: function () { return Promise.resolve() },
+      reveal: function () { return Promise.resolve() }
+    }
+    const inquiries = {
+      canInquire: function () { return Promise.resolve(available) },
+      inquiryAvailability: function () {
+        checks++
+        if (immediate) return Promise.resolve({ available: available, progress: false })
+        return new Promise<InquiryAvailability>(function (resolve) { answer = resolve })
+      },
+      inquire: function () { return Promise.reject(new Error('no')) }
+    }
+    mountApp(root, {
+      createFlow: function (onState) { push = onState; return flow },
+      hub: function () { throw new Error('no preferences') },
+      inquiries: inquiries,
+      prefs: createLocalPreferences({ get: function () { return undefined }, set: function () {} }),
+      documentTitle: function () { return undefined },
+      watchSelection: function () {}
+    })
+    await settle()
+    push(review(item('a', 'The a ship.', 'a')))
+    await settle()
+    expect(root.querySelector('.card-inquire')).not.toBeNull()
+    const before = checks
+    immediate = false
+    available = false
+    push(review(item('a', 'The a ship.', 'a')))
+    expect(checks).toBe(before + 1)
+    expect(root.querySelector('.card-inquire')).not.toBeNull()
+    answer!({ available: false, progress: false })
+    await settle()
+    expect(root.querySelector('.card-inquire')).toBeNull()
+  })
+
+  it('resumes the open waiting question when availability returns and keeps a closed card paused', async function () {
+    vi.useFakeTimers()
+    try {
+      const root = document.createElement('div')
+      document.body.appendChild(root)
+      let available = true
+      let push: (state: FlowState) => void = function () {}
+      const progress = vi.fn(function () {
+        return Promise.resolve([{ kind: 'read_card', state: 'running', durationMs: 100 }])
+      })
+      const flow: Flow = {
+        analyze: function () { return Promise.resolve() },
+        restore: function () { return Promise.resolve(false) },
+        clearLedger: function () { return Promise.resolve() },
+        discardFailed: function () { return function () {} },
+        retryQuery: function () { return Promise.resolve() },
+        cancel: function () { return Promise.resolve() },
+        resolve: function () { return Promise.resolve() },
+        reveal: function () { return Promise.resolve() }
+      }
+      const inquiries = {
+        canInquire: function () { return Promise.resolve(available) },
+        inquiryAvailability: function () {
+          return Promise.resolve(available ? { available: true, progress: true } : { available: false, progress: false })
+        },
+        inquiryProgress: progress,
+        inquire: function () { return new Promise<InquiryReply>(function () {}) }
+      }
+      mountApp(root, {
+        createFlow: function (onState) { push = onState; return flow },
+        hub: function () { throw new Error('no preferences') },
+        inquiries: inquiries,
+        prefs: createLocalPreferences({ get: function () { return undefined }, set: function () {} }),
+        documentTitle: function () { return undefined },
+        watchSelection: function () {}
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      push(review(item('a', 'The a ship.', 'a')))
+      await vi.advanceTimersByTimeAsync(0)
+      ;(root.querySelector('[data-suggestion-id="a"] .card-inquire .btn') as HTMLButtonElement).click()
+      const box = root.querySelector('.inquiry textarea') as HTMLTextAreaElement
+      box.value = 'Why?'
+      box.dispatchEvent(new Event('input'))
+      ;(root.querySelector('.inquiry-composer .btn-primary') as HTMLButtonElement).click()
+      await vi.advanceTimersByTimeAsync(500)
+      expect(progress).toHaveBeenCalledTimes(1)
+      expect(root.querySelector('.step-line.live')).not.toBeNull()
+
+      available = false
+      push(review(item('a', 'The a ship.', 'a')))
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(progress).toHaveBeenCalledTimes(1)
+
+      available = true
+      push(review(item('a', 'The a ship.', 'a')))
+      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(500)
+      expect(progress).toHaveBeenCalledTimes(2)
+      expect(root.querySelector('.step-line.live')).not.toBeNull()
+
+      ;(root.querySelector('.inquiry-head .btn') as HTMLButtonElement).click()
+      await vi.advanceTimersByTimeAsync(500)
+      const afterClose = progress.mock.calls.length
+      push(review(item('a', 'The a ship.', 'a')))
+      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(progress).toHaveBeenCalledTimes(afterClose)
+
+      ;(root.querySelector('[data-suggestion-id="a"] .card-inquire .btn') as HTMLButtonElement).click()
+      await vi.advanceTimersByTimeAsync(500)
+      expect(progress).toHaveBeenCalledTimes(afterClose + 1)
+    } finally {
+      stopAllInquiries()
+      vi.useRealTimers()
+    }
+  })
+
+  it('ignores an older availability answer that arrives after a newer one', async function () {
+    let resolveFirst: (value: InquiryAvailability) => void = function () {}
+    let resolveSecond: (value: InquiryAvailability) => void = function () {}
+    let checks = 0
+    const ctx = {
+      root: document.createElement('div'),
+      inquiry: createInquiryState(),
+      render: function () {},
+      env: {
+        inquiries: {
+          canInquire: function () { return Promise.resolve(true) },
+          inquire: function () { return Promise.reject(new Error('no')) },
+          inquiryAvailability: function () {
+            checks++
+            return new Promise<InquiryAvailability>(function (resolve) {
+              if (checks === 1) resolveFirst = resolve
+              else resolveSecond = resolve
+            })
+          }
+        }
+      }
+    } as unknown as AppContext
+    detectInquiries(ctx)
+    detectInquiries(ctx)
+    resolveSecond({ available: false, progress: false })
+    await settle()
+    resolveFirst({ available: true, progress: true })
+    await settle()
+    expect(ctx.inquiry.available).toBe(false)
+    expect(ctx.inquiry.progress).toBe(false)
+  })
+
   it('passes the announced capabilities to the card session and sends a progressId on the first question', () => {
     const asked: InquiryRequest[] = []
     const ctx = {
@@ -311,6 +470,8 @@ describe('the model and progress of a card', () => {
       box.dispatchEvent(new Event('input'))
       ;(panel.querySelector('.inquiry-composer .btn-primary') as HTMLButtonElement).click()
       await vi.advanceTimersByTimeAsync(600)
+      // Let jsdom's own rendering frame from the last text update run before counting ours.
+      await vi.advanceTimersByTimeAsync(20)
       expect(vi.getTimerCount()).toBeGreaterThan(0)
 
       stopAllInquiries()

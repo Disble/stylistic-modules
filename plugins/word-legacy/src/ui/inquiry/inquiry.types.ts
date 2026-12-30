@@ -28,6 +28,8 @@ export interface ConversationActions {
   openOriginal: (url: string) => void
   /** A part around the conversation changed its height. */
   onLayout: () => void
+  /** Puts the focus on the question box, where a vanished waiting control hands it over. */
+  focusQuestion: () => void
 }
 
 /** The questions and answers so far. */

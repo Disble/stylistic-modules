@@ -1,4 +1,4 @@
-import type { InquiryModel, InquirySession } from '@stylistic/core'
+import type { InquiryAvailability, InquiryModel, InquirySession } from '@stylistic/core'
 import type { Suggestion } from '../../domain/suggestion/suggestion.types'
 import type { InquiryPanel } from '../inquiry/inquiry.types'
 
@@ -22,6 +22,10 @@ export interface InquiryState {
   models?: readonly InquiryModel[]
   /** The model the hub usually uses. */
   defaultModel?: string | null
+  /** The latest availability check; the answer of any earlier one is ignored. */
+  check?: Promise<InquiryAvailability>
+  /** Whether that latest check has not answered yet. */
+  checking?: boolean
   /** One per card asked about in the review on screen. */
   entries: InquiryEntry[]
   open: InquiryEntry | undefined

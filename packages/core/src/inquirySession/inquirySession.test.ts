@@ -766,6 +766,51 @@ describe('progress, steps and models in a session', () => {
     })
   })
 
+  it('resumes polling a waiting question when progress comes back, with no second chain', () => {
+    const scheduler = fakeScheduler()
+    let progressAvailable = true
+    let now = 1000
+    const pending = deferredReply()
+    const ask = vi.fn().mockReturnValueOnce(pending.promise)
+    const progressOf = vi.fn().mockResolvedValue([
+      { kind: 'read_card' as const, state: 'running' as const, durationMs: 200 }
+    ])
+    const session = new InquirySession(card, surrounding, ask, undefined, {
+      progress: function () { return progressAvailable },
+      progressOf,
+      later: (run, ms) => scheduler.later(run, ms),
+      now: () => now
+    })
+    session.edit('Why?')
+    const sent = session.send()!
+    scheduler.runNext(500)
+    return ticks(6).then(() => {
+      expect(session.pendingSteps).toHaveLength(1)
+      expect(scheduler.pending()).toBe(1)
+      progressAvailable = false
+      scheduler.runNext(500)
+      return ticks(6)
+    }).then(() => {
+      expect(scheduler.pending()).toBe(0)
+      progressAvailable = true
+      session.resumePolling()
+      expect(scheduler.pending()).toBe(1)
+      session.resumePolling()
+      expect(scheduler.pending()).toBe(1)
+      now = 2000
+      scheduler.runNext(500)
+      return ticks(6)
+    }).then(() => {
+      expect(progressOf).toHaveBeenCalledTimes(2)
+      expect(session.pendingStepsAt).toBe(2000)
+      expect(scheduler.pending()).toBe(1)
+      pending.resolve({ threadId: 'thread', answer: 'Why.' })
+      return sent
+    }).then(() => {
+      expect(scheduler.pending()).toBe(0)
+    })
+  })
+
   it('stops polling on stopPolling and later polls do not register', () => {
     const scheduler = fakeScheduler()
     const polled = makePromise<InquiryStep[]>()

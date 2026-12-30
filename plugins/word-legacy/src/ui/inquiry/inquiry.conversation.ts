@@ -279,11 +279,17 @@ export function createConversation(session: InquirySession, actions: Conversatio
   }
 
   function restorePendingFocus(): void {
-    let target: HTMLElement | null = null
-    if (latestAnswer) target = latestAnswer.querySelector('.inquiry-summary') as HTMLElement | null
-    if (!target) target = errorNode || null
-    if (!target) target = node
-    target.focus()
+    if (!session.error && latestAnswer) {
+      const last = session.turns[session.turns.length - 1]
+      if (last && last.steps.length > 0) {
+        const summary = latestAnswer.querySelector('.inquiry-summary') as HTMLElement | null
+        if (summary) {
+          summary.focus()
+          return
+        }
+      }
+    }
+    actions.focusQuestion()
   }
 
   function draw(): void {

@@ -2,7 +2,7 @@ import type { AppContext } from '../app/app.types'
 import { clear, el } from '../kit/dom/dom'
 import { body } from '../appViews/appViews'
 import { footer, overlays } from '../appChrome/appChrome'
-import { dropPastInquiries } from '../inquiryActions/inquiryActions'
+import { detectInquiries, dropPastInquiries } from '../inquiryActions/inquiryActions'
 import { fitInquiry, fitSettings, fitResults, patchWaiting, showsInquiry } from './appDraw.helpers'
 
 /**
@@ -29,13 +29,22 @@ export function fitBody(ctx: AppContext): void {
 
 /** Draws the pane from the state, keeping the scroll positions. */
 export function render(ctx: AppContext): void {
+  const s = ctx.s
+  if (s.current.phase === 'done') {
+    if (s.inquiryReview !== s.current) {
+      const firstShowing = s.inquiryReview === undefined
+      s.inquiryReview = s.current
+      if (!(firstShowing && ctx.inquiry.checking === true)) detectInquiries(ctx)
+    }
+  } else if (s.inquiryReview !== undefined) {
+    s.inquiryReview = undefined
+  }
   dropPastInquiries(ctx)
   if (patchWaiting(ctx)) return
   if (showsInquiry(ctx)) {
     fitBody(ctx)
     return
   }
-  const s = ctx.s
   const root = ctx.root
   const old = root.querySelector('.app-body') as HTMLElement | null
   const oldList = root.querySelector('.results-scroll') as HTMLElement | null

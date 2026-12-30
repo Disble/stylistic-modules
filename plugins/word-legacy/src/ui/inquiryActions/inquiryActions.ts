@@ -22,7 +22,7 @@ export function createInquiryState(): InquiryState {
   return { available: false, progress: false, entries: [], open: undefined, listScroll: 0 }
 }
 
-/** Asks the hub once whether this pane may ask questions and what it announced; a review on screen then gets its entries. */
+/** Asks the hub whether this pane may ask questions and what it announced; a review on screen then gets its entries. */
 export function detectInquiries(ctx: AppContext): void {
   const host = ctx.env.inquiries as AppContext['env']['inquiries'] & {
     inquiryAvailability?: () => Promise<InquiryAvailability>
@@ -32,7 +32,12 @@ export function detectInquiries(ctx: AppContext): void {
     : host.canInquire().then(function (available): InquiryAvailability {
       return { available: available === true, progress: false }
     })
+  ctx.inquiry.check = check
+  ctx.inquiry.checking = true
   function unavailable(): void {
+    if (ctx.inquiry.check !== check) return
+    ctx.inquiry.checking = false
+    const wasAvailable = ctx.inquiry.available
     ctx.inquiry.available = false
     ctx.inquiry.progress = false
     const entries = ctx.inquiry.entries
@@ -40,17 +45,21 @@ export function detectInquiries(ctx: AppContext): void {
       const entry = entries[index]
       if (entry) entry.session.stopPolling()
     }
+    if (wasAvailable) ctx.render()
   }
   check.then(function (availability) {
+    if (ctx.inquiry.check !== check) return
     if (!availability || availability.available !== true) {
       unavailable()
       return
     }
+    ctx.inquiry.checking = false
     ctx.inquiry.available = true
     ctx.inquiry.progress = availability.progress === true
     ctx.inquiry.models = availability.models
     ctx.inquiry.defaultModel = availability.defaultModel
     addEntries(ctx, function (id) { openInquiry(ctx, id) })
+    if (ctx.inquiry.open) ctx.inquiry.open.session.resumePolling()
   }, unavailable)
 }
 

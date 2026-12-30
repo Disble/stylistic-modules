@@ -64,6 +64,7 @@ export async function checkInquiryAccess(): Promise<void> {
   if (availability.available === true) {
     RESULTS_PANEL_SESSION.context.inquiryAvailability = availability;
     publishInquiryAccess(true);
+    findOpenInquiry()?.resumePolling();
     return;
   }
   RESULTS_PANEL_SESSION.context.inquiryAvailability = undefined;

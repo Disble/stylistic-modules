@@ -82,6 +82,7 @@ export class InquirySession {
   private chosenModel?: string
   private waitingToken = 0
   private pollCancel?: () => void
+  private polling = false
   private pollingPaused = false
   private activeProgressId?: string
   private reading = false
@@ -285,13 +286,12 @@ export class InquirySession {
     if (changed) this.notify()
   }
 
-  /** Resumes polling a question still waiting when its card is opened again. */
+  /** Resumes polling a question still waiting when its card is opened or access is accepted again. */
   resumePolling(): void {
-    if (!this.pollingPaused) return
     this.pollingPaused = false
-    if (this.pending && this.activeProgressId !== undefined && this.progressAvailable()) {
-      this.beginWaiting(this.activeProgressId)
-    }
+    if (!this.pending || this.activeProgressId === undefined) return
+    if (!this.progressAvailable() || this.polling) return
+    this.restartWaiting(this.activeProgressId)
   }
 
   /** Forgets an unsent read so a teardown or revoked access cannot send the question later. */
@@ -387,6 +387,19 @@ export class InquirySession {
     if (progressId !== undefined && this.progressAvailable() && !this.pollingPaused) this.schedulePoll(token, progressId)
   }
 
+  /** Stops the current chain without dropping the live steps of the question it was reading. */
+  private restartWaiting(progressId: string): void {
+    this.waitingToken += 1
+    if (this.pollCancel) {
+      const cancel = this.pollCancel
+      this.pollCancel = undefined
+      cancel()
+    }
+    this.polling = false
+    const token = this.waitingToken
+    if (this.progressAvailable() && !this.pollingPaused) this.schedulePoll(token, progressId)
+  }
+
   private finishWaiting(): void {
     this.waitingToken += 1
     if (this.pollCancel) {
@@ -394,6 +407,7 @@ export class InquirySession {
       this.pollCancel = undefined
       cancel()
     }
+    this.polling = false
     this.liveSteps = []
     this.liveStepsAt = 0
   }
@@ -402,23 +416,36 @@ export class InquirySession {
     const later = this.later
     const read = this.progressOf
     if (!later || !read) return
+    this.polling = true
     this.pollCancel = later(() => {
+      this.pollCancel = undefined
       this.pollNow(token, progressId)
     }, PROGRESS_POLL_MS)
   }
 
   private pollNow(token: number, progressId: string): void {
     const read = this.progressOf
-    if (!read || token !== this.waitingToken || !this.pending || this.pollingPaused) return
-    if (!this.progressAvailable()) return
+    if (token !== this.waitingToken) return
+    if (!read || !this.pending || this.pollingPaused || !this.progressAvailable()) {
+      this.polling = false
+      return
+    }
     read(progressId).then(steps => {
-      if (token !== this.waitingToken || !this.pending || this.pollingPaused || !this.progressAvailable()) return
+      if (token !== this.waitingToken) return
+      if (!this.pending || this.pollingPaused || !this.progressAvailable()) {
+        this.polling = false
+        return
+      }
       this.liveSteps = Array.isArray(steps) ? steps.slice() : []
       this.liveStepsAt = this.now()
       this.notify()
       this.schedulePoll(token, progressId)
     }, () => {
-      if (token !== this.waitingToken || !this.pending || this.pollingPaused || !this.progressAvailable()) return
+      if (token !== this.waitingToken) return
+      if (!this.pending || this.pollingPaused || !this.progressAvailable()) {
+        this.polling = false
+        return
+      }
       this.schedulePoll(token, progressId)
     })
   }

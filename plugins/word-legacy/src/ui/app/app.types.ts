@@ -82,6 +82,8 @@ export interface AppState {
   waitingScreen: WaitingScreen | undefined
   lastSelectionText: string | undefined
   drawn: DrawnNodes | undefined
+  /** The review state whose availability was last checked, so redraws do not ask again. */
+  inquiryReview?: FlowState
   saved: SettingsValues
   draft: SettingsValues
   maxLength: number

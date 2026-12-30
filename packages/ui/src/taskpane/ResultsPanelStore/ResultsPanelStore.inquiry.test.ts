@@ -258,6 +258,56 @@ describe("progress, steps, models and excerpts", () => {
     expect(progress).toHaveBeenCalledTimes(afterRevoke);
   });
 
+  it("resumes polling the open waiting question when access comes back and leaves a closed card paused", async () => {
+    vi.useFakeTimers();
+    let available = true;
+    const pendingReply = deferred<InquiryReply>();
+    const inquiryProgress = vi
+      .fn<() => Promise<readonly InquiryStep[]>>()
+      .mockResolvedValue([{ kind: "read_card", state: "running", durationMs: 120 }]);
+    const inquiry = vi.fn<AskInquiry>().mockReturnValue(pendingReply.promise);
+    const { deps } = makeDeps({
+      inquiryAvailability: () =>
+        Promise.resolve(
+          available ? { available: true, progress: true } : { available: false, progress: false }
+        ),
+      inquiryProgress,
+      inquire: inquiry,
+    });
+    restoreResultsPanel([entry("a")], deps);
+    await vi.advanceTimersByTimeAsync(0);
+    draft("a", "¿Por qué?");
+    const sent = sendResultsPanelInquiry();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(inquiryProgress).toHaveBeenCalledTimes(1);
+
+    available = false;
+    refreshResultsPanelInquiries();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(inquiryProgress).toHaveBeenCalledTimes(1);
+
+    available = true;
+    refreshResultsPanelInquiries();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(inquiryProgress).toHaveBeenCalledTimes(2);
+
+    closeResultsPanelInquiry();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(inquiryProgress).toHaveBeenCalledTimes(2);
+    refreshResultsPanelInquiries();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(inquiryProgress).toHaveBeenCalledTimes(2);
+
+    openResultsPanelInquiry("a");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(inquiryProgress).toHaveBeenCalledTimes(3);
+    pendingReply.resolve(REPLY);
+    await sent;
+  });
+
   it("stops polling at an error and ignores a late poll", async () => {
     vi.useFakeTimers();
     const poll = deferred<readonly InquiryStep[]>();

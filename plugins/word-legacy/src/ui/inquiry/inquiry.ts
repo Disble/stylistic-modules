@@ -13,12 +13,6 @@ import type { InquiryPanel, InquiryPanelOptions } from './inquiry.types'
 export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
   const session = options.session
   const reference = createReference(options.item, options.onLayout)
-  const conversation = createConversation(session, {
-    allowWeb: function () { allowWeb() },
-    declineWeb: function () { declineWeb() },
-    openOriginal: openOriginalLink,
-    onLayout: options.onLayout
-  })
   const label = el('label', 'sr-only', INQUIRY_COPY.question)
   label.setAttribute('for', 'inquiry-question')
   const box = createTextArea({
@@ -35,6 +29,13 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
       if (failed) draw()
       else send.disabled = !session.canSend
     }
+  })
+  const conversation = createConversation(session, {
+    allowWeb: function () { allowWeb() },
+    declineWeb: function () { declineWeb() },
+    openOriginal: openOriginalLink,
+    onLayout: options.onLayout,
+    focusQuestion: function () { box.focus() }
   })
   const send = createButton({
     ariaLabel: INQUIRY_COPY.send,
