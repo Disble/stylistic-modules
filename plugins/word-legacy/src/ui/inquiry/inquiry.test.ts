@@ -377,17 +377,13 @@ describe('the conversation', () => {
   it('sends the card with the first question and only the thread with the next one', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
-      open(h, 'a')
+      return settle().then(function () { open(h, 'a')
       type(h, '  Why? ')
       expect(sendButton(h).disabled).toBe(false)
       sendButton(h).click()
       sendButton(h).click()
       expect(h.asked.length).toBe(1)
-      expect((h.asked[0] as Asked).body).toStrictEqual({
-        question: 'Why?',
-        card: { id: 'a', type: 'track-change', category: 'Style', severity: 'high', context: 'The a ship.', anchor: 'a', suggestedText: 'new a', justification: 'Why a' },
-        surrounding: { before: 'The ', after: ' ship.' }
-      })
+      expect((h.asked[0] as Asked).body).toStrictEqual({ question: 'Why?', card: { id: 'a', type: 'track-change', category: 'Style', severity: 'high', context: 'The a ship.', anchor: 'a', suggestedText: 'new a', justification: 'Why a' }, surrounding: { before: 'The ', after: ' ship.' } })
       expect(texts(h, '.inquiry-mine')).toEqual(['Tú: Why?'])
       expect(texts(h, '.step-line.live .live-label')).toEqual(['Escribiendo la respuesta…'])
       expect(one(h, '.step-line.live .live-dot')).toBeDefined()
@@ -410,13 +406,14 @@ describe('the conversation', () => {
         expect(texts(h, '.answer .cited')).toEqual(['Because so.', 'Really.', 'Then this.'])
         expect(h.calls).toEqual([])
       })
+      })
     })
   })
 
   it('sends with Enter, leaves Shift+Enter to the box and ignores a blank question', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
-      open(h, 'a')
+      return settle().then(function () { open(h, 'a')
       type(h, '   ')
       expect(press(h, 13)).toBe(false)
       expect(h.asked.length).toBe(0)
@@ -425,13 +422,14 @@ describe('the conversation', () => {
       expect(h.asked.length).toBe(0)
       expect(press(h, 13)).toBe(false)
       expect(h.asked.length).toBe(1)
+      })
     })
   })
 
   it('says why it failed and gives the exact draft back, to be sent again by hand', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
-      open(h, 'a')
+      return settle().then(function () { open(h, 'a')
       type(h, ' Why?\n ')
       sendButton(h).click()
       return (h.asked[0] as Asked).fail({ code: 'no_model' }).then(function () {
@@ -453,13 +451,14 @@ describe('the conversation', () => {
         expect(texts(h, '.answer .cited')).toEqual(['Yes.'])
         expect(box(h).value).toBe('')
       })
+      })
     })
   })
 
   it('is kept per card: an answer that comes while another card is open waits in its own panel', () => {
     return mount().then(function (h) {
       h.push(review(item('a'), item('b')))
-      open(h, 'a')
+      return settle().then(function () { open(h, 'a')
       type(h, 'About a')
       sendButton(h).click()
       press(h, 27)
@@ -482,13 +481,14 @@ describe('the conversation', () => {
         sendButton(h).click()
         expect((h.asked[2] as Asked).body).toMatchObject({ question: 'About b', card: { id: 'b' } })
       })
+      })
     })
   })
 
   it('does not redraw the list when an answer comes after going back', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
-      open(h, 'a')
+      return settle().then(function () { open(h, 'a')
       type(h, 'Why?')
       sendButton(h).click()
       press(h, 27)
@@ -496,13 +496,14 @@ describe('the conversation', () => {
       return (h.asked[0] as Asked).answer({ threadId: 't', answer: 'Late' }).then(function () {
         expect(one(h, '.results')).toBe(list)
       })
+      })
     })
   })
 
   it('ends with its review: a new one closes the panel and starts clean, even with the same card id', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
-      open(h, 'a')
+      return settle().then(function () { open(h, 'a')
       type(h, 'Old question')
       sendButton(h).click()
       h.push({ phase: 'checking', items: [] })
@@ -519,13 +520,14 @@ describe('the conversation', () => {
         sendButton(h).click()
         expect((h.asked[1] as Asked).body).toMatchObject({ question: 'New question', card: { id: 'a', suggestedText: 'newer a' } })
       })
+      })
     })
   })
 
   it('keeps the place of who is reading back, and shows the answer from its question to who is at the end', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
-      open(h, 'a')
+      return settle().then(function () { open(h, 'a')
       const log = one(h, '.inquiry-log')
       Object.defineProperty(log, 'clientHeight', { value: 100 })
       Object.defineProperty(log, 'scrollHeight', { value: 500 })
@@ -542,6 +544,7 @@ describe('the conversation', () => {
       }).then(function () {
         expect(log.scrollTop).toBe(292)
         offset.mockRestore()
+      })
       })
     })
   })

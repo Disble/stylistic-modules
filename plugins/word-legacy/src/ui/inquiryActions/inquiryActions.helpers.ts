@@ -56,7 +56,7 @@ export function entryOf(ctx: AppContext, item: Item, onBack: () => void): Inquir
       session: session,
       onBack: onBack,
       onLayout: ctx.render,
-      canAsk: function () { return ctx.inquiry.available === true }
+      canAsk: function () { return ctx.inquiry.available === true && ctx.inquiry.checking !== true }
     })
   }
   entries.push(entry)
@@ -73,6 +73,15 @@ export function addEntries(ctx: AppContext, onInquire: (id: string) => void): vo
     const item = itemWhere(ctx, function (suggestion) { return suggestion.id === id })
     const row = item && inquireRow({ canInquire: true, resolving: !!ctx.s.resolving[id], item: item }, { onInquire: onInquire })
     if (row) card.appendChild(row)
+  }
+}
+
+/** Redraws every card's panel so its controls agree with the current access. */
+export function refreshPanels(ctx: AppContext): void {
+  const entries = ctx.inquiry.entries
+  for (let index = 0; index < entries.length; index++) {
+    const entry = entries[index]
+    if (entry) entry.panel.refresh()
   }
 }
 

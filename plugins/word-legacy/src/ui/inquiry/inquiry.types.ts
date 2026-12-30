@@ -20,6 +20,8 @@ export interface Reference {
 
 /** What the conversation needs to do when the author acts in it. */
 export interface ConversationActions {
+  /** Whether the hub still takes questions now; its controls must agree with it. */
+  canAsk: () => boolean
   /** Repeats the last question with web permission. */
   allowWeb: () => void
   /** Hides the web prompt without sending anything. */
@@ -50,6 +52,8 @@ export interface InquiryPanel {
   node: HTMLElement
   /** Called once the panel is on screen: shows the latest exchange and puts the focus in the question box. */
   shown: () => void
+  /** Brings the controls up to date with the current access without moving the focus or the scroll. */
+  refresh: () => void
   /** Stops listening and leaves no timer behind when the pane is torn down or the card leaves the review. */
   destroy: () => void
 }

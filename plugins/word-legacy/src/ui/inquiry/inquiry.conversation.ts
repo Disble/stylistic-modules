@@ -361,6 +361,14 @@ export function createConversation(session: InquirySession, actions: Conversatio
         permissionNeedsAnnounce = true
         latestAnswer.appendChild(permissionNode)
       }
+      if (permissionNode) {
+        const buttons = permissionNode.querySelectorAll('button')
+        const disabled = !actions.canAsk()
+        for (let index = 0; index < buttons.length; index++) {
+          const button = buttons[index] as HTMLButtonElement
+          if (button.disabled !== disabled) button.disabled = disabled
+        }
+      }
       if (permissionNeedsAnnounce && !session.error) {
         announce(INQUIRY_COPY.permissionQuestion)
         permissionNeedsAnnounce = false

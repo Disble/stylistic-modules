@@ -27,10 +27,11 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
       const failed = !!session.error
       session.edit(value)
       if (failed) draw()
-      else send.disabled = !session.canSend
+      else send.disabled = !(session.canSend && allowed())
     }
   })
   const conversation = createConversation(session, {
+    canAsk: function () { return allowed() },
     allowWeb: function () { allowWeb() },
     declineWeb: function () { declineWeb() },
     openOriginal: openOriginalLink,
@@ -81,7 +82,8 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
     const next = session.pending && !session.pendingWeb ? '' : session.draft
     if (box.value !== next) box.value = next
     if (box.readOnly !== session.pending) box.readOnly = session.pending
-    if (send.disabled === session.canSend) send.disabled = !session.canSend
+    const canSend = session.canSend && allowed()
+    if (send.disabled === canSend) send.disabled = !canSend
     if (select) {
       const desired = session.selectedModel !== undefined ? session.selectedModel : (session.modelOptions[0] ? session.modelOptions[0].id : '')
       if (select.value !== desired) select.value = desired
@@ -157,6 +159,9 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
       draw()
       conversation.showLatest()
       box.focus()
+    },
+    refresh: function () {
+      draw()
     },
     destroy: function () {
       stopListening()

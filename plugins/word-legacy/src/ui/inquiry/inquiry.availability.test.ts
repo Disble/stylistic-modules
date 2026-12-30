@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { InquiryReply } from '@stylistic/hub-client'
+import type { InquiryReply, InquiryRequest } from '@stylistic/hub-client'
 import type { InquiryAvailability } from '@stylistic/core'
 import type { Flow, FlowState } from '../../flow/flow.types'
 import type { Item } from '../../domain/item/item.types'
@@ -182,5 +182,104 @@ describe('the inquiry entry on a card', () => {
     ;(actions[1] as HTMLButtonElement).click()
     await settle()
     expect(h.probes.count).toBe(afterShow)
+  })
+
+  it('sends and polls nothing while a new availability check is pending, keeps the draft and the entries, and lets the open panel ask again when allowed', async function () {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const asked: InquiryRequest[] = []
+    let progressCalls = 0
+    let pending = false
+    let answer: ((value: InquiryAvailability) => void) | undefined
+    let push: (state: FlowState) => void = function () {}
+    const flow: Flow = {
+      analyze: function () { return Promise.resolve() },
+      restore: function () { return Promise.resolve(false) },
+      clearLedger: function () { return Promise.resolve() },
+      discardFailed: function () { return function () {} },
+      retryQuery: function () { return Promise.resolve() },
+      cancel: function () { return Promise.resolve() },
+      resolve: function () { return Promise.resolve() },
+      reveal: function () { return Promise.resolve() }
+    }
+    const inquiries = {
+      canInquire: function () { return Promise.resolve(true) },
+      inquiryAvailability: function () {
+        if (pending) {
+          return new Promise<InquiryAvailability>(function (resolve) { answer = resolve })
+        }
+        return Promise.resolve({ available: true, progress: true })
+      },
+      inquiryProgress: function () {
+        progressCalls++
+        return Promise.resolve([])
+      },
+      inquire: function (body: InquiryRequest) {
+        asked.push(body)
+        return Promise.resolve({ threadId: 't1', answer: 'Sí.', webSuggested: true } as InquiryReply)
+      }
+    }
+    mountApp(root, {
+      createFlow: function (onState) { push = onState; return flow },
+      hub: function () { throw new Error('no preferences') },
+      inquiries: inquiries,
+      prefs: createLocalPreferences({ get: function () { return undefined }, set: function () {} }),
+      documentTitle: function () { return undefined },
+      watchSelection: function () {}
+    })
+    await settle()
+    push(review(item('a'), item('b')))
+    await settle()
+    expect(root.querySelectorAll('.card-inquire .btn').length).toBe(2)
+
+    pending = true
+    push(review(item('a'), item('b')))
+    expect(root.querySelectorAll('.card-inquire .btn').length).toBe(2)
+    answer!({ available: true, progress: true })
+    await settle()
+    expect(root.querySelectorAll('.card-inquire .btn').length).toBe(2)
+    pending = false
+
+    ;(root.querySelector('[data-suggestion-id="a"] .card-inquire .btn') as HTMLButtonElement).click()
+    const box = root.querySelector('.inquiry textarea') as HTMLTextAreaElement
+    box.value = 'Why?'
+    box.dispatchEvent(new Event('input'))
+    ;(root.querySelector('.inquiry-composer .btn-primary') as HTMLButtonElement).click()
+    await settle()
+    expect(asked.length).toBe(1)
+    expect(root.querySelector('.inquiry-permission')).not.toBeNull()
+    box.value = 'Draft'
+    box.dispatchEvent(new Event('input'))
+    const send = root.querySelector('.inquiry-composer .btn-primary') as HTMLButtonElement
+    const permission = root.querySelectorAll('.inquiry-permission .btn')
+    expect(send.disabled).toBe(false)
+    expect((permission[0] as HTMLButtonElement).disabled).toBe(false)
+
+    pending = true
+    answer = undefined
+    push(review(item('a'), item('b')))
+    expect(answer).toBeDefined()
+    expect(send.disabled).toBe(true)
+    expect((permission[0] as HTMLButtonElement).disabled).toBe(true)
+    expect((permission[1] as HTMLButtonElement).disabled).toBe(true)
+    send.click()
+    ;(permission[0] as HTMLButtonElement).click()
+    expect(asked.length).toBe(1)
+    expect(progressCalls).toBe(0)
+    expect(box.value).toBe('Draft')
+    expect(root.querySelector('.inquiry')).not.toBeNull()
+
+    pending = false
+    answer!({ available: true, progress: true })
+    await settle()
+    expect(root.querySelector('.inquiry')).not.toBeNull()
+    expect(send.disabled).toBe(false)
+    const enabled = root.querySelectorAll('.inquiry-permission .btn')
+    expect((enabled[0] as HTMLButtonElement).disabled).toBe(false)
+    expect((enabled[1] as HTMLButtonElement).disabled).toBe(false)
+    send.click()
+    await settle()
+    expect(asked.length).toBe(2)
+    expect(asked[1]).toMatchObject({ threadId: 't1', question: 'Draft' })
   })
 })

@@ -15,6 +15,9 @@ interface Announcement {
 /** Shared by every client, because a host may build one for each operation; only the last pair asked is kept. */
 let lastAnnouncement: Announcement | undefined
 
+/** Counts every availability request started, so only the last one started may write the announcement. */
+let availabilitySequence = 0
+
 /** The key of one hub and token; another hub or token has not announced anything. */
 function announcementKey(options: HubOptions): string {
   return options.baseUrl + '\n' + options.token
@@ -84,14 +87,17 @@ export function createHub(options: HubOptions): Hub {
 
   /** Reads the availability route and remembers what it announced for later questions. */
   function inquiryAvailability(): Promise<InquiryAvailability> {
+    const sequence = ++availabilitySequence
     return call<unknown>('GET', '/inquiries/availability').then(
       function (result) {
         const availability = cleanInquiryAvailability(result)
-        writeAnnouncement(key, availability.available && availability.progress, availability.available && availability.models !== undefined)
+        if (sequence === availabilitySequence) {
+          writeAnnouncement(key, availability.available && availability.progress, availability.available && availability.models !== undefined)
+        }
         return availability
       },
       function () {
-        writeAnnouncement(key, false, false)
+        if (sequence === availabilitySequence) writeAnnouncement(key, false, false)
         return { available: false, progress: false }
       }
     )

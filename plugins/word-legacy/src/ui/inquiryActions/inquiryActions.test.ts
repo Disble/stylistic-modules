@@ -121,6 +121,7 @@ describe('the document context of an inquiry', () => {
     return mount(function () { return document }).then(function (h) {
       const card = item('a', 'Actual con ancla.', 'ancla')
       h.push(review(card))
+      return settle().then(function () {
       open(h, 'a')
       const pending = ask(h, 'Why?')
       expect(h.reads.count).toBe(1)
@@ -135,18 +136,21 @@ describe('the document context of an inquiry', () => {
         expect(h.asked[1]?.body).toStrictEqual({ threadId: 't1', question: 'And?' })
         return second.answer({ threadId: 't1', answer: 'Then.' })
       })
+      })
     })
   })
 
   it('falls back to the card excerpt when the host read fails and still asks', () => {
     return mount(function () { throw new Error('no document') }).then(function (h) {
       h.push(review(item('a', 'The a ship.', 'a')))
+      return settle().then(function () {
       open(h, 'a')
       ask(h, 'Why?')
       expect(h.asked.length).toBe(1)
       expect(h.asked[0]?.body).toMatchObject({
         question: 'Why?',
         surrounding: { before: 'The ', after: ' ship.' }
+      })
       })
     })
   })
@@ -377,6 +381,7 @@ describe('the model and progress of a card', () => {
   it('keeps the conversation when the review is refreshed with identical cards as new objects', function () {
     return mount().then(function (h) {
       h.push(review(item('a', 'The a ship.', 'a')))
+      return settle().then(function () {
       open(h, 'a')
       const pending = ask(h, 'Why?')
       return pending.answer({ threadId: 't1', answer: 'Because.' }).then(function () {
@@ -388,6 +393,7 @@ describe('the model and progress of a card', () => {
         ;(one<HTMLButtonElement>(h, '.inquiry-head .btn')).click()
         open(h, 'a')
         expect(one(h, '.answer .cited').textContent).toContain('Because.')
+      })
       })
     })
   })

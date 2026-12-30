@@ -2,7 +2,7 @@ import type { InquiryAvailability } from '@stylistic/core'
 import { sameInquiryCard } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
 import { LIVE_INQUIRY_ENTRIES } from './inquiryActions.constants'
-import { addEntries, entryOf, focusEntry, itemWhere } from './inquiryActions.helpers'
+import { addEntries, entryOf, focusEntry, itemWhere, refreshPanels } from './inquiryActions.helpers'
 import type { InquiryState } from './inquiryActions.types'
 
 /** Stops every question's polling and timers when the pane is torn down and forgets its entries. */
@@ -34,6 +34,7 @@ export function detectInquiries(ctx: AppContext): void {
     })
   ctx.inquiry.check = check
   ctx.inquiry.checking = true
+  refreshPanels(ctx)
   function unavailable(): void {
     if (ctx.inquiry.check !== check) return
     ctx.inquiry.checking = false
@@ -46,6 +47,7 @@ export function detectInquiries(ctx: AppContext): void {
       if (entry) entry.session.stopPolling()
     }
     if (wasAvailable) ctx.render()
+    refreshPanels(ctx)
   }
   check.then(function (availability) {
     if (ctx.inquiry.check !== check) return
@@ -60,6 +62,7 @@ export function detectInquiries(ctx: AppContext): void {
     ctx.inquiry.defaultModel = availability.defaultModel
     addEntries(ctx, function (id) { openInquiry(ctx, id) })
     if (ctx.inquiry.open) ctx.inquiry.open.session.resumePolling()
+    refreshPanels(ctx)
   }, unavailable)
 }
 

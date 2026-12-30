@@ -693,6 +693,40 @@ describe('remembering what each hub announced', () => {
     expect(JSON.parse(ask.seen[0]?.body as string)).toStrictEqual(followUp)
   })
 
+  it('keeps the answer of the last availability request started when two overlap', async () => {
+    const url = 'https://hub-overlap/api/v1'
+    const seen: HttpRequest[] = []
+    let resolveOlder: (value: HttpResponse) => void = function () {}
+    let resolveNewer: (value: HttpResponse) => void = function () {}
+    let checks = 0
+    const request = function (req: HttpRequest): Promise<HttpResponse> {
+      seen.push(req)
+      if (req.method === 'POST') return Promise.resolve(reply(200, { threadId: 't1', answer: 'A' }))
+      checks++
+      return new Promise<HttpResponse>(function (resolve) {
+        if (checks === 1) resolveOlder = resolve
+        else resolveNewer = resolve
+      })
+    }
+    const options = {
+      baseUrl: url,
+      token: 'tok-overlap',
+      request: request,
+      wait: function () { return Promise.resolve() }
+    }
+    const older = createHub(options)
+    const newer = createHub(options)
+    const olderAnswer = older.inquiryAvailability!()
+    const newerAnswer = newer.inquiryAvailability!()
+    resolveNewer(reply(200, { available: true, progress: true, models: [{ id: 'a/one', name: 'Uno' }] }))
+    await newerAnswer
+    resolveOlder(reply(200, { available: true }))
+    await olderAnswer
+    const ask = createHub(options)
+    await ask.inquire(followUp)
+    expect(JSON.parse(seen[seen.length - 1]?.body as string)).toStrictEqual(followUp)
+  })
+
   it('forgets the announcement for another token or another hub, and never sends the fields to an older hub', async () => {
     const url = 'https://hub-token/api/v1'
     const announce = client(url, 'tok-one', () => reply(200, {

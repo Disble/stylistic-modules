@@ -145,6 +145,7 @@ describe('citations and sources', () => {
   it('draws paragraphs, marks the citation, its passage and its source, and goes back to the passage', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
+      return settle().then(function () {
       open(h, 'a')
       const pending = ask(h, 'Synthetic question?')
       return pending.answer({
@@ -197,11 +198,13 @@ describe('citations and sources', () => {
         expect(toggle.getAttribute('aria-expanded')).toBe('false')
         expect(list.hidden).toBe(true)
       })
+      })
     })
   })
   it('opens an http or https original outside the pane and refuses any other link', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
+      return settle().then(function () {
       open(h, 'a')
       const pending = ask(h, 'Synthetic question?')
       return pending.answer({
@@ -228,6 +231,7 @@ describe('citations and sources', () => {
         originals[2]?.click()
         expect(opened).toHaveBeenCalledWith('http://example.org/other', '_blank', 'noopener')
       })
+      })
     })
   })
 })
@@ -235,6 +239,7 @@ describe('activity', () => {
   it('folds the finished steps into a summary line that opens the list, and each step opens its detail', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
+      return settle().then(function () {
       open(h, 'a')
       const pending = ask(h, 'Synthetic question?')
       return pending.answer({
@@ -284,11 +289,13 @@ describe('activity', () => {
         expect(detailOne.querySelectorAll('dt').length).toBeGreaterThan(0)
         expect(detailOne.querySelectorAll('dd').length).toBe(detailOne.querySelectorAll('dt').length)
       })
+      })
     })
   })
   it('maps an older reply with activity into step lines and shows "Respondió sin fuentes"', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
+      return settle().then(function () {
       open(h, 'a')
       const pending = ask(h, 'Synthetic question?')
       return pending.answer({
@@ -307,6 +314,7 @@ describe('activity', () => {
         expect(lines[0]?.textContent).toBe('Buscó «synthetic» en la RAE · 1,4 s')
         expect(lines[1]?.textContent).toBe('No se pudo completar: buscar «synthetic» en la web · 0,0 s')
       })
+      })
     })
   })
 })
@@ -314,6 +322,7 @@ describe('the web permission', () => {
   it('shows the question, both buttons with the globe icon and the note, hides on No buscar and keeps the draft', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
+      return settle().then(function () {
       open(h, 'a')
       const pending = ask(h, 'Synthetic question?')
       return pending.answer({
@@ -337,11 +346,13 @@ describe('the web permission', () => {
         expect(box(h).value).toBe('Kept draft')
         expect(document.activeElement).toBe(box(h))
       })
+      })
     })
   })
   it('repeats the question with allowWeb, shows the pending state without touching the draft, and recovers after a failure', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
+      return settle().then(function () {
       open(h, 'a')
       const pending = ask(h, 'Synthetic question?')
       return pending.answer({
@@ -392,11 +403,13 @@ describe('the web permission', () => {
         expect(box(h).readOnly).toBe(false)
         expect(document.activeElement).toBe(box(h))
       })
+      })
     })
   })
   it('hides the prompt while another question is on its way', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
+      return settle().then(function () {
       open(h, 'a')
       const pending = ask(h, 'Synthetic question?')
       return pending.answer({
@@ -410,6 +423,7 @@ describe('the web permission', () => {
         expect(h.root.querySelector('.inquiry-permission')).toBeNull()
         expect((h.asked[1] as Asked).body).toMatchObject({ threadId: 't1', question: 'Another question?' })
       })
+      })
     })
   })
 })
@@ -417,6 +431,7 @@ describe('a reply without sources or activity', () => {
   it('still shows the answer text in paragraphs with the avatar and no activity list', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
+      return settle().then(function () {
       open(h, 'a')
       const pending = ask(h, 'Synthetic question?')
       return pending.answer({ threadId: 't1', answer: 'Plain <u>answer</u>.' }).then(function () {
@@ -429,6 +444,7 @@ describe('a reply without sources or activity', () => {
         expect(h.root.querySelector('.inquiry-permission')).toBeNull()
         expect(h.root.querySelector('.inquiry-allowed')).toBeNull()
       })
+      })
     })
   })
 })
@@ -436,6 +452,7 @@ describe('focus through redraws', () => {
   it('keeps focus on an old citation while a later answer redraws the end of the log', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
+      return settle().then(function () {
       open(h, 'a')
       const first = ask(h, 'First question?')
       return first.answer({
@@ -451,6 +468,7 @@ describe('focus through redraws', () => {
       }).then(function () {
         expect(document.activeElement).toBe(one(h, '.inquiry-cite'))
       })
+      })
     })
   })
 })
@@ -458,6 +476,7 @@ describe('emphasis in answers', () => {
   it('renders bold and italic marks and bare tags as strong and em nodes, with citations inside', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
+      return settle().then(function () {
       open(h, 'a')
       const pending = ask(h, 'Synthetic question?')
       return pending.answer({
@@ -475,11 +494,13 @@ describe('emphasis in answers', () => {
         expect(answer.querySelector('.keep .inquiry-cite')).not.toBeNull()
         expect(texts(h, '.inquiry-answer em')).toEqual(['énfasis', 'ambas', 'más'])
       })
+      })
     })
   })
   it('keeps executable or unknown tags as visible text without creating elements', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
+      return settle().then(function () {
       open(h, 'a')
       const pending = ask(h, 'Synthetic question?')
       const text = '<img src=x onerror=alert(1)> <b onclick=alert(1)>texto</b> <script>alert(1)</script>'
@@ -487,6 +508,7 @@ describe('emphasis in answers', () => {
         const answer = one(h, '.inquiry-answer')
         expect(texts(h, '.answer .cited')).toEqual([text])
         expect(answer.querySelector('img, script, b, strong, em')).toBeNull()
+      })
       })
     })
   })
