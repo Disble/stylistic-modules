@@ -240,3 +240,200 @@ describe("ResultSuggestionCard", () => {
     expect(getByTestId(view, "card-status-icon-failed")).toBeDefined();
   });
 });
+
+describe("ResultSuggestionCard proposal updates", () => {
+  const baseHandlers = () => ({
+    onAccept: vi.fn().mockResolvedValue(undefined),
+    onDiscard: vi.fn(),
+    onFeedbackCommentChange: vi.fn(),
+    onNavigate: vi.fn().mockResolvedValue(undefined),
+    onReject: vi.fn().mockResolvedValue(undefined),
+    onToggleFeedback: vi.fn(),
+  });
+  const updateActions = () => ({
+    onCancel: vi.fn(),
+    onEdit: vi.fn(),
+    onRestore: vi.fn(),
+    onSave: vi.fn(),
+    onTextChange: vi.fn(),
+  });
+  const withUpdate = (card: ResultsPanelCardState, inquiry?: InquiryEntryActions) => {
+    const update = updateActions();
+    const view = ResultSuggestionCard({
+      card,
+      inquiry,
+      update,
+      ...baseHandlers(),
+    } as never) as AnyElement;
+    return { view, update };
+  };
+
+  it("shows Editar only on a placed pending track-change when the host can update", () => {
+    const update = updateActions();
+    const tree = (card: ResultsPanelCardState) =>
+      ResultSuggestionCard({ card, update, ...baseHandlers() } as never) as AnyElement;
+    const editable = tree(makeCard());
+    expect(action(editable, "edit").props.children).toBe("Editar");
+
+    const base = makeCard();
+    for (const card of [
+      makeCard({ suggestion: { ...base.suggestion, type: "comment-only" } }),
+      makeCard({ hideActions: true }),
+      makeCard({ isFailed: true }),
+    ]) {
+      expect(
+        findElements(tree(card), (element) => element.props["data-action"] === "edit")
+      ).toHaveLength(0);
+    }
+    expect(
+      findElements(
+        ResultSuggestionCard({ card: base, ...baseHandlers() } as never),
+        (element) => element.props["data-action"] === "edit"
+      )
+    ).toHaveLength(0);
+  });
+
+  it("opens the field hiding the other actions and reports edits, save, cancel, restore, messages and announcements", () => {
+    const card = makeCard({
+      editOpen: true,
+      editText: "turquesa",
+      initialText: "celeste",
+      updateProblem: "conflict",
+      updateAnnouncement: "Propuesta guardada. La sugerencia sigue pendiente.",
+    });
+    const { view, update } = withUpdate(card);
+    for (const name of ["accept", "reject", "edit", "inquire"])
+      expect(action(view, name)).toBeUndefined();
+    expect(findByTestId(view, "card-feedback-toggle")).toHaveLength(0);
+
+    const textarea = getByTestId(view, "card-edit-textarea");
+    const label = findElements(view, (element) => element.type === "label")[0];
+    expect(textOf(label)).toBe("Tu propuesta");
+    expect(label.props.htmlFor).toBe(textarea.props.id);
+    expect(textarea.props).toMatchObject({ rows: 2, value: "turquesa" });
+    textarea.props.onChange({ target: { value: "nueva" } });
+    expect(update.onTextChange).toHaveBeenCalledWith("s1", "nueva");
+
+    const save = getByTestId(view, "card-save-proposal");
+    expect(save.props).toMatchObject({
+      appearance: "primary",
+      disabled: false,
+      type: "button",
+      children: "Guardar propuesta",
+    });
+    save.props.onClick();
+    expect(update.onSave).toHaveBeenCalledWith("s1");
+    getByTestId(view, "card-cancel-edit").props.onClick();
+    expect(update.onCancel).toHaveBeenCalledWith("s1");
+    expect(findByTestId(view, "card-initial-text")).toHaveLength(0);
+    expect(findByTestId(view, "card-restore-proposal")).toHaveLength(0);
+    expect(textOf(getByTestId(view, "card-update-problem"))).toBe(
+      "El texto cambió en el documento. No se modificó nada."
+    );
+    const status = getByTestId(view, "card-announcement");
+    expect(status.props).toMatchObject({ "aria-live": "polite", role: "status" });
+    expect(textOf(status)).toBe("Propuesta guardada. La sugerencia sigue pendiente.");
+  });
+
+  it("disables a blank text with its message and explains a failed update", () => {
+    const { view } = withUpdate(
+      makeCard({ editOpen: true, editText: "   ", updateProblem: "failed" })
+    );
+    expect(getByTestId(view, "card-save-proposal").props.disabled).toBe(true);
+    expect(textOf(getByTestId(view, "card-edit-blank"))).toBe(
+      "Escribe un texto para poder guardarlo."
+    );
+    expect(textOf(getByTestId(view, "card-update-problem"))).toBe(
+      "No se pudo cambiar la propuesta. La sugerencia sigue como estaba."
+    );
+  });
+
+  it("shows the initial proposal and restore only when it differs, and places the focus on the field and back on Editar", () => {
+    const base = makeCard();
+    expect(findByTestId(withUpdate(base).view, "card-initial-text")).toHaveLength(0);
+    expect(
+      findByTestId(
+        withUpdate(
+          makeCard({ initialText: "a", suggestion: { ...base.suggestion, suggestedText: "a" } })
+        ).view,
+        "card-initial-text"
+      )
+    ).toHaveLength(0);
+    const closed = withUpdate(makeCard({ initialText: "celeste" }));
+    expect(textOf(getByTestId(closed.view, "card-initial-text"))).toBe(
+      "Propuesta inicial: celeste"
+    );
+    expect(textOf(getByTestId(closed.view, "card-restore-proposal"))).toBe(
+      "Restaurar propuesta inicial"
+    );
+    getByTestId(closed.view, "card-restore-proposal").props.onClick();
+    expect(closed.update.onRestore).toHaveBeenCalledWith("s1");
+
+    const field = { focus: vi.fn(), setSelectionRange: vi.fn(), value: "turquesa" };
+    (
+      getByTestId(
+        withUpdate(makeCard({ editOpen: true, editText: "turquesa" })).view,
+        "card-edit-textarea"
+      ) as unknown as { ref: (element: unknown) => void }
+    ).ref(field);
+    expect(field.focus).toHaveBeenCalledTimes(1);
+    expect(field.setSelectionRange).toHaveBeenCalledWith(8, 8);
+
+    const button = { focus: vi.fn() };
+    (
+      action(withUpdate(makeCard({ editFocus: 1 })).view, "edit") as unknown as {
+        ref: (element: unknown) => void;
+      }
+    ).ref(button);
+    expect(button.focus).toHaveBeenCalledTimes(1);
+  });
+  it("orders a normal card: category, original, proposal, changed, reason, actions and more row", () => {
+    const { view } = withUpdate(makeCard({ initialText: "celeste" }));
+    const order = findElements(view, () => true);
+    const indexOf = (value: AnyElement) => order.indexOf(value);
+    const category = getByTestId(view, "card-category-pill");
+    const diff = getByTestId(view, "card-diff");
+    const initial = getByTestId(view, "card-initial-text");
+    const reason = findElements(
+      view,
+      (element) => element.props.className === "justification"
+    )[0] as AnyElement;
+    const accept = action(view, "accept");
+    const edit = action(view, "edit");
+    expect(indexOf(category)).toBeLessThan(indexOf(diff));
+    expect(indexOf(diff)).toBeLessThan(indexOf(initial));
+    expect(indexOf(initial)).toBeLessThan(indexOf(reason));
+    expect(indexOf(reason)).toBeLessThan(indexOf(accept));
+    expect(indexOf(accept)).toBeLessThan(indexOf(edit));
+  });
+
+  it("orders an editing card: category, original, field, reason, with no proposal or other actions", () => {
+    const { view } = withUpdate(makeCard({ editOpen: true, editText: "turquesa" }));
+    const order = findElements(view, () => true);
+    const indexOf = (value: AnyElement) => order.indexOf(value);
+    const category = getByTestId(view, "card-category-pill");
+    const original = findElements(
+      view,
+      (element) => element.props.className === "original"
+    )[0] as AnyElement;
+    const field = getByTestId(view, "card-edit-field");
+    const reason = findElements(
+      view,
+      (element) => element.props.className === "justification"
+    )[0] as AnyElement;
+    expect(indexOf(category)).toBeLessThan(indexOf(original));
+    expect(indexOf(original)).toBeLessThan(indexOf(field));
+    expect(indexOf(field)).toBeLessThan(indexOf(reason));
+    expect(textOf(getByTestId(view, "card-diff"))).not.toContain("texto sugerido");
+    for (const name of ["accept", "reject", "edit"]) expect(action(view, name)).toBeUndefined();
+  });
+});
+
+/** The visible text of an element tree. */
+function textOf(value: unknown): string {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (Array.isArray(value)) return value.map(textOf).join("");
+  if (value && typeof value === "object" && "props" in value)
+    return textOf((value as AnyElement).props.children);
+  return "";
+}

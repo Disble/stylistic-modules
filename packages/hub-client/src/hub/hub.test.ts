@@ -894,3 +894,50 @@ describe('structured alternatives', () => {
     }
   })
 })
+
+describe('proposal text and origin', () => {
+  const followUp = { threadId: 't1', question: '¿Y ahora?', currentText: 'turquesa' }
+  const proposal = { text: 'turquesa', origin: 'alternative' as const }
+
+  function clientWith(url: string, token: string, answer: (request: HttpRequest) => HttpResponse) {
+    const transport = fake(answer)
+    const hub = createHub({ baseUrl: url, token: token, request: transport.request, wait: function () { return Promise.resolve() } })
+    return { hub: hub, seen: transport.seen }
+  }
+
+  it('announces proposalText only when the availability answer carries the literal true', async () => {
+    for (const value of ['true', 1, false, null, undefined]) {
+      const t = hubWith(() => reply(200, { available: true, progress: true, proposalText: value }))
+      const availability = await t.hub.inquiryAvailability!()
+      expect(availability).toStrictEqual({ available: true, progress: true })
+      expect(availability).not.toHaveProperty('proposalText')
+    }
+    const announced = hubWith(() => reply(200, { available: true, progress: true, proposalText: true }))
+    expect(await announced.hub.inquiryAvailability!()).toStrictEqual({ available: true, progress: true, proposalText: true })
+  })
+
+  it('gates currentText and proposal on the announcement and keeps today bytes otherwise', async () => {
+    const url = 'https://hub-proposal-text/api/v1'
+    const announced = clientWith(url, 'tok-proposal-text', (req) => req.method === 'GET'
+      ? reply(200, { available: true, progress: true, proposalText: true })
+      : reply(200, { threadId: 't1', answer: 'A' }))
+    await announced.hub.inquiryAvailability!()
+    await announced.hub.inquire(followUp)
+    await announced.hub.feedback('s1', 'accept', 'Bien.', proposal)
+    expect(announced.seen.slice(1).map((sent) => JSON.parse(sent.body as string))).toStrictEqual([
+      followUp,
+      { suggestionId: 's1', action: 'accept', comment: 'Bien.', proposal }
+    ])
+
+    const old = clientWith('https://hub-no-proposal/api/v1', 'tok-no-proposal', (req) => req.method === 'GET'
+      ? reply(200, { available: true, progress: true })
+      : reply(200, { threadId: 't1', answer: 'A' }))
+    await old.hub.inquiryAvailability!()
+    await old.hub.inquire(followUp)
+    await old.hub.feedback('s1', 'accept', undefined, proposal)
+    expect(old.seen.slice(1).map((sent) => JSON.parse(sent.body as string))).toStrictEqual([
+      { threadId: 't1', question: '¿Y ahora?' },
+      { suggestionId: 's1', action: 'accept' }
+    ])
+  })
+})

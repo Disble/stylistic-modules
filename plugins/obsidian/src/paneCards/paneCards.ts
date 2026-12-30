@@ -4,7 +4,16 @@ import { reviewRecordOf, statusInPanel, suggestionOf } from './paneCards.helpers
 
 /** The cards of the note's review as the shared ledger entries the pane restores its results from. */
 export function toLedgerEntries(cards: ReadonlyArray<Card>): LedgerEntry[] {
-  return cards.map((card) => ({ analysisId: '', recordedAt: '', isSelection: false, suggestion: suggestionOf(card), review: reviewRecordOf(card) }))
+  return cards.map((card) => ({
+    analysisId: '',
+    recordedAt: '',
+    isSelection: false,
+    suggestion: suggestionOf(card),
+    review: reviewRecordOf(card),
+    ...(card.initialText !== undefined ? { initialText: card.initialText } : {}),
+    ...(card.origin !== undefined ? { origin: card.origin } : {}),
+    ...(card.update !== undefined ? { update: card.update } : {})
+  }))
 }
 
 /**
@@ -29,7 +38,9 @@ export function cardsMatchPanel(cards: ReadonlyArray<Card>, panel: ReadonlyArray
       panelCard.suggestion.context === suggestion.context &&
       panelCard.suggestion.anchor === suggestion.anchor &&
       panelCard.suggestion.suggestedText === suggestion.suggestedText &&
-      panelCard.suggestion.justification === suggestion.justification
+      panelCard.suggestion.justification === suggestion.justification &&
+      panelCard.initialText === card.initialText &&
+      panelCard.origin === card.origin
     )
   })
 }

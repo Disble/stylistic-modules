@@ -40,6 +40,7 @@ export function createPaneActions({ session, hub, store, profile, setProfile }: 
       rejectSuggestion: async (target, comment) => (await session.reject(target.id, comment), resolutionOf(cardOf(target.id), 'reject')),
       discardSuggestions: async (ids) => (await session.discard(ids), []),
       reinstateSuggestions: () => session.undoDiscard(),
+      updateSuggestion: (target, text, origin) => session.update(target.id, target.suggestedText ?? '', text, origin),
       inquiries
     },
     app: {

@@ -51,6 +51,19 @@ export function isCommentOnlyCard(card: ResultsPanelCardState): boolean {
   return card.suggestion.type === "comment-only";
 }
 
+/** Whether the card can open the proposal field when the host offers updates. */
+export function canEditProposal(card: ResultsPanelCardState, update: unknown): boolean {
+  return (
+    update !== undefined &&
+    card.cardGroup === "active" &&
+    card.state === "pending" &&
+    card.suggestion.type === "track-change" &&
+    card.hideActions !== true &&
+    card.isResolving !== true &&
+    card.isFailed !== true
+  );
+}
+
 /** Whether the card should render the original-vs-suggested diff block. */
 export function shouldShowSuggestionDiff(card: ResultsPanelCardState): boolean {
   return card.suggestion.type !== "comment-only";

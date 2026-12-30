@@ -297,3 +297,43 @@ function elementText(value: unknown): string {
 function textOfVisible(tree: unknown): string {
   return visibleText(tree);
 }
+
+describe("InquiryAlternatives use action", () => {
+  const onUse = vi.fn();
+
+  it("draws Usar esta alternativa between the option text and Ver diferencias, described by its intent, and the sentence below the list", () => {
+    const tree = render({ onUse }) as AnyElement;
+    const options = findByTestId(tree, "inquiry-alternative");
+    const first = options[0];
+    const intent = getByTestId(first, "inquiry-alternative-intent");
+    const text = getByTestId(first, "inquiry-alternative-text");
+    const use = getByTestId(first, "inquiry-use-alternative");
+    const toggle = getByTestId(first, "inquiry-differences-toggle");
+
+    expect(use.type).toBe("button");
+    expect(use.props.type).toBe("button");
+    expect(use.props.children).toBe("Usar esta alternativa");
+    expect(use.props["aria-describedby"]).toBe(intent.props.id);
+    expect(visibleText(text)).toBe("Primera línea\nSegunda línea");
+    expect(use.props.className).toContain("use");
+    expect(visibleText(tree)).toContain(
+      "Se abre en la tarjeta para que la revises. El documento no cambia hasta que aceptes."
+    );
+
+    const order = findElements(tree, () => true);
+    const indexOf = (element: AnyElement) => order.indexOf(element);
+    expect(indexOf(text)).toBeLessThan(indexOf(use));
+    expect(indexOf(use)).toBeLessThan(indexOf(toggle));
+
+    use.props.onClick();
+    expect(onUse).toHaveBeenCalledWith("Primera línea\nSegunda línea");
+  });
+
+  it("does not draw the use action or sentence without a handler or for a comment-only card", () => {
+    expect(textOfVisible(render())).not.toContain("Usar esta alternativa");
+    expect(textOfVisible(render())).not.toContain("Se abre en la tarjeta");
+    const comment = render({ card: { ...CARD, type: "comment-only" }, onUse }) as AnyElement;
+    expect(findByTestId(comment, "inquiry-use-alternative")).toHaveLength(0);
+    expect(textOfVisible(comment)).not.toContain("Se abre en la tarjeta");
+  });
+});

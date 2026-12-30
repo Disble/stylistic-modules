@@ -2,6 +2,7 @@ import type {
   InquiryAvailability,
   InquiryCard,
   InquiryDocument,
+  ProposalOrigin,
   InquiryModelOption,
   InquirySession,
   InquiryStep,
@@ -19,6 +20,24 @@ export type ResultsCardGroup = "active" | "processed" | "failed";
 /** Presentation state for one rendered suggestion card. */
 export type ResultsPanelCardState = Readonly<{
   cardGroup: ResultsCardGroup;
+  /** The proposal before the first change, while the current one differs from it. */
+  initialText?: string;
+  /** Where the saved proposal came from, when it is not the initial one. */
+  origin?: ProposalOrigin;
+  /** Whether the card shows the proposal field. */
+  editOpen?: boolean;
+  /** Text in the proposal field while it is open. */
+  editText?: string;
+  /** Origin that saving the field will report. */
+  editOrigin?: ProposalOrigin;
+  /** Whether an update is queued or running. */
+  isUpdating?: boolean;
+  /** What the last update ended in when it did not change the proposal. */
+  updateProblem?: "conflict" | "failed";
+  /** Polite announcement of the last proposal action. */
+  updateAnnouncement?: string;
+  /** Changes each time the focus has to return to Editar. */
+  editFocus?: number;
   feedbackComment: string;
   feedbackOpen: boolean;
   failure?: SuggestionApplicationFailure;
@@ -60,6 +79,8 @@ type ResultsPanelStrip = Readonly<{
 /** The conversation on screen: what its session held after the last change. */
 export type ResultsPanelInquiry = Readonly<
   Pick<InquirySession, "card" | "draft" | "pending" | "error"> & {
+    /** The card as the conversation captured it, before any update. */
+    initialCard: InquiryCard;
     canSend: boolean;
     /** Whether the last answer suggested the web and current access still allows asking. */
     canAllowWeb: boolean;
@@ -95,6 +116,8 @@ export type ResultsPanelState = Readonly<{
   activeFilter: ResultsPanelFilter;
   /** Whether the hub takes questions from this module; false until it says so. */
   canInquire: boolean;
+  /** Whether the host lets the card change a pending proposal. */
+  canUpdate: boolean;
   /** Which review the cards belong to, when the host names it. */
   review?: string;
   cards: readonly ResultsPanelCardState[];

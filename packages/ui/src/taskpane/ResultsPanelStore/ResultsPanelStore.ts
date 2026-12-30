@@ -277,6 +277,8 @@ export function openResultsPanelInquiry(cardId: string): void {
         progress: () => RESULTS_PANEL_SESSION.context.inquiryAvailability?.progress === true,
         alternatives: () =>
           RESULTS_PANEL_SESSION.context.inquiryAvailability?.alternatives === true,
+        proposalText: () =>
+          RESULTS_PANEL_SESSION.context.inquiryAvailability?.proposalText === true,
         models: availability?.models,
         defaultModel: availability?.defaultModel,
         ...(progressOf ? { progressOf } : {}),

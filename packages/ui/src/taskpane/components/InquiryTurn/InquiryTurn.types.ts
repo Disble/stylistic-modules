@@ -16,6 +16,7 @@ export type InquiryTurnProps = Readonly<{
   alternativeBase: (optionIndex: number) => InquiryAlternativeBase | undefined;
   onToggleAlternative: (optionIndex: number) => void;
   onSelectAlternativeBase: (optionIndex: number, base: InquiryAlternativeBase) => void;
+  onUseAlternative?: (text: string) => void;
   isSourcesOpen: boolean;
   isActivityOpen: boolean;
   isDetailOpen: (index: number) => boolean;

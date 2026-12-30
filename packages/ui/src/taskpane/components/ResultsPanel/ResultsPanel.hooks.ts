@@ -1,12 +1,17 @@
 import {
   acceptResultsPanelSuggestion,
+  cancelResultsPanelSuggestionEdit,
   clearResultsPanelInquiryReturn,
+  editResultsPanelSuggestion,
   discardResultsPanelFailures,
   discardResultsPanelSuggestion,
   navigateResultsPanelSuggestion,
   openResultsPanelInquiry,
   rejectResultsPanelSuggestion,
+  restoreResultsPanelSuggestion,
+  saveResultsPanelSuggestion,
   setResultsPanelFeedbackComment,
+  setResultsPanelSuggestionDraft,
   setResultsPanelFilter,
   toggleResultsPanelFeedback,
   useResultsPanelStore,
@@ -19,6 +24,7 @@ import { useHostTasksSlow } from "../../HostTaskQueue";
 import { buildResultsPanelSections } from "./ResultsPanel.helpers";
 import { useResultsPanelStyles } from "./ResultsPanel.styles";
 import type { InquiryEntryActions } from "../InquiryEntry";
+import type { ResultSuggestionCardUpdateActions } from "../ResultSuggestionCard/ResultSuggestionCard.types";
 import type { ResultsPanelClasses } from "./ResultsPanel.types";
 
 /** React hook for the results-panel store, derived selectors, and interaction commands. */
@@ -46,6 +52,20 @@ export function useResultsPanel() {
         onReturned: clearResultsPanelInquiryReturn,
       }
     : undefined;
+  const update: ResultSuggestionCardUpdateActions | undefined =
+    state.canUpdate === true
+      ? {
+          onCancel: cancelResultsPanelSuggestionEdit,
+          onEdit: editResultsPanelSuggestion,
+          onRestore: (cardId) => {
+            void restoreResultsPanelSuggestion(cardId);
+          },
+          onSave: (cardId) => {
+            void saveResultsPanelSuggestion(cardId);
+          },
+          onTextChange: setResultsPanelSuggestionDraft,
+        }
+      : undefined;
 
   return {
     activeFilter: state.activeFilter,
@@ -66,6 +86,7 @@ export function useResultsPanel() {
     summaryText: state.summaryText,
     toast: state.toast,
     toggleFeedback: toggleResultsPanelFeedback,
+    update,
     visible: state.visible,
     visibleCards,
   };

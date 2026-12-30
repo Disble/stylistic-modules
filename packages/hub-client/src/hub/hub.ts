@@ -11,6 +11,7 @@ interface Announcement {
   allowProgress: boolean
   allowModels: boolean
   allowAlternatives: boolean
+  allowProposalText: boolean
 }
 
 /** Shared by every client, because a host may build one for each operation; only the last pair asked is kept. */
@@ -31,8 +32,8 @@ function readAnnouncement(key: string): Announcement | undefined {
 }
 
 /** Remembers what this hub and token announced, replacing any older hub and token. */
-function writeAnnouncement(key: string, allowProgress: boolean, allowModels: boolean, allowAlternatives: boolean): void {
-  lastAnnouncement = { key: key, allowProgress: allowProgress, allowModels: allowModels, allowAlternatives: allowAlternatives }
+function writeAnnouncement(key: string, allowProgress: boolean, allowModels: boolean, allowAlternatives: boolean, allowProposalText: boolean): void {
+  lastAnnouncement = { key: key, allowProgress: allowProgress, allowModels: allowModels, allowAlternatives: allowAlternatives, allowProposalText: allowProposalText }
 }
 
 /** Hub API v1 client. Every method returns a Promise. */
@@ -97,13 +98,13 @@ export function createHub(options: HubOptions): Hub {
       function (result) {
         const availability = cleanInquiryAvailability(result)
         if (sequence === availabilitySequence) {
-          writeAnnouncement(key, availability.available && availability.progress, availability.available && availability.models !== undefined, availability.available && availability.alternatives === true)
+          writeAnnouncement(key, availability.available && availability.progress, availability.available && availability.models !== undefined, availability.available && availability.alternatives === true, availability.available && availability.proposalText === true)
         }
         return availability
       },
       function (error: HubError) {
         if (!isFinalError(error)) throw error
-        if (sequence === availabilitySequence) writeAnnouncement(key, false, false, false)
+        if (sequence === availabilitySequence) writeAnnouncement(key, false, false, false, false)
         return { available: false, progress: false }
       }
     )
@@ -144,7 +145,7 @@ export function createHub(options: HubOptions): Hub {
     },
     inquire: function (body) {
       const announced = readAnnouncement(key)
-      return call<unknown>('POST', '/inquiries', cleanInquiryRequest(body, announced ? announced.allowProgress : false, announced ? announced.allowModels : false, announced ? announced.allowAlternatives : false)).then(cleanInquiryReply)
+      return call<unknown>('POST', '/inquiries', cleanInquiryRequest(body, announced ? announced.allowProgress : false, announced ? announced.allowModels : false, announced ? announced.allowAlternatives : false, announced ? announced.allowProposalText : false)).then(cleanInquiryReply)
     },
     preferences: function () {
       return call<UserPreferences>('GET', '/preferences')
@@ -163,10 +164,14 @@ export function createHub(options: HubOptions): Hub {
         }
       )
     },
-    feedback: function (suggestionId, action, comment) {
-      const body: { suggestionId: string; action: string; comment?: string } = { suggestionId: suggestionId, action: action }
+    feedback: function (suggestionId, action, comment, proposal) {
+      const body: { suggestionId: string; action: string; comment?: string; proposal?: { text: string; origin: string } } = { suggestionId: suggestionId, action: action }
       const text = (comment || '').replace(/^\s+|\s+$/g, '')
       if (text) body.comment = text
+      const announced = readAnnouncement(key)
+      if (proposal && announced && announced.allowProposalText && typeof proposal.text === 'string' && (proposal.origin === 'alternative' || proposal.origin === 'author')) {
+        body.proposal = { text: proposal.text, origin: proposal.origin }
+      }
       return call<unknown>('POST', '/feedback', body).then(function () {
         return undefined
       })

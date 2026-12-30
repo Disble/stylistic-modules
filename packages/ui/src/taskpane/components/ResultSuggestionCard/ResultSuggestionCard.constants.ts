@@ -48,3 +48,9 @@ export const STATUS_ICON_CLASS_SLOTS: CardStateClassSlots = {
   failed: "statusIconFailed",
   "not-found": "statusIconNotFound",
 };
+
+/** Fields whose focus was already placed, so a re-render does not move the caret again. */
+export const focusedFields = new WeakSet<object>();
+
+/** Last focus token applied to each Editar button, so only a new request takes the focus. */
+export const focusedEditButtons = new WeakMap<object, number>();

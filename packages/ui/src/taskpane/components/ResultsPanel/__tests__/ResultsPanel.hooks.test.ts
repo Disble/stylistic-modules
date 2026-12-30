@@ -16,6 +16,11 @@ const stores = vi.hoisted(() => ({
     toggleResultsPanelFeedback: vi.fn(),
     openResultsPanelInquiry: vi.fn(),
     clearResultsPanelInquiryReturn: vi.fn(),
+    cancelResultsPanelSuggestionEdit: vi.fn(),
+    editResultsPanelSuggestion: vi.fn(),
+    restoreResultsPanelSuggestion: vi.fn(),
+    saveResultsPanelSuggestion: vi.fn(),
+    setResultsPanelSuggestionDraft: vi.fn(),
   },
 }));
 
@@ -130,6 +135,23 @@ describe("useResultsPanel", () => {
       onOpen: stores.commands.openResultsPanelInquiry,
       onReturned: stores.commands.clearResultsPanelInquiryReturn,
     });
+  });
+
+  it("offers proposal update actions only when the host can update", () => {
+    expect(useResultsPanel().update).toBeUndefined();
+
+    stores.panel = { ...stores.panel, canUpdate: true };
+    const view = useResultsPanel();
+
+    expect(view.update).toMatchObject({
+      onEdit: stores.commands.editResultsPanelSuggestion,
+      onCancel: stores.commands.cancelResultsPanelSuggestionEdit,
+      onTextChange: stores.commands.setResultsPanelSuggestionDraft,
+    });
+    view.update?.onSave("a");
+    view.update?.onRestore("a");
+    expect(stores.commands.saveResultsPanelSuggestion).toHaveBeenCalledWith("a");
+    expect(stores.commands.restoreResultsPanelSuggestion).toHaveBeenCalledWith("a");
   });
 
   it("hands out the store commands for the card and chip actions", () => {

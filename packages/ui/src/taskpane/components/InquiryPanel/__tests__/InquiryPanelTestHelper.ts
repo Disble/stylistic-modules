@@ -75,7 +75,8 @@ export async function open(
   inquire: AskInquiry,
   canInquire: () => Promise<boolean> = () => Promise.resolve(true),
   openExternal?: (url: string) => void,
-  extra: Record<string, unknown> = {}
+  extra: Record<string, unknown> = {},
+  depsExtra: Partial<ResultsPanelDeps> = {}
 ): Promise<void> {
   const inquiries = { canInquire, inquire, ...(openExternal ? { openExternal } : {}), ...extra };
   restoreResultsPanel(
@@ -97,7 +98,7 @@ export async function open(
         review: { kind: "pending" },
       },
     ],
-    { inquiries } as unknown as ResultsPanelDeps
+    { inquiries, ...depsExtra } as unknown as ResultsPanelDeps
   );
   await flushPromises();
   openResultsPanelInquiry("a");

@@ -80,3 +80,15 @@ describe('cardsMatchPanel', () => {
     expect(cardsMatchPanel([card('a', { status: 'not-applied' })], resolving)).toBe(false)
   })
 })
+
+describe('update fields in the Obsidian cards', () => {
+  it('carries the update fields into the shared ledger and compares them when keeping the panel', () => {
+    const [entry] = toLedgerEntries([card('a', { proposed: 'turquesa', initialText: 'celeste', origin: 'alternative', update: { from: 'celeste', to: 'turquesa' } })])
+    expect(entry).toMatchObject({ initialText: 'celeste', origin: 'alternative', update: { from: 'celeste', to: 'turquesa' } })
+    const [old] = toLedgerEntries([card('b')])
+    expect(old).not.toHaveProperty('initialText')
+    const changed = card('a', { initialText: 'celeste', origin: 'alternative' })
+    expect(cardsMatchPanel([changed], [panelCard('a', 'pending', { initialText: 'celeste', origin: 'author' })])).toBe(false)
+    expect(cardsMatchPanel([changed], [panelCard('a', 'pending', { initialText: 'celeste', origin: 'alternative' })])).toBe(true)
+  })
+})

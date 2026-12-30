@@ -8,4 +8,6 @@ export const INQUIRY_ALTERNATIVES_COPY = {
   removeSuffix: "]",
   addPrefix: "[se añade: ",
   addSuffix: "]",
+  use: "Usar esta alternativa",
+  useNote: "Se abre en la tarjeta para que la revises. El documento no cambia hasta que aceptes.",
 };

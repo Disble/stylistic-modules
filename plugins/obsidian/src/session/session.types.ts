@@ -1,4 +1,4 @@
-import type { AnalysisProfileId, InquiryDocument } from '@stylistic/core'
+import type { AnalysisProfileId, InquiryDocument, ProposalOrigin, UpdateOutcome } from '@stylistic/core'
 import type { AnalysisInput, AnalysisResult } from '../analysis/analysis.types'
 import type { Card } from '../review/review.types'
 import type { Mark, Review, Selection } from '../review/review.types'
@@ -74,6 +74,8 @@ export interface Session {
   retry(): Promise<void>
   /** Shows the saved review of the note in the editor, locating its pending cards again. */
   restore(): Promise<void>
+  /** Changes a pending proposal in the stored review, without touching the note. */
+  update(id: string, from: string, to: string, origin: ProposalOrigin): Promise<UpdateOutcome>
   /** Accepts a card; the optional comment goes to the hub with the accept. */
   accept(id: string, comment?: string): Promise<void>
   /** Rejects a card; the optional comment goes to the hub with the reject. */

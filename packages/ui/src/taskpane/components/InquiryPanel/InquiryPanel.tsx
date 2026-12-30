@@ -23,7 +23,7 @@ export function InquiryPanel(): React.JSX.Element | null {
     return null;
   }
 
-  const sent = { card: inquiry.card, surrounding: inquiry.surrounding };
+  const sent = { card: inquiry.initialCard, surrounding: inquiry.surrounding };
   const permission = inquiry.canAllowWeb ? (
     <div className={classes.permission} data-testid="inquiry-web-prompt">
       <p className={classes.permissionQuestion}>{INQUIRY_PANEL_COPY.webQuestion}</p>
@@ -87,7 +87,7 @@ export function InquiryPanel(): React.JSX.Element | null {
           {inquiry.turns.map((turn, index) => (
             <InquiryTurn
               alternativeBase={(optionIndex) => view.alternativeBase(turn.id, optionIndex)}
-              card={inquiry.card}
+              card={inquiry.initialCard}
               isActivityOpen={view.isActivityOpen(turn.id)}
               isAlternativeOpen={(optionIndex) => view.isAlternativeOpen(turn.id, optionIndex)}
               isDetailOpen={(stepIndex) => view.isDetailOpen(turn.id, stepIndex)}
@@ -109,6 +109,7 @@ export function InquiryPanel(): React.JSX.Element | null {
               onToggleAlternative={(optionIndex) => view.onToggleAlternative(turn.id, optionIndex)}
               onToggleDetail={(stepIndex) => view.onToggleDetail(turn.id, stepIndex)}
               onToggleSources={() => view.onToggleSources(turn.id)}
+              onUseAlternative={view.canUseAlternative ? view.onUseAlternative : undefined}
               permission={index === inquiry.turns.length - 1 ? permission : undefined}
               selectedCitationKey={selectedCitationKey(selection, turn.id)}
               selectedSource={selectedSourceNumber(selection, turn.id)}

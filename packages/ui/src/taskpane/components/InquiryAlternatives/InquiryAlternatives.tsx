@@ -19,11 +19,13 @@ export function InquiryAlternatives({
   baseOf,
   onToggle,
   onSelectBase,
+  onUse,
 }: InquiryAlternativesProps): React.JSX.Element {
   const classes = useInquiryAlternatives();
   const idBase = useAlternativeId();
   const bases = buildAlternativeBases(card);
   const hasBases = bases.original !== undefined || bases.initial !== undefined;
+  const canUse = onUse !== undefined && card.type === "track-change";
 
   return (
     <section
@@ -59,6 +61,17 @@ export function InquiryAlternatives({
               <p className={classes.text} data-testid="inquiry-alternative-text">
                 {option.text}
               </p>
+              {canUse ? (
+                <button
+                  aria-describedby={intentId}
+                  className={classes.use}
+                  data-testid="inquiry-use-alternative"
+                  onClick={() => onUse(option.text)}
+                  type="button"
+                >
+                  {INQUIRY_ALTERNATIVES_COPY.use}
+                </button>
+              ) : null}
               {hasBases ? (
                 <div>
                   <button
@@ -158,6 +171,11 @@ export function InquiryAlternatives({
           );
         })}
       </ul>
+      {canUse ? (
+        <p className={classes.note} data-testid="inquiry-alternatives-note">
+          {INQUIRY_ALTERNATIVES_COPY.useNote}
+        </p>
+      ) : null}
     </section>
   );
 }
