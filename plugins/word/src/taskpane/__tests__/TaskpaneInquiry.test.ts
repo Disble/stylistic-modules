@@ -331,4 +331,151 @@ describe("taskpane inquiry wiring", () => {
     expect(ui.getResultsPanelState().inquiry).toBeUndefined();
     expect(inquiryRequests()).toHaveLength(1);
   });
+
+  it("asks again every five seconds after refused connections until the hub answers yes", async () => {
+    let calls = 0;
+    fetchStub.mockImplementation(async (url) => {
+      if (!url.endsWith("/inquiries/availability")) return reply(404, {});
+      calls++;
+      if (calls < 3) throw new Error("refused");
+      return reply(200, { available: true });
+    });
+    const ui = await openTaskpane();
+    expect(ui.getResultsPanelState().canInquire).toBe(false);
+    expect(calls).toBe(1);
+    expect(vi.getTimerCount()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls).toBe(2);
+    expect(ui.getResultsPanelState().canInquire).toBe(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls).toBe(3);
+    expect(ui.getResultsPanelState().canInquire).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stops after a refused connection followed by 403 and leaves no timer", async () => {
+    let calls = 0;
+    fetchStub.mockImplementation(async (url) => {
+      if (!url.endsWith("/inquiries/availability")) return reply(404, {});
+      calls++;
+      return calls === 1 ? Promise.reject(new Error("refused")) : reply(403, { detail: "no" });
+    });
+    const ui = await openTaskpane();
+    expect(calls).toBe(1);
+    expect(vi.getTimerCount()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls).toBe(2);
+    expect(ui.getResultsPanelState().canInquire).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(calls).toBe(2);
+  });
+
+  it("asks again after a 503 until the hub answers yes", async () => {
+    let calls = 0;
+    fetchStub.mockImplementation(async (url) => {
+      if (!url.endsWith("/inquiries/availability")) return reply(404, {});
+      calls++;
+      return calls === 1 ? reply(503, { detail: "restarting" }) : reply(200, { available: true });
+    });
+    const ui = await openTaskpane();
+    expect(calls).toBe(1);
+    expect(vi.getTimerCount()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls).toBe(2);
+    expect(ui.getResultsPanelState().canInquire).toBe(true);
+  });
+
+  it("replaces the waiting chain when a new review arrives", async () => {
+    let calls = 0;
+    fetchStub.mockImplementation(async (url) => {
+      if (!url.endsWith("/inquiries/availability")) return reply(404, {});
+      calls++;
+      return calls === 1 ? Promise.reject(new Error("refused")) : reply(200, { available: true });
+    });
+    const ui = await openTaskpane();
+    expect(calls).toBe(1);
+    const { TASKPANE_COMPOSITION } = await import("../taskpane/taskpane.constants");
+    const entry = {
+      analysisId: "a2",
+      recordedAt: "2026-12-09T10:00:00.000Z",
+      isSelection: false,
+      suggestion: makeSuggestion({ id: "s-2" }),
+      review: { kind: "pending" as const },
+    };
+    ui.restoreResultsPanel([entry], TASKPANE_COMPOSITION.bootstrapRuntime.cardRendererDeps, {
+      review: "another-review",
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toBe(2);
+    expect(ui.getResultsPanelState().canInquire).toBe(true);
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(calls).toBe(2);
+  });
+
+  it("leaves no timer when the pane unloads during the wait", async () => {
+    const listeners: Record<string, Array<() => void>> = {};
+    vi.stubGlobal("window", {
+      addEventListener: vi.fn((name: string, run: () => void) => {
+        const list = listeners[name] ?? [];
+        list.push(run);
+        listeners[name] = list;
+      }),
+    });
+    fetchStub.mockImplementation(async (url) => {
+      if (url.endsWith("/inquiries/availability")) throw new Error("refused");
+      return reply(404, {});
+    });
+    const ui = await openTaskpane();
+    expect(ui.getResultsPanelState().canInquire).toBe(false);
+    expect(vi.getTimerCount()).toBe(1);
+
+    for (const run of listeners.pagehide ?? []) run();
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(inquiryRequests()).toHaveLength(1);
+  });
+
+  it("keeps a draft and an open conversation while the hub is gone, sends nothing, and lets the author ask once access returns", async () => {
+    let available = true;
+    const posts: unknown[] = [];
+    fetchStub.mockImplementation(async (url, init) => {
+      if (url.endsWith("/inquiries/availability")) {
+        if (!available) throw new Error("refused");
+        return reply(200, { available: true });
+      }
+      if (init.method === "POST") {
+        posts.push(JSON.parse(init.body as string));
+        return reply(200, { threadId: "t-1", answer: "Porque sí." });
+      }
+      return reply(404, {});
+    });
+    const ui = await openTaskpane();
+    ui.openResultsPanelInquiry("s-1");
+    ui.editResultsPanelInquiry("¿Por qué?");
+
+    available = false;
+    ui.refreshResultsPanelInquiries();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ui.getResultsPanelState().canInquire).toBe(false);
+    expect(ui.getResultsPanelState().inquiry).toMatchObject({
+      draft: "¿Por qué?",
+      canSend: false,
+    });
+    await ui.sendResultsPanelInquiry();
+    expect(posts).toEqual([]);
+
+    available = true;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(ui.getResultsPanelState().canInquire).toBe(true);
+    expect(ui.getResultsPanelState().inquiry).toMatchObject({
+      draft: "¿Por qué?",
+      canSend: true,
+    });
+    await ui.sendResultsPanelInquiry();
+    expect(posts).toHaveLength(1);
+  });
 });

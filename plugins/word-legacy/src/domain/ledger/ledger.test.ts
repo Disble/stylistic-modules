@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { discard, hasPendingSuggestions, parseLedger, reconcile, recordAnalysis, recordResolution, recordResolutionRequest, reinstate, serializeLedger } from './ledger'
+import { discard, finishUpdate, hasPendingSuggestions, parseLedger, reconcile, recordAnalysis, recordResolution, recordResolutionRequest, reinstate, serializeLedger, startUpdate, undoUpdate } from './ledger'
 import type { LedgerEntry, RecordedAnalysis } from './ledger.types'
 import type { Suggestion } from '../suggestion/suggestion.types'
 
@@ -150,5 +150,66 @@ describe('parseLedger and serializeLedger', () => {
     expect(parseLedger('{nope').status).toBe('unreadable')
     expect(parseLedger('{"schemaVersion":1,"entries":[{"analysisId":1}]}').status).toBe('unreadable')
     expect(parseLedger('{"schemaVersion":1,"entries":"x"}').status).toBe('unreadable')
+  })
+})
+
+
+describe('updates', () => {
+  const base = function () { return recordAnalysis([], analysis('a1', ['s1', 's2'])) }
+
+  it('records the checkpoint, the initial proposal on the first change and its origin, keeping the place', () => {
+    const updated = startUpdate(base(), 's1', 'x', 'y', 'alternative')
+    expect(updated.map(function (e) { return e.suggestion.id })).toEqual(['s1', 's2'])
+    expect(updated[0]).toMatchObject({
+      initialText: 'x',
+      origin: 'alternative',
+      update: { from: 'x', to: 'y' },
+      suggestion: { id: 's1', suggestedText: 'x' },
+      review: { kind: 'pending' }
+    })
+  })
+
+  it('finishes showing the new proposal and removes the checkpoint', () => {
+    const finished = finishUpdate(startUpdate(base(), 's1', 'x', 'y', 'alternative'), 's1')
+    expect(finished[0]).toMatchObject({ initialText: 'x', origin: 'alternative', suggestion: { id: 's1', suggestedText: 'y' } })
+    expect(finished[0]).not.toHaveProperty('update')
+  })
+
+  it('undoes showing the previous proposal and forgets the initial one when it is restored', () => {
+    const undone = undoUpdate(startUpdate(base(), 's1', 'x', 'y', 'alternative'), 's1')
+    expect(undone[0]?.suggestion.suggestedText).toBe('x')
+    expect(undone[0]).not.toHaveProperty('update')
+    expect(undone[0]).not.toHaveProperty('initialText')
+    expect(undone[0]).not.toHaveProperty('origin')
+  })
+
+  it('keeps the initial proposal across a second change and forgets it when the initial one is restored', () => {
+    const second = startUpdate(finishUpdate(startUpdate(base(), 's1', 'x', 'y', 'alternative'), 's1'), 's1', 'y', 'z', 'author')
+    expect(second[0]).toMatchObject({ initialText: 'x', origin: 'author', update: { from: 'y', to: 'z' } })
+    const restored = finishUpdate(startUpdate(finishUpdate(second, 's1'), 's1', 'z', 'x', 'author'), 's1')
+    expect(restored[0]?.suggestion.suggestedText).toBe('x')
+    expect(restored[0]).not.toHaveProperty('initialText')
+    expect(restored[0]).not.toHaveProperty('origin')
+  })
+
+  it('does nothing for a suggestion it does not know', () => {
+    const entries = base()
+    expect(startUpdate(entries, 'zz', 'x', 'y', 'author')).toEqual(entries)
+    expect(finishUpdate(entries, 'zz')).toEqual(entries)
+    expect(undoUpdate(entries, 'zz')).toEqual(entries)
+  })
+
+  it('keeps the update fields across a save and load and when the review changes', () => {
+    const updated = startUpdate(base(), 's1', 'x', 'y', 'alternative')
+    const loaded = parseLedger(serializeLedger(updated))
+    expect(loaded.status).toBe('loaded')
+    expect(loaded.status === 'loaded' ? loaded.snapshot.entries : []).toEqual(updated)
+    expect(recordResolution(updated, 's1', 'accept', 'accepted')[0]).toMatchObject({
+      initialText: 'x',
+      origin: 'alternative',
+      update: { from: 'x', to: 'y' }
+    })
+    const old = recordAnalysis([], analysis('a1', ['s1']))
+    expect(old[0]).not.toHaveProperty('initialText')
   })
 })

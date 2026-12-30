@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HttpRequest } from '@stylistic/hub-client'
-import { editResultsPanelInquiry, getResultsPanelState, openResultsPanelInquiry, resetResultsPanelState, restoreResultsPanel, sendResultsPanelInquiry, setResultsPanelInquiryModel } from '@stylistic/ui'
+import { editResultsPanelInquiry, getResultsPanelState, openResultsPanelInquiry, refreshResultsPanelInquiries, resetResultsPanelState, restoreResultsPanel, sendResultsPanelInquiry, setResultsPanelInquiryModel } from '@stylistic/ui'
 import type { ResultsPanelDeps } from '@stylistic/ui'
 import { makeSuggestion } from '@stylistic/ui/testing'
 import { expectedProof } from '../hubGuard/hubGuard.helpers'
@@ -160,5 +160,212 @@ describe('the hub capabilities in the real plugin wiring', () => {
     await sendResultsPanelInquiry()
     expect(bodies[0]).not.toHaveProperty('alternatives')
     expect(bodies[1]).not.toHaveProperty('alternatives')
+  })
+})
+
+
+/** The real timer, kept so a fake-timer test can let the hub proof finish. */
+const realSetTimeout = globalThis.setTimeout.bind(globalThis)
+
+/** Lets a real asynchronous operation (the hub proof) finish without advancing fake timers. */
+function realTurn(): Promise<void> {
+  return new Promise((resolve) => realSetTimeout(resolve, 0))
+}
+
+/** Waits, with real turns and fake microtasks, until the hub request reached the injected transport. */
+async function waitFor(condition: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < 50 && !condition(); attempt++) {
+    await realTurn()
+    await vi.advanceTimersByTimeAsync(0)
+  }
+}
+
+/** Builds a pending ledger entry for one invented suggestion. */
+function entry(id: string, suggestion = makeSuggestion({ id })) {
+  return { analysisId: 'a1', recordedAt: '', isSelection: false, suggestion, review: { kind: 'pending' as const } }
+}
+
+/** Loads the plugin over a transport whose inquiry answers the test controls. */
+async function loadWithTransport(availability: () => { status: number; body: string } | Error, posts: unknown[] = []) {
+  const loaded = await load()
+  const seen: string[] = []
+  loaded.plugin.request = async (request: HttpRequest) => {
+    const url = new URL(request.url)
+    if (url.pathname === '/hub-proof') {
+      return { status: 200, body: JSON.stringify({ proof: await expectedProof(registered.data.token, url.searchParams.get('nonce') ?? '') }) }
+    }
+    seen.push(request.method + ' ' + url.pathname)
+    if (url.pathname.endsWith('/inquiries/availability')) {
+      const answer = availability()
+      if (answer instanceof Error) throw answer
+      return answer
+    }
+    if (request.method === 'POST' && url.pathname.endsWith('/inquiries')) {
+      posts.push(JSON.parse(request.body as string))
+      return { status: 200, body: JSON.stringify({ threadId: 't1', answer: 'Porque sí.' }) }
+    }
+    return { status: 404, body: '{}' }
+  }
+  return { ...loaded, seen }
+}
+
+describe('asking again when the hub has no answer', () => {
+  it('asks every five seconds after refused connections until the hub answers yes', async () => {
+    vi.useFakeTimers()
+    try {
+      let calls = 0
+      const { deps } = await loadWithTransport(() => {
+        calls++
+        return calls < 3 ? new Error('refused') : { status: 200, body: JSON.stringify({ available: true }) }
+      })
+      restoreResultsPanel([entry('a')], deps)
+      await waitFor(() => calls === 1)
+      expect(calls).toBe(1)
+      expect(getResultsPanelState().canInquire).toBe(false)
+      expect(vi.getTimerCount()).toBe(1)
+
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(calls).toBe(2)
+      expect(getResultsPanelState().canInquire).toBe(false)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(calls).toBe(3)
+      expect(getResultsPanelState().canInquire).toBe(true)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      resetResultsPanelState()
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops after a refused connection followed by 403 and leaves no timer', async () => {
+    vi.useFakeTimers()
+    try {
+      let calls = 0
+      const { deps } = await loadWithTransport(() => {
+        calls++
+        return calls === 1 ? new Error('refused') : { status: 403, body: JSON.stringify({ detail: 'no' }) }
+      })
+      restoreResultsPanel([entry('a')], deps)
+      await waitFor(() => calls === 1)
+      expect(calls).toBe(1)
+      expect(vi.getTimerCount()).toBe(1)
+
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(calls).toBe(2)
+      expect(getResultsPanelState().canInquire).toBe(false)
+      expect(vi.getTimerCount()).toBe(0)
+      await vi.advanceTimersByTimeAsync(20000)
+      expect(calls).toBe(2)
+    } finally {
+      resetResultsPanelState()
+      vi.useRealTimers()
+    }
+  })
+
+  it('asks again after a 503 until the hub answers yes', async () => {
+    vi.useFakeTimers()
+    try {
+      let calls = 0
+      const { deps } = await loadWithTransport(() => {
+        calls++
+        return calls === 1
+          ? { status: 503, body: JSON.stringify({ detail: 'restarting' }) }
+          : { status: 200, body: JSON.stringify({ available: true }) }
+      })
+      restoreResultsPanel([entry('a')], deps)
+      await waitFor(() => calls === 1)
+      expect(calls).toBe(1)
+      expect(vi.getTimerCount()).toBe(1)
+
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(calls).toBe(2)
+      expect(getResultsPanelState().canInquire).toBe(true)
+    } finally {
+      resetResultsPanelState()
+      vi.useRealTimers()
+    }
+  })
+
+  it('replaces the waiting chain when a new review arrives', async () => {
+    vi.useFakeTimers()
+    try {
+      let calls = 0
+      const { deps } = await loadWithTransport(() => {
+        calls++
+        return calls === 1
+          ? new Error('refused')
+          : { status: 200, body: JSON.stringify({ available: true }) }
+      })
+      restoreResultsPanel([entry('a')], deps, { review: 'doc-1' })
+      await waitFor(() => calls === 1)
+      expect(calls).toBe(1)
+
+      restoreResultsPanel([entry('b')], deps, { review: 'doc-2' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(calls).toBe(2)
+      expect(getResultsPanelState().canInquire).toBe(true)
+      await vi.advanceTimersByTimeAsync(20000)
+      expect(calls).toBe(2)
+    } finally {
+      resetResultsPanelState()
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaves no timer when the plugin unloads during the wait', async () => {
+    vi.useFakeTimers()
+    try {
+      const { plugin, deps, seen } = await loadWithTransport(() => new Error('refused'))
+      restoreResultsPanel([entry('a')], deps)
+      await waitFor(() => seen.length > 0)
+      expect(vi.getTimerCount()).toBe(1)
+
+      plugin.onunload()
+      expect(vi.getTimerCount()).toBe(0)
+      await vi.advanceTimersByTimeAsync(20000)
+    } finally {
+      resetResultsPanelState()
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps a draft and an open conversation while the hub is gone, sends nothing, and lets the author ask once access returns', async () => {
+    vi.useFakeTimers()
+    try {
+      let mode: 'yes' | 'refuse' = 'yes'
+      const posts: unknown[] = []
+      const { deps } = await loadWithTransport(
+        () => (mode === 'refuse' ? new Error('refused') : { status: 200, body: JSON.stringify({ available: true }) }),
+        posts
+      )
+      const suggestion = makeSuggestion({ id: 'a' })
+      const wired = { ...deps, inquiries: { ...deps.inquiries!, cardOf: (id: string) => (id === 'a' ? suggestion : undefined) } }
+      restoreResultsPanel([entry('a', suggestion)], wired)
+      await waitFor(() => getResultsPanelState().canInquire)
+      expect(getResultsPanelState().canInquire).toBe(true)
+
+      openResultsPanelInquiry('a')
+      editResultsPanelInquiry('¿Por qué?')
+      expect(getResultsPanelState().inquiry).toMatchObject({ draft: '¿Por qué?', canSend: true })
+
+      mode = 'refuse'
+      refreshResultsPanelInquiries()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(getResultsPanelState().canInquire).toBe(false)
+      expect(getResultsPanelState().inquiry).toMatchObject({ draft: '¿Por qué?', canSend: false })
+      await sendResultsPanelInquiry()
+      expect(posts).toEqual([])
+
+      mode = 'yes'
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(getResultsPanelState().canInquire).toBe(true)
+      expect(getResultsPanelState().inquiry).toMatchObject({ draft: '¿Por qué?', canSend: true })
+      await sendResultsPanelInquiry()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(posts).toHaveLength(1)
+    } finally {
+      resetResultsPanelState()
+      vi.useRealTimers()
+    }
   })
 })

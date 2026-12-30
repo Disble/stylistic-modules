@@ -4,6 +4,7 @@ import { clear, el } from '../kit/dom/dom'
 import { body } from '../appViews/appViews'
 import { footer, overlays } from '../appChrome/appChrome'
 import { detectInquiries, dropPastInquiries } from '../inquiryActions/inquiryActions'
+import { cancelInquiryRetry } from '../inquiryActions/inquiryActions.helpers'
 import { fitInquiry, fitSettings, fitResults, patchWaiting, showsInquiry } from './appDraw.helpers'
 
 /**
@@ -63,6 +64,7 @@ export function render(ctx: AppContext): void {
     }
   } else if (s.inquiryReview !== undefined) {
     s.inquiryReview = undefined
+    cancelInquiryRetry()
   }
   dropPastInquiries(ctx)
   if (patchWaiting(ctx)) return

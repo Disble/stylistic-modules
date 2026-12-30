@@ -30,11 +30,16 @@ export function startPane(): void {
     },
     inquiryAvailability: function () {
       return Promise.resolve().then(function () {
-        const current = getHub()
+        let current: Hub
+        try {
+          current = getHub()
+        } catch {
+          return { available: false, progress: false }
+        }
         return current.inquiryAvailability ? current.inquiryAvailability() : current.canInquire().then(function (available) {
           return { available: available === true, progress: false }
         })
-      }).catch(function () { return { available: false, progress: false } })
+      })
     },
     inquiryProgress: function (progressId) {
       return Promise.resolve().then(function () {

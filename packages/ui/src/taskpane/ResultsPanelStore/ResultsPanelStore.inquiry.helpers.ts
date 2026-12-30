@@ -1,5 +1,9 @@
 import type { InquiryAvailability, InquirySession } from "@stylistic/core";
-import { RESULTS_PANEL_SESSION, useResultsPanelStore } from "./ResultsPanelStore.constants";
+import {
+  RESULTS_PANEL_INQUIRY_RETRY_MS,
+  RESULTS_PANEL_SESSION,
+  useResultsPanelStore,
+} from "./ResultsPanelStore.constants";
 import type {
   ResultsPanelCardState,
   ResultsPanelInquiry,
@@ -16,11 +20,41 @@ export function findResultsPanelCard(cardId: string): ResultsPanelCardState | un
   return useResultsPanelStore.getState().cards.find((card) => card.suggestion.id === cardId);
 }
 
-/** Stops polling the live steps of every conversation of the current panel. */
-export function stopInquiryPolling(): void {
+/** Cancels the pending check of whether the hub takes questions. */
+function clearInquiryRetryTimer(): void {
+  if (RESULTS_PANEL_SESSION.inquiryRetryTimer !== undefined) {
+    clearTimeout(RESULTS_PANEL_SESSION.inquiryRetryTimer);
+    RESULTS_PANEL_SESSION.inquiryRetryTimer = undefined;
+  }
+}
+
+/** Stops polling the live steps of every conversation without touching the access chain. */
+function stopInquirySessions(): void {
   RESULTS_PANEL_SESSION.context.inquiries.forEach((session) => {
     session.stopPolling();
   });
+}
+
+/** Stops polling the live steps of every conversation and leaves no access retry behind. */
+export function stopInquiryPolling(): void {
+  clearInquiryRetryTimer();
+  RESULTS_PANEL_SESSION.context.inquiryCheck = undefined;
+  stopInquirySessions();
+}
+
+/** Asks again in five seconds, unless another check or another review replaced this one. */
+function scheduleInquiryRetry(check: Promise<InquiryAvailability>): void {
+  clearInquiryRetryTimer();
+  if (useResultsPanelStore.getState().cards.length === 0) {
+    return;
+  }
+  RESULTS_PANEL_SESSION.inquiryRetryTimer = setTimeout(() => {
+    RESULTS_PANEL_SESSION.inquiryRetryTimer = undefined;
+    if (RESULTS_PANEL_SESSION.context.inquiryCheck !== check) {
+      return;
+    }
+    void checkInquiryAccess();
+  }, RESULTS_PANEL_INQUIRY_RETRY_MS);
 }
 
 /** Records whether the hub takes questions and brings the open conversation in line, never sending by itself. */
@@ -49,16 +83,29 @@ function readInquiryAvailability(
 
 /** Offers questions only once the hub the host uses now says it takes them. */
 export async function checkInquiryAccess(): Promise<void> {
+  clearInquiryRetryTimer();
   const { context } = RESULTS_PANEL_SESSION;
   const host = context.deps?.inquiries as ResultsPanelInquiryHost | undefined;
   const check = readInquiryAvailability(host);
   context.inquiryCheck = check;
   publishInquiryAccess(false);
-  const availability = await check?.catch((): InquiryAvailability => ({
-    available: false,
-    progress: false,
-  }));
-  if (!availability || RESULTS_PANEL_SESSION.context.inquiryCheck !== check) {
+  if (!check) {
+    return;
+  }
+  let availability: InquiryAvailability;
+  try {
+    availability = await check;
+  } catch {
+    if (RESULTS_PANEL_SESSION.context.inquiryCheck !== check) {
+      return;
+    }
+    RESULTS_PANEL_SESSION.context.inquiryAvailability = undefined;
+    publishInquiryAccess(false);
+    stopInquirySessions();
+    scheduleInquiryRetry(check);
+    return;
+  }
+  if (RESULTS_PANEL_SESSION.context.inquiryCheck !== check) {
     return;
   }
   if (availability.available === true) {
@@ -69,7 +116,7 @@ export async function checkInquiryAccess(): Promise<void> {
   }
   RESULTS_PANEL_SESSION.context.inquiryAvailability = undefined;
   publishInquiryAccess(false);
-  stopInquiryPolling();
+  stopInquirySessions();
 }
 
 /** Finds the card the author can ask about now, or undefined when questions are not offered for it. */

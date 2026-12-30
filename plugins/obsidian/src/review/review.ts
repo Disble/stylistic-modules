@@ -1,7 +1,8 @@
+import type { ProposalOrigin } from '@stylistic/core'
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import { PARAGRAPH_CHANGED_MESSAGE } from '@stylistic/design'
 import { place, toCard, withCard } from './review.helpers'
-import type { Acceptance, Discarded, KeptCard, Placement, RemovedCard, Review, Selection } from './review.types'
+import type { Acceptance, Card, Discarded, KeptCard, Placement, RemovedCard, Review, Selection } from './review.types'
 
 /** A new review of `text` from the hub's suggestions: it replaces any earlier review of the note. */
 export function startReview(documentId: string, suggestions: ReadonlyArray<HubSuggestion>, text: string): Placement {
@@ -71,4 +72,44 @@ export function restoreCards(review: Review, removed: ReadonlyArray<RemovedCard>
 /** Rejects a card, or dismisses a comment: the text is not touched. */
 export function rejectCard(review: Review, id: string): Review {
   return withCard(review, id, (card) => ({ ...card, status: 'rejected' }))
+}
+
+/** Records an update before the note changes: checkpoint, initial proposal on first change and origin. */
+export function startUpdate(review: Review, id: string, from: string, to: string, origin: ProposalOrigin): Review {
+  return withCard(review, id, (card) => ({
+    ...card,
+    update: { from, to },
+    initialText: card.initialText ?? from,
+    origin
+  }))
+}
+
+/** Removes the checkpoint once the card shows the new proposal. */
+export function finishUpdate(review: Review, id: string): Review {
+  return withCard(review, id, (card) => {
+    if (!card.update) return card
+    const to = card.update.to
+    const changed: Card = { ...card, proposed: to }
+    delete changed.update
+    if (changed.initialText !== undefined && to === changed.initialText) {
+      delete changed.initialText
+      delete changed.origin
+    }
+    return changed
+  })
+}
+
+/** Removes the checkpoint once the card shows the previous proposal again. */
+export function undoUpdate(review: Review, id: string): Review {
+  return withCard(review, id, (card) => {
+    if (!card.update) return card
+    const from = card.update.from
+    const changed: Card = { ...card, proposed: from }
+    delete changed.update
+    if (changed.initialText !== undefined && from === changed.initialText) {
+      delete changed.initialText
+      delete changed.origin
+    }
+    return changed
+  })
 }

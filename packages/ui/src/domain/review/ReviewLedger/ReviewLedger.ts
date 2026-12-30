@@ -11,6 +11,7 @@
  * @module ReviewLedger
  */
 
+import type { ProposalOrigin } from "@stylistic/core";
 import { REVIEW_LEDGER_SCHEMA_VERSION } from "./ReviewLedger.constants";
 import {
   isOpenReview,
@@ -91,6 +92,61 @@ export class ReviewLedger {
     return this.withReview(resolution.suggestionId, toResolutionReviewRecord(resolution));
   }
 
+  /** Records an update before the document changes: checkpoint, initial proposal on first change and origin. */
+  startUpdate(
+    suggestionId: string,
+    from: string,
+    to: string,
+    origin: ProposalOrigin
+  ): ReviewLedger {
+    return this.withEntry(suggestionId, (entry) => ({
+      ...entry,
+      update: { from, to },
+      initialText: entry.initialText ?? from,
+      origin,
+    }));
+  }
+
+  /** Removes the checkpoint once the document changed, showing the new proposal. */
+  finishUpdate(suggestionId: string): ReviewLedger {
+    return this.withEntry(suggestionId, (entry) => {
+      if (!entry.update) {
+        return entry;
+      }
+      const { to } = entry.update;
+      const changed: LedgerEntry = {
+        ...entry,
+        suggestion: { ...entry.suggestion, suggestedText: to },
+      };
+      delete changed.update;
+      if (changed.initialText !== undefined && to === changed.initialText) {
+        delete changed.initialText;
+        delete changed.origin;
+      }
+      return changed;
+    });
+  }
+
+  /** Removes the checkpoint once the document kept the previous proposal, showing it again. */
+  undoUpdate(suggestionId: string): ReviewLedger {
+    return this.withEntry(suggestionId, (entry) => {
+      if (!entry.update) {
+        return entry;
+      }
+      const { from } = entry.update;
+      const changed: LedgerEntry = {
+        ...entry,
+        suggestion: { ...entry.suggestion, suggestedText: from },
+      };
+      delete changed.update;
+      if (changed.initialText !== undefined && from === changed.initialText) {
+        delete changed.initialText;
+        delete changed.origin;
+      }
+      return changed;
+    });
+  }
+
   /**
    * Removes the not-applied entries the author discarded. Only apply failures
    * can be discarded: every other entry still has marks in Word or a history
@@ -154,12 +210,24 @@ export class ReviewLedger {
   }
 
   private withReview(suggestionId: string, review: LedgerReviewRecord): ReviewLedger {
+    return this.withEntry(suggestionId, (entry) => ({ ...entry, review }));
+  }
+
+  private withEntry(
+    suggestionId: string,
+    change: (entry: LedgerEntry) => LedgerEntry
+  ): ReviewLedger {
     const index = this.items.findIndex((entry) => entry.suggestion.id === suggestionId);
     if (index < 0) {
       return this;
     }
+    const current = this.items[index] as LedgerEntry;
+    const changed = change(current);
+    if (changed === current) {
+      return this;
+    }
     const entries = [...this.items];
-    entries[index] = { ...entries[index], review };
+    entries[index] = changed;
     return new ReviewLedger(entries);
   }
 }

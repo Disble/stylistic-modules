@@ -55,11 +55,24 @@ describe('hub client', () => {
     }])
   })
 
-  it('hides inquiries for older or unreachable hubs, missing permission and unrecognized replies', async () => {
-    for (const result of [reply(404, {}), reply(401, {}), new Error('offline'), reply(200, { available: 'true' })]) {
+  it('hides inquiries for older hubs, missing permission and unrecognized replies', async () => {
+    for (const result of [reply(404, {}), reply(401, {}), reply(200, { available: 'true' })]) {
       const t = hubWith(() => result)
       expect(await t.hub.canInquire()).toBe(false)
       expect(t.seen).toHaveLength(1)
+    }
+  })
+
+  it('treats no answer, 5xx, 408 and 429 as not final, and any other 4xx as a denial', async () => {
+    for (const result of [new Error('offline'), reply(500, {}), reply(503, {}), reply(408, {}), reply(429, {})]) {
+      const t = hubWith(() => result)
+      await expect(t.hub.inquiryAvailability!()).rejects.toThrow()
+      await expect(t.hub.canInquire()).rejects.toThrow()
+    }
+    for (const status of [400, 401, 403, 404]) {
+      const t = hubWith(() => reply(status, {}))
+      expect(await t.hub.inquiryAvailability!()).toStrictEqual({ available: false, progress: false })
+      expect(await t.hub.canInquire()).toBe(false)
     }
   })
 
@@ -533,8 +546,8 @@ describe('inquiry availability, progress and new reply fields', () => {
     expect(await odd.hub.canInquire()).toBe(true)
   })
 
-  it('answers unavailable when the availability request fails or is not available', async () => {
-    for (const result of [new Error('offline'), reply(401, {}), reply(200, { available: 'true' })]) {
+  it('answers unavailable when the availability request is denied or not available', async () => {
+    for (const result of [reply(401, {}), reply(403, {}), reply(200, { available: 'true' })]) {
       const t = hubWith(() => result)
       expect(await t.hub.inquiryAvailability!()).toStrictEqual({ available: false, progress: false })
       expect(await t.hub.canInquire()).toBe(false)

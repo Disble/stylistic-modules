@@ -1,4 +1,4 @@
-import type { AskInquiry, InquiryCard } from "@stylistic/core";
+import type { AskInquiry, InquiryCard, ProposalOrigin, UpdateOutcome } from "@stylistic/core";
 import type { DiscardedLedgerEntry } from "../../domain/review/ReviewLedger";
 import type {
   Suggestion,
@@ -36,4 +36,10 @@ export type ResultsPanelDeps = {
   reinstateSuggestions: (discarded: readonly DiscardedLedgerEntry[]) => Promise<void>;
   /** Questions about a pending card; a host without them never offers the entry. */
   inquiries?: ResultsPanelInquiries;
+  /** Changes a pending suggestion's proposal without resolving it; without it there are no update buttons. */
+  updateSuggestion?: (
+    target: Suggestion,
+    text: string,
+    origin: ProposalOrigin
+  ) => Promise<UpdateOutcome>;
 };

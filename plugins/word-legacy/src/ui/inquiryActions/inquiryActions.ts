@@ -1,12 +1,15 @@
 import type { InquiryAvailability } from '@stylistic/core'
 import { sameInquiryCard } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
-import { LIVE_INQUIRY_ENTRIES } from './inquiryActions.constants'
-import { addEntries, entryOf, focusEntry, itemWhere, refreshPanels } from './inquiryActions.helpers'
+import { INQUIRY_RETRY, LIVE_INQUIRY_ENTRIES } from './inquiryActions.constants'
+import { addEntries, cancelInquiryRetry, entryOf, focusEntry, itemWhere, refreshPanels, scheduleInquiryRetry } from './inquiryActions.helpers'
 import type { InquiryState } from './inquiryActions.types'
 
 /** Stops every question's polling and timers when the pane is torn down and forgets its entries. */
 export function stopAllInquiries(): void {
+  cancelInquiryRetry()
+  if (INQUIRY_RETRY.context) INQUIRY_RETRY.context.inquiry.check = undefined
+  INQUIRY_RETRY.context = undefined
   const entries = LIVE_INQUIRY_ENTRIES.slice()
   LIVE_INQUIRY_ENTRIES.length = 0
   for (let index = 0; index < entries.length; index++) {
@@ -24,6 +27,8 @@ export function createInquiryState(): InquiryState {
 
 /** Asks the hub whether this pane may ask questions and what it announced; a review on screen then gets its entries. */
 export function detectInquiries(ctx: AppContext): void {
+  cancelInquiryRetry()
+  INQUIRY_RETRY.context = ctx
   const host = ctx.env.inquiries as AppContext['env']['inquiries'] & {
     inquiryAvailability?: () => Promise<InquiryAvailability>
   }
@@ -70,7 +75,11 @@ export function detectInquiries(ctx: AppContext): void {
     addEntries(ctx, function (id) { openInquiry(ctx, id) })
     if (ctx.inquiry.open) ctx.inquiry.open.session.resumePolling()
     refreshPanels(ctx)
-  }, unavailable)
+  }, function () {
+    unavailable()
+    if (ctx.inquiry.check !== check) return
+    scheduleInquiryRetry(ctx, check, function () { detectInquiries(ctx) })
+  })
 }
 
 /** Opens a card's questions over the whole pane. Nothing is sent until the author sends it. */

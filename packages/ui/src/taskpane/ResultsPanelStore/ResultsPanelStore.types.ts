@@ -133,6 +133,8 @@ export type ResultsPanelSession = {
   toastCounter: number;
   /** Timer that folds, then removes, the summary strip on screen, if any. */
   stripTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Timer that asks the hub again when it had no answer, if one is pending. */
+  inquiryRetryTimer: ReturnType<typeof setTimeout> | undefined;
   /** Counter that gives each summary strip a distinct id. */
   stripCounter: number;
 };

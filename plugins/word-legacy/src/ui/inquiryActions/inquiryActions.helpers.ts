@@ -1,11 +1,38 @@
 import { inquiryExcerpt, InquirySession, sameInquiryCard } from '@stylistic/core'
-import type { InquiryDocument, InquiryModel, InquiryStep } from '@stylistic/core'
+import type { InquiryAvailability, InquiryDocument, InquiryModel, InquiryStep } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
 import type { Item } from '../../domain/item/item.types'
 import type { Suggestion } from '../../domain/suggestion/suggestion.types'
 import { inquireRow } from '../card/card.helpers'
 import { createInquiryPanel } from '../inquiry/inquiry'
+import { INQUIRY_RETRY, INQUIRY_RETRY_MS } from './inquiryActions.constants'
 import type { InquiryEntry } from './inquiryActions.types'
+
+/** Cancels a pending retry, when the review or the pane goes away. */
+export function cancelInquiryRetry(): void {
+  if (INQUIRY_RETRY.timer !== undefined) {
+    clearTimeout(INQUIRY_RETRY.timer)
+    INQUIRY_RETRY.timer = undefined
+  }
+}
+
+/** Whether the pane has a review whose cards may offer questions. */
+function hasReview(ctx: AppContext): boolean {
+  const s = ctx.s
+  if (!s || !s.current) return true
+  return s.current.phase === 'done' && s.current.items.length > 0
+}
+
+/** Asks again in five seconds unless another check or another review replaced this one. */
+export function scheduleInquiryRetry(ctx: AppContext, check: Promise<InquiryAvailability>, retry: () => void): void {
+  cancelInquiryRetry()
+  if (!hasReview(ctx)) return
+  INQUIRY_RETRY.timer = setTimeout(function () {
+    INQUIRY_RETRY.timer = undefined
+    if (ctx.inquiry.check !== check) return
+    retry()
+  }, INQUIRY_RETRY_MS)
+}
 
 /** The first card of the review on screen whose suggestion passes the test. */
 export function itemWhere(ctx: AppContext, test: (suggestion: Suggestion) => boolean): Item | undefined {

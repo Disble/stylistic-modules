@@ -1,5 +1,23 @@
 import type { LedgerEntry, LedgerReview, RecordedAnalysis } from './ledger.types'
 
+/** A copy of one entry with every optional field, so a change keeps the rest. */
+export function copyEntry(entry: LedgerEntry): LedgerEntry {
+  const copy: LedgerEntry = { analysisId: entry.analysisId, recordedAt: entry.recordedAt, isSelection: entry.isSelection, suggestion: entry.suggestion, review: entry.review }
+  if (entry.tracked !== undefined) copy.tracked = entry.tracked
+  if (entry.target) copy.target = entry.target
+  if (entry.initialText !== undefined) copy.initialText = entry.initialText
+  if (entry.origin !== undefined) copy.origin = entry.origin
+  if (entry.update !== undefined) copy.update = entry.update
+  return copy
+}
+
+/** An entry showing `text` as its proposal, with every other field kept. */
+export function withProposal(entry: LedgerEntry, text: string): LedgerEntry {
+  const copy = copyEntry(entry)
+  copy.suggestion = { ...entry.suggestion, suggestedText: text }
+  return copy
+}
+
 /** The entries with one suggestion's review replaced. */
 export function withReview(entries: LedgerEntry[], suggestionId: string, review: LedgerReview): LedgerEntry[] {
   const out: LedgerEntry[] = []
@@ -9,9 +27,8 @@ export function withReview(entries: LedgerEntry[], suggestionId: string, review:
       out.push(entry)
       continue
     }
-    const copy: LedgerEntry = { analysisId: entry.analysisId, recordedAt: entry.recordedAt, isSelection: entry.isSelection, suggestion: entry.suggestion, review: review }
-    if (entry.tracked !== undefined) copy.tracked = entry.tracked
-    if (entry.target) copy.target = entry.target
+    const copy = copyEntry(entry)
+    copy.review = review
     out.push(copy)
   }
   return out

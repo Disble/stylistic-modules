@@ -328,3 +328,102 @@ describe("ReviewLedger.discard and reinstate", () => {
     expect(again.reinstate(discarded)).toBe(again);
   });
 });
+
+describe("ReviewLedger updates", () => {
+  const base = () =>
+    record(ReviewLedger.empty(), "analysis-1", [
+      suggestion("s1", { suggestedText: "celeste" }),
+      suggestion("s2", { suggestedText: "otra" }),
+    ]);
+
+  it("records the checkpoint, the initial proposal on the first change and its origin, keeping the place", () => {
+    const updated = base().startUpdate("s1", "celeste", "turquesa", "alternative");
+
+    expect(updated.entries.map((entry) => entry.suggestion.id)).toEqual(["s1", "s2"]);
+    expect(updated.entries[0]).toMatchObject({
+      initialText: "celeste",
+      origin: "alternative",
+      update: { from: "celeste", to: "turquesa" },
+      suggestion: { id: "s1", suggestedText: "celeste" },
+      review: { kind: "pending" },
+    });
+  });
+
+  it("finishes showing the new proposal and removes the checkpoint", () => {
+    const finished = base()
+      .startUpdate("s1", "celeste", "turquesa", "alternative")
+      .finishUpdate("s1");
+
+    expect(finished.entries[0]).toMatchObject({
+      initialText: "celeste",
+      origin: "alternative",
+      suggestion: { id: "s1", suggestedText: "turquesa" },
+    });
+    expect(finished.entries[0]).not.toHaveProperty("update");
+  });
+
+  it("undoes showing the previous proposal and forgets the initial one when it is restored", () => {
+    const undone = base().startUpdate("s1", "celeste", "turquesa", "alternative").undoUpdate("s1");
+
+    expect(undone.entries[0]?.suggestion.suggestedText).toBe("celeste");
+    expect(undone.entries[0]).not.toHaveProperty("update");
+    expect(undone.entries[0]).not.toHaveProperty("initialText");
+    expect(undone.entries[0]).not.toHaveProperty("origin");
+  });
+
+  it("keeps the initial proposal across a second change and forgets it when the initial one is restored", () => {
+    const second = base()
+      .startUpdate("s1", "celeste", "turquesa", "alternative")
+      .finishUpdate("s1")
+      .startUpdate("s1", "turquesa", "esmeralda", "author");
+    expect(second.entries[0]).toMatchObject({
+      initialText: "celeste",
+      origin: "author",
+      update: { from: "turquesa", to: "esmeralda" },
+    });
+
+    const restored = second
+      .finishUpdate("s1")
+      .startUpdate("s1", "esmeralda", "celeste", "author")
+      .finishUpdate("s1");
+    expect(restored.entries[0]?.suggestion.suggestedText).toBe("celeste");
+    expect(restored.entries[0]).not.toHaveProperty("initialText");
+    expect(restored.entries[0]).not.toHaveProperty("origin");
+  });
+
+  it("does nothing for a suggestion it does not know or has no checkpoint", () => {
+    const ledger = base();
+    expect(ledger.startUpdate("zz", "a", "b", "author")).toBe(ledger);
+    expect(ledger.finishUpdate("zz")).toBe(ledger);
+    expect(ledger.undoUpdate("zz")).toBe(ledger);
+    expect(ledger.finishUpdate("s1")).toBe(ledger);
+    expect(ledger.undoUpdate("s1")).toBe(ledger);
+  });
+
+  it("finishes and undoes a stored checkpoint that had no initial proposal", () => {
+    const stored = ReviewLedger.fromSnapshot({
+      schemaVersion: REVIEW_LEDGER_SCHEMA_VERSION,
+      entries: [
+        {
+          ...base().entries[0]!,
+          update: { from: "celeste", to: "turquesa" },
+        },
+      ],
+    });
+    expect(stored.finishUpdate("s1").entries[0]?.suggestion.suggestedText).toBe("turquesa");
+    expect(stored.undoUpdate("s1").entries[0]?.suggestion.suggestedText).toBe("celeste");
+  });
+
+  it("keeps the update fields across a save and load, and loads entries without them as before", () => {
+    const ledger = base().startUpdate("s1", "celeste", "turquesa", "alternative");
+    const loaded = ReviewLedger.fromSnapshot(ledger.toSnapshot());
+    expect(loaded.entries).toEqual(ledger.entries);
+
+    const old = ReviewLedger.fromSnapshot({
+      schemaVersion: REVIEW_LEDGER_SCHEMA_VERSION,
+      entries: [base().entries[1]!],
+    });
+    expect(old.entries[0]).toEqual(base().entries[1]);
+    expect(old.entries[0]).not.toHaveProperty("initialText");
+  });
+});

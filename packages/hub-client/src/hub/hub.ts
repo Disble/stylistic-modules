@@ -56,13 +56,17 @@ export function createHub(options: HubOptions): Hub {
     })
   }
 
+  /** Whether an error answer is final: a 4xx other than 408 and 429. No answer and 5xx are worth asking again. */
+  function isFinalError(error: HubError): boolean {
+    const status = error.status
+    return status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429
+  }
+
   /** Runs `run`, retrying after 1, 2 and 4 seconds; a 4xx other than 408 and 429 is final. */
   function retrying<T>(run: () => Promise<T>): Promise<T> {
     function attempt(count: number): Promise<T> {
       return run().then(undefined, function (error: HubError) {
-        const status = error.status
-        const final = status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429
-        if (final || count >= RETRY_WAITS.length) throw error
+        if (isFinalError(error) || count >= RETRY_WAITS.length) throw error
         return wait(RETRY_WAITS[count] as number).then(function () {
           return attempt(count + 1)
         })
@@ -97,7 +101,8 @@ export function createHub(options: HubOptions): Hub {
         }
         return availability
       },
-      function () {
+      function (error: HubError) {
+        if (!isFinalError(error)) throw error
         if (sequence === availabilitySequence) writeAnnouncement(key, false, false, false)
         return { available: false, progress: false }
       }

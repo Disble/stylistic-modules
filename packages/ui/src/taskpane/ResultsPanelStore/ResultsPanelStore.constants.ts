@@ -19,6 +19,9 @@ export const RESULTS_PANEL_STRIP_VISIBLE_MS = 5000;
 /** How long the summary strip takes to fold away; it is removed after that. */
 export const RESULTS_PANEL_STRIP_FOLD_MS = 500;
 
+/** How long to wait before asking the hub again when it had no answer. */
+export const RESULTS_PANEL_INQUIRY_RETRY_MS = 5000;
+
 /** Zustand store holding the reactive results-panel state. */
 export const useResultsPanelStore = create<ResultsPanelState>()(() => INITIAL_RESULTS_PANEL_STATE);
 
@@ -29,4 +32,5 @@ export const RESULTS_PANEL_SESSION: ResultsPanelSession = {
   toastCounter: 0,
   stripTimer: undefined,
   stripCounter: 0,
+  inquiryRetryTimer: undefined,
 };

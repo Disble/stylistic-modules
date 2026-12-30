@@ -2,10 +2,11 @@
 // what the document remembers of the author's review, so the pane can show it again when it is reopened. Word
 // stays the source of truth for what is pending; the ledger remembers what Word cannot (each suggestion's content
 // and the outcome of each review) and `reconcile` settles it against the controls still in the document.
+import type { ProposalOrigin } from '@stylistic/core'
 import type { Suggestion } from '../suggestion/suggestion.types'
 import type { LedgerEntry, RecordedAnalysis, LedgerAction, ResolutionOutcome, DiscardedEntry, LedgerLoad } from './ledger.types'
 import { LEDGER_SCHEMA_VERSION } from './ledger.constants'
-import { entryOf, withReview, reconcileReview, isEntry, isOpenReview } from './ledger.helpers'
+import { copyEntry, entryOf, withProposal, withReview, reconcileReview, isEntry, isOpenReview } from './ledger.helpers'
 
 /** Whether any entry still waits for the author. */
 export function hasPendingSuggestions(entries: LedgerEntry[]): boolean {
@@ -48,6 +49,66 @@ export function recordResolution(entries: LedgerEntry[], suggestionId: string, a
     default:
       return withReview(entries, suggestionId, { kind: 'resolution-requested', action: action })
   }
+}
+
+/** Records an update before Word changes: checkpoint, initial proposal on first change and origin. */
+export function startUpdate(entries: LedgerEntry[], suggestionId: string, from: string, to: string, origin: ProposalOrigin): LedgerEntry[] {
+  const out: LedgerEntry[] = []
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] as LedgerEntry
+    if (entry.suggestion.id !== suggestionId) {
+      out.push(entry)
+      continue
+    }
+    const copy = copyEntry(entry)
+    copy.update = { from: from, to: to }
+    if (copy.initialText === undefined) copy.initialText = from
+    copy.origin = origin
+    out.push(copy)
+  }
+  return out
+}
+
+/** Removes the checkpoint once Word changed, showing the new proposal. */
+export function finishUpdate(entries: LedgerEntry[], suggestionId: string): LedgerEntry[] {
+  const out: LedgerEntry[] = []
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] as LedgerEntry
+    if (entry.suggestion.id !== suggestionId || !entry.update) {
+      out.push(entry)
+      continue
+    }
+    const to = entry.update.to
+    const copy = withProposal(entry, to)
+    delete copy.update
+    if (copy.initialText !== undefined && to === copy.initialText) {
+      delete copy.initialText
+      delete copy.origin
+    }
+    out.push(copy)
+  }
+  return out
+}
+
+/** Removes the checkpoint once Word kept the previous proposal, showing it again. */
+export function undoUpdate(entries: LedgerEntry[], suggestionId: string): LedgerEntry[] {
+  const out: LedgerEntry[] = []
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] as LedgerEntry
+    if (entry.suggestion.id !== suggestionId || !entry.update) {
+      out.push(entry)
+      continue
+    }
+    const from = entry.update.from
+    const copy = withProposal(entry, from)
+    delete copy.update
+    if (copy.initialText !== undefined && from === copy.initialText) {
+      delete copy.initialText
+      delete copy.origin
+    }
+    out.push(copy)
+  }
+  return out
 }
 
 /**
