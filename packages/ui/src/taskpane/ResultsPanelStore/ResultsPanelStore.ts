@@ -1,4 +1,5 @@
 import { inquiryExcerpt, InquirySession } from "@stylistic/core";
+import type { InquiryStep } from "@stylistic/core";
 import { buildDiscardToastMessage, UNDO_DISCARD_LABEL } from "@stylistic/design";
 import type { ProfileStatus } from "../../domain/analysis/Analysis.types";
 import type { ApplySuggestionsResult } from "../../domain/DocumentApplication.types";
@@ -21,25 +22,29 @@ import {
   useResultsPanelStore,
 } from "./ResultsPanelStore.constants";
 import {
-  checkInquiryAccess,
   clearStripTimer,
   clearToastTimer,
   createCardsFromLedger,
   createInitialCards,
-  findInquirableCard,
-  findOpenInquiry,
-  findResultsPanelCard,
   getNavigationNote,
-  isOpenableLink,
   resolveResultsPanelSuggestion,
   restoreDiscardedCards,
   shiftFailedCounts,
   showResultsPanelCards,
-  syncOpenInquiry,
   updateResultsPanelCards,
-  viewInquiry,
 } from "./ResultsPanelStore.helpers";
+import {
+  checkInquiryAccess,
+  findInquirableCard,
+  findOpenInquiry,
+  findResultsPanelCard,
+  isOpenableLink,
+  stopInquiryPolling,
+  syncOpenInquiry,
+  viewInquiry,
+} from "./ResultsPanelStore.inquiry.helpers";
 import type {
+  ResultsPanelInquiryHost,
   ResultsPanelState,
   ResultsPanelToastAction,
   RestoreResultsPanelOptions,
@@ -103,6 +108,7 @@ export function restoreResultsPanel(
 
 /** Clears the panel back to its initial hidden state. */
 export function resetResultsPanelState(): void {
+  stopInquiryPolling();
   RESULTS_PANEL_SESSION.context = { inquiries: new Map(), isSelection: false };
   clearToastTimer();
   clearStripTimer();
@@ -246,7 +252,7 @@ export function refreshResultsPanelInquiries(): void {
 export function openResultsPanelInquiry(cardId: string): void {
   const { context } = RESULTS_PANEL_SESSION;
   const suggestion = findInquirableCard(cardId)?.suggestion;
-  const host = context.deps?.inquiries;
+  const host = context.deps?.inquiries as ResultsPanelInquiryHost | undefined;
   if (!suggestion || !host) {
     return;
   }
@@ -254,11 +260,46 @@ export function openResultsPanelInquiry(cardId: string): void {
   if (!source) {
     return;
   }
-  const session =
-    context.inquiries.get(cardId) ??
-    new InquirySession(source, inquiryExcerpt(source), (request) => host.inquire(request));
-  context.inquiries.set(cardId, session);
+  const readInquiry = host.readInquiry;
+  const progressOf = host.inquiryProgress
+    ? (progressId: string) =>
+        (host.inquiryProgress as (id: string) => Promise<readonly InquiryStep[]>)(progressId)
+    : undefined;
+  let session = context.inquiries.get(cardId);
+  if (!session) {
+    const availability = context.inquiryAvailability;
+    session = new InquirySession(
+      source,
+      inquiryExcerpt(source),
+      (request) => host.inquire(request),
+      readInquiry ? (card) => readInquiry(card.id, card) : undefined,
+      {
+        progress: availability?.progress === true,
+        models: availability?.models,
+        defaultModel: availability?.defaultModel,
+        ...(progressOf ? { progressOf } : {}),
+        later: (run, ms) => {
+          const timer = setTimeout(run, ms);
+          return () => clearTimeout(timer);
+        },
+        now: () => Date.now(),
+      }
+    );
+    const created = session;
+    created.subscribe(() => syncOpenInquiry(created));
+    context.inquiries.set(cardId, created);
+  }
   useResultsPanelStore.setState({ inquiry: viewInquiry(session) });
+}
+
+/** Keeps the author's model choice for the open card until they change it, or returns to the hub's usual one. */
+export function setResultsPanelInquiryModel(model: string | undefined): void {
+  const session = findOpenInquiry();
+  if (!session) {
+    return;
+  }
+  session.chooseModel(model);
+  syncOpenInquiry(session);
 }
 
 /** Keeps what the author writes in the open conversation. */
@@ -276,7 +317,7 @@ export async function sendResultsPanelInquiry(): Promise<void> {
   if (!session || !useResultsPanelStore.getState().canInquire) {
     return;
   }
-  const sent = session.send();
+  const sent = session.send(() => useResultsPanelStore.getState().canInquire);
   if (!sent) {
     return;
   }
@@ -319,6 +360,7 @@ export function openResultsPanelSource(url: string): void {
 
 /** Leaves the open conversation and says which card the author goes back to. */
 export function closeResultsPanelInquiry(): void {
+  findOpenInquiry()?.stopPolling();
   useResultsPanelStore.setState(({ inquiry }) => ({
     inquiry: undefined,
     inquiryReturnCardId: inquiry?.card.id,

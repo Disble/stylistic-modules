@@ -1,4 +1,11 @@
-import type { InquirySession } from "@stylistic/core";
+import type {
+  InquiryAvailability,
+  InquiryCard,
+  InquiryDocument,
+  InquiryModelOption,
+  InquirySession,
+  InquiryStep,
+} from "@stylistic/core";
 import type { ProfileStatus } from "../../domain/analysis/Analysis.types";
 import type { SuggestionApplicationFailure } from "../../domain/DocumentApplication.types";
 import type { Suggestion, SuggestionState } from "../../domain/suggestion/Suggestion.types";
@@ -58,10 +65,30 @@ export type ResultsPanelInquiry = Readonly<
     canAllowWeb: boolean;
     /** The pending answer repeats the last question because the author allowed the web. */
     pendingWeb: boolean;
+    /** The surrounding text sent with the card, for the detail of a read_card step. */
+    surrounding: Readonly<{ before: string; after: string }>;
+    /** The live steps of the waiting question, as the last poll gave them. */
+    pendingSteps: readonly InquiryStep[];
+    /** When `pendingSteps` arrived, in milliseconds; zero before the first poll. */
+    pendingStepsAt: number;
+    /** The models the hub offers, the usual one first and marked. */
+    models: readonly InquiryModelOption[];
+    /** The model chosen for this card, or the hub's usual one. */
+    selectedModel?: string;
     /** The answered questions in order; an `id` stays with its exchange as more are added. */
     turns: readonly (InquirySession["turns"][number] & { id: number })[];
   }
 >;
+
+/** The inquiry capabilities of a host, including the reads the newest hubs announced. */
+export type ResultsPanelInquiryHost = NonNullable<ResultsPanelDeps["inquiries"]> & {
+  readInquiry?: (
+    cardId: string,
+    card: InquiryCard
+  ) => InquiryDocument | Promise<InquiryDocument | undefined> | undefined;
+  inquiryAvailability?: () => Promise<InquiryAvailability>;
+  inquiryProgress?: (progressId: string) => Promise<readonly InquiryStep[]>;
+};
 
 /** Root Zustand state for the taskpane results panel. */
 export type ResultsPanelState = Readonly<{
@@ -90,7 +117,9 @@ export type ResultsPanelContext = {
   /** The conversations of the cards the author asked about, by card id. */
   inquiries: Map<string, InquirySession>;
   /** The latest check of whether the hub takes questions; the answer of any other is ignored. */
-  inquiryCheck?: Promise<boolean>;
+  inquiryCheck?: Promise<InquiryAvailability>;
+  /** What the hub announced about progress and models for this panel. */
+  inquiryAvailability?: InquiryAvailability;
   summaryModel?: SuggestionProgressSummaryModel;
 };
 

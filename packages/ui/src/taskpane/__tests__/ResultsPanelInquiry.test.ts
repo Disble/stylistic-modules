@@ -1,4 +1,4 @@
-import type { AskInquiry } from "@stylistic/core";
+import type { AskInquiry, InquiryReply } from "@stylistic/core";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import type { LedgerEntry } from "../../domain/review/ReviewLedger";
@@ -504,7 +504,7 @@ describe("results panel inquiries", () => {
 
   describe("isolation", () => {
     it("keeps one conversation per card and a late answer out of another card's panel", async () => {
-      const late = deferred<typeof REPLY>();
+      const late = deferred<InquiryReply>();
       const { deps } = makeDeps({ inquire: vi.fn<AskInquiry>().mockReturnValue(late.promise) });
       await show(deps);
 
@@ -528,7 +528,7 @@ describe("results panel inquiries", () => {
     });
 
     it("forgets the conversations of another document and ignores their late answers", async () => {
-      const late = deferred<typeof REPLY>();
+      const late = deferred<InquiryReply>();
       const { deps } = makeDeps({ inquire: vi.fn<AskInquiry>().mockReturnValue(late.promise) });
       await show(deps, [entry("a")], "doc-1");
       draft("a", "¿Por qué?");

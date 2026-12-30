@@ -32,44 +32,8 @@ export class WordTextSourceAdapter {
       const isSelection = selectedText.trim().length > 0;
       const scope = isSelection ? selection : context.document.body;
       const paragraphs = scope.paragraphs;
-      paragraphs.load(PARAGRAPH_LOAD_FIELDS);
-      // The selection's paragraphs are whole paragraphs, so their pending
-      // changes are read over their whole extent, not over the selected part.
-      const changes = paragraphs
-        .getFirst()
-        .getRange("Whole")
-        .expandTo(paragraphs.getLast().getRange("Whole"))
-        .getTrackedChanges();
-      changes.load("items");
-      await context.sync();
-
-      const changedParagraphs = changes.items.map((change) => {
-        const inChange = change.getRange().paragraphs;
-        inChange.load("items/uniqueLocalId");
-        return inChange;
-      });
-      await context.sync();
-      const keysWithPendingChanges = new Set(
-        changedParagraphs.flatMap((inChange) => inChange.items.map((item) => item.uniqueLocalId))
-      );
-
-      const currentReadings = new Map(
-        paragraphs.items
-          .filter((paragraph) => keysWithPendingChanges.has(paragraph.uniqueLocalId))
-          .map((paragraph) => [paragraph.uniqueLocalId, paragraph.getReviewedText("Current")])
-      );
-      await context.sync();
-
       const snapshot = {
-        paragraphs: paragraphs.items.map((paragraph): SnapshotParagraph => {
-          const currentReading = currentReadings.get(paragraph.uniqueLocalId);
-          return {
-            key: paragraph.uniqueLocalId,
-            text: currentReading ? stripParagraphMark(currentReading.value) : paragraph.text,
-            indented: shouldPrefixIndent(paragraph),
-            pendingChanges: currentReading !== undefined,
-          };
-        }),
+        paragraphs: await readSnapshotParagraphs(context, paragraphs, "Current"),
       };
       const text = buildAnalysisText(snapshot).text;
       console.log(
@@ -78,4 +42,52 @@ export class WordTextSourceAdapter {
       return { text, isSelection, documentUuid, documentTitle, snapshot };
     });
   }
+}
+
+/**
+ * Reads the paragraphs with the reviewed reading selected, using the same
+ * pending-change detection for analysis and for the inquiry context.
+ */
+export async function readSnapshotParagraphs(
+  context: Word.RequestContext,
+  paragraphs: Word.ParagraphCollection,
+  version: "Current" | "Original"
+): Promise<SnapshotParagraph[]> {
+  paragraphs.load(PARAGRAPH_LOAD_FIELDS);
+  // The selection's paragraphs are whole paragraphs, so their pending
+  // changes are read over their whole extent, not over the selected part.
+  const changes = paragraphs
+    .getFirst()
+    .getRange("Whole")
+    .expandTo(paragraphs.getLast().getRange("Whole"))
+    .getTrackedChanges();
+  changes.load("items");
+  await context.sync();
+
+  const changedParagraphs = changes.items.map((change) => {
+    const inChange = change.getRange().paragraphs;
+    inChange.load("items/uniqueLocalId");
+    return inChange;
+  });
+  await context.sync();
+  const keysWithPendingChanges = new Set(
+    changedParagraphs.flatMap((inChange) => inChange.items.map((item) => item.uniqueLocalId))
+  );
+
+  const readings = new Map(
+    paragraphs.items
+      .filter((paragraph) => keysWithPendingChanges.has(paragraph.uniqueLocalId))
+      .map((paragraph) => [paragraph.uniqueLocalId, paragraph.getReviewedText(version)])
+  );
+  await context.sync();
+
+  return paragraphs.items.map((paragraph): SnapshotParagraph => {
+    const reading = readings.get(paragraph.uniqueLocalId);
+    return {
+      key: paragraph.uniqueLocalId,
+      text: reading ? stripParagraphMark(reading.value) : paragraph.text,
+      indented: shouldPrefixIndent(paragraph),
+      pendingChanges: reading !== undefined,
+    };
+  });
 }

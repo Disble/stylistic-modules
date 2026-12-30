@@ -1,6 +1,8 @@
 /* global Office, __ADDIN_VERSION__ */
 
 import { createHub } from "@stylistic/hub-client";
+import type { Hub } from "@stylistic/hub-client";
+import type { InquiryCard } from "@stylistic/core";
 import { ConsoleResolutionObservabilityAdapter } from "../../adapters/observability/ConsoleResolutionObservabilityAdapter";
 import { HubAnalysisAdapter } from "../../adapters/hub/HubAnalysisAdapter";
 import { HubApplyFailureDiagnosticsAdapter } from "../../adapters/hub/HubApplyFailureDiagnosticsAdapter";
@@ -10,6 +12,7 @@ import { OfficeUserPreferencesAdapter } from "../../adapters/preferences/OfficeU
 import { WordCustomXmlReviewLedgerAdapter } from "../../adapters/word/ledger/WordCustomXmlReviewLedgerAdapter";
 import { WordPendingSuggestionArtifactsAdapter } from "../../adapters/word/ledger/WordPendingSuggestionArtifactsAdapter";
 import { WordAdapter } from "../../adapters/word/WordAdapter";
+import { WordInquirySourceAdapter } from "../../adapters/word/WordInquirySourceAdapter";
 import { PreferenceGatedApplyFailureDiagnostics } from "../../domain/diagnostics/PreferenceGatedApplyFailureDiagnostics";
 import { AnalyzeChunksHandler } from "../../domain/pipeline/handlers/AnalyzeChunksHandler";
 import { ApplySuggestionsHandler } from "../../domain/pipeline/handlers/ApplySuggestionsHandler";
@@ -51,6 +54,7 @@ import type { TaskpaneComposition } from "./taskpane.types";
 export function createTaskpaneComposition(): TaskpaneComposition {
   const observabilityPort = new ConsoleResolutionObservabilityAdapter();
   const documentPort = new WordAdapter(undefined, observabilityPort);
+  const inquiryReader = new WordInquirySourceAdapter();
   const userPreferencesPort: IUserPreferencesPort = new OfficeUserPreferencesAdapter();
   const hubToken = readHubToken(globalThis.document);
   // A pane the hub did not serve has no token: `handleAnalyze` refuses to start before any request is
@@ -99,6 +103,28 @@ export function createTaskpaneComposition(): TaskpaneComposition {
   const stateMachine = new PipelineStateMachine();
   const cancelState = { value: false };
 
+  const inquiries = {
+    canInquire: () => hub.canInquire(),
+    inquiryAvailability: () =>
+      hub.inquiryAvailability
+        ? hub.inquiryAvailability()
+        : hub
+            .canInquire()
+            .then((available) => ({ available: available === true, progress: false })),
+    inquiryProgress: (progressId: string) =>
+      hub.inquiryProgress ? hub.inquiryProgress(progressId) : Promise.resolve([]),
+    inquire: (request: Parameters<Hub["inquire"]>[0]) => hub.inquire(request),
+    readInquiry: (_cardId: string, card: InquiryCard) => inquiryReader.read(card),
+    openExternal: (url: string) => {
+      const ui = typeof Office !== "undefined" && Office.context ? Office.context.ui : undefined;
+      if (ui && typeof ui.openBrowserWindow === "function") {
+        ui.openBrowserWindow(url);
+        return;
+      }
+      window.open(url, "_blank", "noopener");
+    },
+  };
+
   // Deps injected into the card renderer: closures over the ports above.
   const cardRendererDeps: ResultsPanelDeps = {
     navigateToText: (target) => documentPort.navigateToText(target),
@@ -106,18 +132,7 @@ export function createTaskpaneComposition(): TaskpaneComposition {
     rejectSuggestion: (s, comment) => recordingResolver.rejectSuggestion(s, comment),
     discardSuggestions: (ids) => reviewLedgerRepository.discard(ids),
     reinstateSuggestions: (discarded) => reviewLedgerRepository.reinstate(discarded),
-    inquiries: {
-      canInquire: () => hub.canInquire(),
-      inquire: (request) => hub.inquire(request),
-      openExternal: (url) => {
-        const ui = typeof Office !== "undefined" && Office.context ? Office.context.ui : undefined;
-        if (ui && typeof ui.openBrowserWindow === "function") {
-          ui.openBrowserWindow(url);
-          return;
-        }
-        window.open(url, "_blank", "noopener");
-      },
-    },
+    inquiries,
   };
 
   const bootstrapRuntime: TaskpaneBootstrapRuntime = {

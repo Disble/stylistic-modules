@@ -191,6 +191,17 @@ export function createSession(ports: SessionPorts): Session {
     },
     reveal(id) {
       shown()?.reveal(id)
+    },
+    inquiryDocument(id) {
+      const note = shown()
+      if (!note) return undefined
+      try {
+        const text = note.text()
+        const range = note.markRange(id)
+        return range ? { text, range } : { text }
+      } catch {
+        return undefined
+      }
     }
   }
 }

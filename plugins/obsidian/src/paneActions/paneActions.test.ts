@@ -118,6 +118,54 @@ describe('the questions about a card', () => {
     }
   })
 
+  it('exposes the availability details and the progress read through the guarded hub', async () => {
+    const seen: string[] = []
+    const send = async (request: HttpRequest) => {
+      const url = new URL(request.url)
+      seen.push(request.method + ' ' + url.pathname)
+      const proof = url.pathname === '/hub-proof' ? await expectedProof('token', url.searchParams.get('nonce') ?? '') : undefined
+      const body = url.pathname === '/hub-proof'
+        ? { proof }
+        : url.pathname.endsWith('/availability')
+          ? { available: true, progress: true, models: [{ id: 'a/one', name: 'Uno' }], defaultModel: 'a/one' }
+          : url.pathname.indexOf('/progress/') >= 0
+            ? { steps: [{ kind: 'read_card', state: 'running', durationMs: 10 }] }
+            : { threadId: 't', answer: 'Sí.' }
+      return { status: 200, body: JSON.stringify(body) }
+    }
+    const { inquiries } = setup({}, createHubAccess(send).hubFor('token')).actions.deps as {
+      inquiries?: {
+        inquiryAvailability?: () => Promise<unknown>
+        inquiryProgress?: (id: string) => Promise<unknown>
+      }
+    }
+    expect(await inquiries?.inquiryAvailability?.()).toEqual({
+      available: true,
+      progress: true,
+      models: [{ id: 'a/one', name: 'Uno' }],
+      defaultModel: 'a/one'
+    })
+    expect(await inquiries?.inquiryProgress?.('p-1')).toEqual([
+      { kind: 'read_card', state: 'running', durationMs: 10 }
+    ])
+    expect(seen).toEqual([
+      'GET /hub-proof',
+      'GET /api/v1/inquiries/availability',
+      'GET /api/v1/inquiries/progress/p-1'
+    ])
+  })
+
+  it('falls back to the plain availability check for a hub without details and returns no progress', async () => {
+    const { inquiries } = setup({}, { canInquire: async () => true } as Hub).actions.deps as {
+      inquiries?: {
+        inquiryAvailability?: () => Promise<unknown>
+        inquiryProgress?: (id: string) => Promise<unknown>
+      }
+    }
+    expect(await inquiries?.inquiryAvailability?.()).toEqual({ available: true, progress: false })
+    expect(await inquiries?.inquiryProgress?.('p-1')).toEqual([])
+  })
+
   it('asks about the card of the review itself, with its own proposal and located text', () => {
     const own = { ...card('a', 'pending'), original: 'Á' }
     const { actions } = setup({ review: { documentId: 'd', cards: [own] } })

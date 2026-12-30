@@ -26,6 +26,7 @@ export {
   allowResultsPanelInquiryWeb,
   declineResultsPanelInquiryWeb,
   openResultsPanelSource,
+  setResultsPanelInquiryModel,
   closeResultsPanelInquiry,
   clearResultsPanelInquiryReturn,
 } from "./ResultsPanelStore";
@@ -33,6 +34,7 @@ export type {
   ResultsCardGroup,
   ResultsPanelCardState,
   ResultsPanelInquiry,
+  ResultsPanelInquiryHost,
   ResultsPanelState,
 } from "./ResultsPanelStore.types";
 export {

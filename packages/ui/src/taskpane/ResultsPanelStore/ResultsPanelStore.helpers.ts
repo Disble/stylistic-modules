@@ -1,4 +1,3 @@
-import type { InquirySession } from "@stylistic/core";
 import {
   NAVIGATION_NOTE,
   RESOLUTION_NOTES,
@@ -29,12 +28,16 @@ import {
 } from "../TaskpaneShellStore";
 import { RESULTS_PANEL_SESSION, useResultsPanelStore } from "./ResultsPanelStore.constants";
 import type { SuggestionProgressSummaryModel } from "../SuggestionProgressSummary";
+import {
+  checkInquiryAccess,
+  findResultsPanelCard,
+  isAwaitingAuthor,
+} from "./ResultsPanelStore.inquiry.helpers";
 import type {
   ResolutionOrigin,
   ResultsCardGroup,
   ResultsPanelCardState,
   ResultsPanelContext,
-  ResultsPanelInquiry,
 } from "./ResultsPanelStore.types";
 
 /** Builds the cards of a fresh analysis: failed applies are inert, the rest await the author. */
@@ -245,11 +248,6 @@ export function clearStripTimer(): void {
   }
 }
 
-/** Whether the card still waits for the author's decision. */
-function isAwaitingAuthor(card: ResultsPanelCardState): boolean {
-  return !card.hideActions && !card.isResolving;
-}
-
 /**
  * Replaces the panel with the cards of a review. Drawing the same review again keeps
  * the conversations of the cards that still wait; those of any other are forgotten.
@@ -269,6 +267,13 @@ export function showResultsPanelCards(
       }
     }
   }
+  previous.inquiries.forEach((session) => {
+    let kept = false;
+    inquiries.forEach((candidate) => {
+      if (candidate === session) kept = true;
+    });
+    if (!kept) session.stopPolling();
+  });
   const { inquiry } = useResultsPanelStore.getState();
   const keptInquiry =
     inquiry && inquiries.has(inquiry.card.id) ? { ...inquiry, canSend: false } : undefined;
@@ -289,75 +294,6 @@ export function showResultsPanelCards(
     true
   );
   void checkInquiryAccess();
-}
-
-/** Records whether the hub takes questions and brings the open conversation in line, never sending by itself. */
-function publishInquiryAccess(isAvailable: boolean): void {
-  useResultsPanelStore.setState({ canInquire: isAvailable });
-  const session = findOpenInquiry();
-  if (session) {
-    syncOpenInquiry(session);
-  }
-}
-
-/** Offers questions only once the hub the host uses now says it takes them. */
-export async function checkInquiryAccess(): Promise<void> {
-  const { context } = RESULTS_PANEL_SESSION;
-  const check = context.deps?.inquiries?.canInquire();
-  context.inquiryCheck = check;
-  publishInquiryAccess(false);
-  const isAvailable = await check?.catch(() => false);
-  if (isAvailable && RESULTS_PANEL_SESSION.context.inquiryCheck === check) {
-    publishInquiryAccess(true);
-  }
-}
-
-/** Finds the card the author can ask about now, or undefined when questions are not offered for it. */
-export function findInquirableCard(cardId: string): ResultsPanelCardState | undefined {
-  const card = findResultsPanelCard(cardId);
-  return useResultsPanelStore.getState().canInquire && card && isAwaitingAuthor(card)
-    ? card
-    : undefined;
-}
-
-/** The session behind the conversation on screen, if one is open. */
-export function findOpenInquiry(): InquirySession | undefined {
-  const { inquiry } = useResultsPanelStore.getState();
-  return inquiry && RESULTS_PANEL_SESSION.context.inquiries.get(inquiry.card.id);
-}
-
-/** Copies what a session holds, so the pane sees each change as a new value. */
-export function viewInquiry(session: InquirySession): ResultsPanelInquiry {
-  const { card, draft, pending, error } = session;
-  const turns = session.turns.map((turn, id) => ({ ...turn, id }));
-  // A revoked or undecided hub answers no question, whatever the session itself would allow.
-  const canInquire = useResultsPanelStore.getState().canInquire;
-  const canSend = session.canSend && canInquire;
-  const canAllowWeb = session.canAllowWeb && canInquire;
-  const pendingWeb = session.pendingWeb;
-  return { card, draft, pending, error, canSend, canAllowWeb, pendingWeb, turns };
-}
-
-/** Whether a link may leave the panel: only http and https addresses open. */
-export function isOpenableLink(url: string): boolean {
-  try {
-    const protocol = new URL(url).protocol;
-    return protocol === "http:" || protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
-/** Shows what the session holds now, unless the pane left its conversation meanwhile. */
-export function syncOpenInquiry(session: InquirySession): void {
-  if (findOpenInquiry() === session) {
-    useResultsPanelStore.setState({ inquiry: viewInquiry(session) });
-  }
-}
-
-/** Finds one card of the panel by suggestion id. */
-export function findResultsPanelCard(cardId: string): ResultsPanelCardState | undefined {
-  return useResultsPanelStore.getState().cards.find((card) => card.suggestion.id === cardId);
 }
 
 /** Note shown on a card when Word could not navigate to its suggestion safely. */

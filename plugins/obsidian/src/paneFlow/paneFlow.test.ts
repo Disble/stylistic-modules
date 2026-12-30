@@ -31,8 +31,8 @@ function change(id: string, context: string, anchor: string, suggestedText: stri
 }
 
 /** The pane over the real session, feed and actions, with a note, a store and a hub that are in memory. */
-function pane(suggestions: HubSuggestion[], hub?: Partial<Hub>) {
-  let text = TEXT
+function pane(suggestions: HubSuggestion[], hub?: Partial<Hub>, initialText = TEXT) {
+  let text = initialText
   const marks: Mark[] = []
   const saved: { review?: Review } = {}
   let path = 'a.md'
@@ -142,11 +142,28 @@ describe('the pane over the real session', () => {
       expect(hub.inquire).toHaveBeenCalledWith({
         question: '¿Por qué?',
         card: { id: 'b', type: 'track-change', category: 'estilo', severity: 'low', context: 'Marta nadie dijo nada.', anchor: 'Marta nadie', original: 'Marta nadie', suggestedText: '', justification: 'Mejora el texto.' },
-        surrounding: { before: '', after: ' dijo nada.' }
+        surrounding: { before: 'Ellas llego tarde. ', after: ' dijo nada. Algo que no esta.\n' }
       })
       expect(text()).toBe(TEXT)
       expect(saved.review).toEqual(before)
       expect(ports.feedback).not.toHaveBeenCalled()
+    })
+
+    it('sends the paragraph before, the current one and the dialogue after an empty line at the end of a paragraph', async () => {
+      const note = 'El viaje empezó temprano.\n\nEl gato dormía junto a la ventana.\n\n—No puede ser —dijo Marta.\n'
+      const hub = answering()
+      const { session, text } = pane([change('c', 'El gato dormía junto a la ventana.', 'ventana.', 'puerta')], hub, note)
+      await session.analyse()
+      await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(true))
+      openResultsPanelInquiry('c')
+      editResultsPanelInquiry('¿Por qué?')
+      await sendResultsPanelInquiry()
+      expect(hub.inquire).toHaveBeenCalledWith({
+        question: '¿Por qué?',
+        card: { id: 'c', type: 'track-change', category: 'estilo', severity: 'low', context: 'El gato dormía junto a la ventana.', anchor: 'ventana.', original: 'ventana.', suggestedText: 'puerta', justification: 'Mejora el texto.' },
+        surrounding: { before: 'El viaje empezó temprano.\n\nEl gato dormía junto a la ', after: '\n\n—No puede ser —dijo Marta.\n' }
+      })
+      expect(text()).toBe(note)
     })
 
     it('repeats the question with web permission when the author allows it, keeping the draft and the note', async () => {

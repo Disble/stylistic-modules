@@ -1,4 +1,4 @@
-import type { AnalysisProfileId } from '@stylistic/core'
+import type { AnalysisProfileId, InquiryDocument } from '@stylistic/core'
 import type { AnalysisInput, AnalysisResult } from '../analysis/analysis.types'
 import type { Card } from '../review/review.types'
 import type { Mark, Review, Selection } from '../review/review.types'
@@ -91,6 +91,8 @@ export interface Session {
   /** The author's selection in the editor changed: tells the listeners so the pane shows it. */
   selectionChanged(): void
   reveal(id: string): void
+  /** The note's text and the card's tracked range when the first question is sent. */
+  inquiryDocument(id: string): InquiryDocument | undefined
 }
 
 /** An analysis the hub holds whose reading failed, and what it was started for. */

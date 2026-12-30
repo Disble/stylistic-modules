@@ -19,11 +19,19 @@ const doubles = vi.hoisted(() => ({
   diagnosticsOptions: undefined as
     { addinVersion: string; readHost: () => { platform: string; version: string } } | undefined,
   diagnosticsHub: undefined as Hub | undefined,
+  readInquiry: vi.fn(),
 }));
 
 vi.mock("../../../adapters/word/WordAdapter", () => ({
   WordAdapter: class {
     navigateToText = doubles.navigateToText;
+  },
+}));
+vi.mock("../../../adapters/word/WordInquirySourceAdapter", () => ({
+  WordInquirySourceAdapter: class {
+    read(card: unknown) {
+      return doubles.readInquiry(card);
+    }
   },
 }));
 vi.mock("../../../adapters/hub/HubApplyFailureDiagnosticsAdapter", () => ({
@@ -50,6 +58,7 @@ describe("createTaskpaneComposition", () => {
     doubles.rejectSuggestion.mockReset().mockResolvedValue({ status: "rejected" });
     doubles.diagnosticsOptions = undefined;
     doubles.diagnosticsHub = undefined;
+    doubles.readInquiry.mockReset().mockResolvedValue({ paragraphs: [] });
     (globalThis as { Office?: unknown }).Office = {
       context: { diagnostics: { platform: 3, version: "16.0.1" } },
     };
@@ -136,6 +145,28 @@ describe("createTaskpaneComposition", () => {
     await bootstrapRuntime.cardRendererDeps.navigateToText(suggestion);
 
     expect(doubles.navigateToText).toHaveBeenCalledWith(suggestion);
+  });
+
+  it("gives the cards an inquiry read that goes through the Word inquiry source adapter", async () => {
+    const { bootstrapRuntime } = createTaskpaneComposition();
+
+    const inquiries = bootstrapRuntime.cardRendererDeps.inquiries as unknown as {
+      readInquiry?: (cardId: string, card: unknown) => Promise<unknown>;
+    };
+    await inquiries.readInquiry?.("s-1", SUGGESTION);
+
+    expect(doubles.readInquiry).toHaveBeenCalledWith(SUGGESTION);
+  });
+
+  it("gives the cards the hub's inquiry availability and progress reads", () => {
+    const { bootstrapRuntime } = createTaskpaneComposition();
+
+    const inquiries = bootstrapRuntime.cardRendererDeps.inquiries as unknown as {
+      inquiryAvailability?: unknown;
+      inquiryProgress?: unknown;
+    };
+    expect(typeof inquiries.inquiryAvailability).toBe("function");
+    expect(typeof inquiries.inquiryProgress).toBe("function");
   });
 
   it("gives the cards a reject that goes through the recording resolver with the comment", async () => {

@@ -1,0 +1,1 @@
+export { WordInquirySourceAdapter } from "./WordInquirySourceAdapter";

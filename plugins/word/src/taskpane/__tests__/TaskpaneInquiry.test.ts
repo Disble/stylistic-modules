@@ -208,6 +208,47 @@ describe("taskpane inquiry wiring", () => {
     ]);
   });
 
+  it("uses the progress and models the hub announces, keeping a chosen model per card", async () => {
+    fetchStub.mockImplementation(async (url) =>
+      url.endsWith("/availability")
+        ? reply(200, {
+            available: true,
+            progress: true,
+            models: [
+              { id: "b/two", name: "Dos" },
+              { id: "a/one", name: "Uno" },
+            ],
+            defaultModel: "b/two",
+          })
+        : url.includes("/inquiries/progress/")
+          ? reply(200, { steps: [] })
+          : reply(200, { threadId: "t-1", answer: "Sí." })
+    );
+    const ui = await openTaskpane();
+    ui.openResultsPanelInquiry("s-1");
+    expect(ui.getResultsPanelState().inquiry).toMatchObject({
+      models: [
+        { id: "b/two", name: "Dos", isDefault: true },
+        { id: "a/one", name: "Uno", isDefault: false },
+      ],
+      selectedModel: "b/two",
+    });
+    ui.setResultsPanelInquiryModel("a/one");
+    ui.editResultsPanelInquiry("¿Por qué?");
+    await ui.sendResultsPanelInquiry();
+    ui.editResultsPanelInquiry("¿Y si?");
+    await ui.sendResultsPanelInquiry();
+    const posts = inquiryRequests().filter((request) => request.method === "POST");
+    expect(posts).toHaveLength(2);
+    expect(posts[0]?.body).toMatchObject({ question: "¿Por qué?", model: "a/one" });
+    expect(posts[1]?.body).toMatchObject({ threadId: "t-1", question: "¿Y si?", model: "a/one" });
+    const first = posts[0]?.body as { progressId?: string };
+    const second = posts[1]?.body as { progressId?: string };
+    expect(first.progressId).toMatch(/^[A-Za-z0-9-]{16,64}$/);
+    expect(second.progressId).toMatch(/^[A-Za-z0-9-]{16,64}$/);
+    expect(second.progressId).not.toBe(first.progressId);
+  });
+
   it("opens sources with window.open and noopener when the host has no browser window", async () => {
     const open = vi.fn();
     vi.stubGlobal("window", { open });

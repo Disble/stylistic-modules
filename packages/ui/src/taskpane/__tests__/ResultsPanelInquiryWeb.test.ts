@@ -1,4 +1,4 @@
-import type { AskInquiry } from "@stylistic/core";
+import type { AskInquiry, InquiryCard, InquiryDocument } from "@stylistic/core";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import type { LedgerEntry } from "../../domain/review/ReviewLedger";
@@ -8,11 +8,12 @@ import {
   editResultsPanelInquiry,
   getResultsPanelState,
   openResultsPanelInquiry,
+  refreshResultsPanelInquiries,
   resetResultsPanelState,
   restoreResultsPanel,
   sendResultsPanelInquiry,
 } from "../ResultsPanelStore";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
+import type { ResultsPanelDeps, ResultsPanelInquiries } from "../SuggestionCardRenderer";
 import { flushPromises } from "./HookRuntimeTestHelper";
 import { deferred, makeSuggestion } from "./TaskpaneTestHelper";
 
@@ -45,8 +46,19 @@ function entry(id: string): LedgerEntry {
   };
 }
 
+/** Inquiry capabilities used by these tests, including the document read. */
+type TestInquiries = ResultsPanelInquiries & {
+  readInquiry?: (
+    cardId: string,
+    card: InquiryCard
+  ) => InquiryDocument | Promise<InquiryDocument | undefined> | undefined;
+};
+
 /** Builds panel dependencies that ask through the given double. */
-function makeDeps(inquire: Mock<AskInquiry>): ResultsPanelDeps {
+function makeDeps(
+  inquire: Mock<AskInquiry>,
+  overrides: Partial<Omit<TestInquiries, "inquire">> = {}
+): ResultsPanelDeps {
   return {
     navigateToText: vi.fn(),
     acceptSuggestion: vi.fn(),
@@ -56,6 +68,7 @@ function makeDeps(inquire: Mock<AskInquiry>): ResultsPanelDeps {
     inquiries: {
       canInquire: vi.fn().mockResolvedValue(true),
       inquire,
+      ...overrides,
     },
   } as unknown as ResultsPanelDeps;
 }
@@ -131,6 +144,101 @@ describe("results panel pending web inquiries", () => {
       pending: false,
       pendingWeb: false,
       draft: " borrador A ",
+    });
+  });
+
+  describe("the document around the card", () => {
+    it("reads the host document once on the first question and sends its neighbouring paragraphs", async () => {
+      const inquire = vi.fn<AskInquiry>().mockResolvedValue(REPLY);
+      const readInquiry = vi.fn().mockResolvedValue({
+        paragraphs: ["Anterior.", "", "The blue boat.", "", "Siguiente."],
+        place: { paragraph: 2, from: 4, to: 8 },
+      });
+      const deps = makeDeps(inquire, { readInquiry });
+      await show(deps, [entry("a")]);
+
+      draft("a", "¿Por qué?");
+      const sent = sendResultsPanelInquiry();
+      expect(getResultsPanelState().inquiry).toMatchObject({ pending: true, canSend: false });
+      expect(inquire).not.toHaveBeenCalled();
+      await sent;
+
+      expect(readInquiry).toHaveBeenCalledTimes(1);
+      expect(inquire.mock.calls[0]?.[0]).toMatchObject({
+        question: "¿Por qué?",
+        surrounding: { before: "Anterior.\n\n\n\nThe ", after: " boat.\n\n\n\nSiguiente." },
+      });
+      editResultsPanelInquiry("Otra.");
+      await sendResultsPanelInquiry();
+      expect(readInquiry).toHaveBeenCalledTimes(1);
+      expect(inquire.mock.calls[1]?.[0]).toMatchObject({ threadId: "thread-1", question: "Otra." });
+    });
+
+    it("falls back to the card excerpt when the host read fails and still asks", async () => {
+      const inquire = vi.fn<AskInquiry>().mockResolvedValue(REPLY);
+      const readInquiry = vi.fn().mockRejectedValue(new Error("no document"));
+      const deps = makeDeps(inquire, { readInquiry });
+      await show(deps, [entry("a")]);
+
+      draft("a", "¿Por qué?");
+      await sendResultsPanelInquiry();
+
+      expect(inquire).toHaveBeenCalledTimes(1);
+      expect(inquire.mock.calls[0]?.[0]).toMatchObject({
+        question: "¿Por qué?",
+        surrounding: { before: "Contexto con ", after: "." },
+      });
+    });
+
+    it("keeps the draft and sends nothing when access is revoked while the read is pending", async () => {
+      type Read = { paragraphs: string[]; place: { paragraph: number; from: number; to: number } };
+      const read = deferred<Read>();
+      const check = vi
+        .fn<() => Promise<boolean>>()
+        .mockResolvedValueOnce(true)
+        .mockResolvedValue(false);
+      const inquire = vi.fn<AskInquiry>().mockResolvedValue(REPLY);
+      const deps = makeDeps(inquire, { canInquire: check, readInquiry: () => read.promise });
+      await show(deps, [entry("a")]);
+
+      draft("a", "¿Por qué?");
+      const sent = sendResultsPanelInquiry();
+      expect(getResultsPanelState().inquiry).toMatchObject({ pending: true });
+      refreshResultsPanelInquiries();
+      await flushPromises();
+      read.resolve({ paragraphs: ["The blue boat."], place: { paragraph: 0, from: 4, to: 8 } });
+      await sent;
+
+      expect(inquire).not.toHaveBeenCalled();
+      expect(getResultsPanelState().inquiry).toMatchObject({
+        draft: "¿Por qué?",
+        pending: false,
+        canSend: false,
+      });
+    });
+
+    it("keeps another note isolated when the note changes while the read is pending", async () => {
+      type Read = { paragraphs: string[]; place: { paragraph: number; from: number; to: number } };
+      const read = deferred<Read>();
+      const inquire = vi.fn<AskInquiry>().mockResolvedValue(REPLY);
+      const readInquiry = vi.fn(() => read.promise);
+      const deps = makeDeps(inquire, { readInquiry });
+      await show(deps, [entry("a")], "doc-1");
+
+      draft("a", "¿Nota uno?");
+      const sent = sendResultsPanelInquiry();
+      await show(deps, [entry("a")], "doc-2");
+      expect(getResultsPanelState().inquiry).toBeUndefined();
+      openResultsPanelInquiry("a");
+      read.resolve({ paragraphs: ["Otra nota."], place: { paragraph: 0, from: 5, to: 9 } });
+      await sent;
+
+      expect(inquire).toHaveBeenCalledTimes(1);
+      expect(getResultsPanelState().inquiry).toMatchObject({
+        card: { id: "a" },
+        draft: "",
+        turns: [],
+      });
     });
   });
 
