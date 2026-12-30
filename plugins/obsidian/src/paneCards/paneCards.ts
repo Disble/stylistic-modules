@@ -14,9 +14,22 @@ export function toLedgerEntries(cards: ReadonlyArray<Card>): LedgerEntry[] {
  */
 export function cardsMatchPanel(cards: ReadonlyArray<Card>, panel: ReadonlyArray<ResultsPanelCardState>): boolean {
   if (cards.length !== panel.length) return false
-  const shown = new Map(panel.map((card) => [card.suggestion.id, statusInPanel(card)]))
+  const shown = new Map(panel.map((card) => [card.suggestion.id, card]))
   return cards.every((card) => {
-    const status = shown.get(card.id)
-    return status === 'resolving' ? card.status !== 'not-applied' : status === card.status
+    const panelCard = shown.get(card.id)
+    if (!panelCard) return false
+    const status = statusInPanel(panelCard)
+    if (status === 'resolving') {
+      if (card.status === 'not-applied') return false
+    } else if (status !== card.status) {
+      return false
+    }
+    const suggestion = suggestionOf(card)
+    return (
+      panelCard.suggestion.context === suggestion.context &&
+      panelCard.suggestion.anchor === suggestion.anchor &&
+      panelCard.suggestion.suggestedText === suggestion.suggestedText &&
+      panelCard.suggestion.justification === suggestion.justification
+    )
   })
 }

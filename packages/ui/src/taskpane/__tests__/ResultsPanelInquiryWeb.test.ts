@@ -217,7 +217,7 @@ describe("results panel pending web inquiries", () => {
       });
     });
 
-    it("keeps another note isolated when the note changes while the read is pending", async () => {
+    it("sends nothing when the note changes while the read is pending and keeps the new note's card clean", async () => {
       type Read = { paragraphs: string[]; place: { paragraph: number; from: number; to: number } };
       const read = deferred<Read>();
       const inquire = vi.fn<AskInquiry>().mockResolvedValue(REPLY);
@@ -233,7 +233,7 @@ describe("results panel pending web inquiries", () => {
       read.resolve({ paragraphs: ["Otra nota."], place: { paragraph: 0, from: 5, to: 9 } });
       await sent;
 
-      expect(inquire).toHaveBeenCalledTimes(1);
+      expect(inquire).not.toHaveBeenCalled();
       expect(getResultsPanelState().inquiry).toMatchObject({
         card: { id: "a" },
         draft: "",

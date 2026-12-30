@@ -30,6 +30,7 @@ export {
   closeResultsPanelInquiry,
   clearResultsPanelInquiryReturn,
 } from "./ResultsPanelStore";
+export { stopInquiryPolling } from "./ResultsPanelStore.inquiry.helpers";
 export type {
   ResultsCardGroup,
   ResultsPanelCardState,

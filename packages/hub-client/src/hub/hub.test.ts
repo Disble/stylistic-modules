@@ -189,6 +189,14 @@ describe('hub client', () => {
     expect(await t.hub.inquire({ threadId: 't1', question: 'Why?' })).toStrictEqual({ threadId: 't1', answer: 'A' })
   })
 
+  it('rejects a reply without a valid threadId and answer instead of turning it into a turn', async () => {
+    for (const body of [null, {}, { threadId: 't1' }, { answer: 'A' }, { threadId: '', answer: 'A' }, { threadId: 4, answer: 'A' }]) {
+      const t = hubWith(() => reply(200, body))
+      await expect(t.hub.inquire({ threadId: 't1', question: 'Why?' })).rejects.toThrow()
+      expect(t.seen).toHaveLength(1)
+    }
+  })
+
   it('never repeats a question by itself, because each one spends a model call', async () => {
     const question = { threadId: 't1', question: 'Why?' }
     const failed = hubWith(() => reply(500, { code: 'internal_error', detail: 'The model failed' }))
@@ -657,5 +665,66 @@ describe('inquiry availability, progress and new reply fields', () => {
         { kind: 'search_rae', state: 'running', durationMs: 10, query: 'uso' }
       ]
     })
+  })
+})
+
+describe('remembering what each hub announced', () => {
+  const followUp = { threadId: 't1', question: 'Why?', progressId: 'abcdefghijklmnop', model: 'a/one' }
+  const stripped = { threadId: 't1', question: 'Why?' }
+
+  function client(baseUrl: string, token: string, answer: (request: HttpRequest) => HttpResponse) {
+    const transport = fake(answer)
+    const hub = createHub({ baseUrl: baseUrl, token: token, request: transport.request, wait: function () { return Promise.resolve() } })
+    return { hub: hub, seen: transport.seen }
+  }
+
+  it('keeps the announcement for the same hub and token across clients without asking again', async () => {
+    const url = 'https://hub-shared/api/v1'
+    const announce = client(url, 'tok-shared', () => reply(200, {
+      available: true, progress: true, models: [{ id: 'a/one', name: 'Uno' }]
+    }))
+    await announce.hub.inquiryAvailability!()
+    expect(announce.seen).toHaveLength(1)
+
+    const ask = client(url, 'tok-shared', () => reply(200, { threadId: 't1', answer: 'A' }))
+    await ask.hub.inquire(followUp)
+    expect(ask.seen).toHaveLength(1)
+    expect(ask.seen[0]?.method).toBe('POST')
+    expect(JSON.parse(ask.seen[0]?.body as string)).toStrictEqual(followUp)
+  })
+
+  it('forgets the announcement for another token or another hub, and never sends the fields to an older hub', async () => {
+    const url = 'https://hub-token/api/v1'
+    const announce = client(url, 'tok-one', () => reply(200, {
+      available: true, progress: true, models: [{ id: 'a/one', name: 'Uno' }]
+    }))
+    await announce.hub.inquiryAvailability!()
+
+    const otherToken = client(url, 'tok-two', () => reply(200, { threadId: 't1', answer: 'A' }))
+    await otherToken.hub.inquire(followUp)
+    expect(JSON.parse(otherToken.seen[0]?.body as string)).toStrictEqual(stripped)
+
+    const otherHub = client('https://hub-other/api/v1', 'tok-one', () => reply(200, { threadId: 't1', answer: 'A' }))
+    await otherHub.hub.inquire(followUp)
+    expect(JSON.parse(otherHub.seen[0]?.body as string)).toStrictEqual(stripped)
+
+    const older = client('https://hub-older/api/v1', 'tok-old', (request) => reply(200, request.method === 'GET' ? { available: true } : { threadId: 't1', answer: 'A' }))
+    await older.hub.inquiryAvailability!()
+    await older.hub.inquire(followUp)
+    expect(JSON.parse(older.seen[1]?.body as string)).toStrictEqual(stripped)
+  })
+
+  it('forgets the previous announcement when the same hub and token stops offering them', async () => {
+    const url = 'https://hub-forget/api/v1'
+    let announced: { available: boolean; progress?: boolean; models?: { id: string; name: string }[] } = { available: true, progress: true, models: [{ id: 'a/one', name: 'Uno' }] }
+    const check = client(url, 'tok-forget', () => reply(200, announced))
+    await check.hub.inquiryAvailability!()
+    const ask = client(url, 'tok-forget', () => reply(200, { threadId: 't1', answer: 'A' }))
+    await ask.hub.inquire(followUp)
+    expect(JSON.parse(ask.seen[0]?.body as string)).toStrictEqual(followUp)
+    announced = { available: true }
+    await check.hub.inquiryAvailability!()
+    await ask.hub.inquire(followUp)
+    expect(JSON.parse(ask.seen[1]?.body as string)).toStrictEqual(stripped)
   })
 })

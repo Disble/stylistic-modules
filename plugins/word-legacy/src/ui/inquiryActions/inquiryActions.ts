@@ -1,7 +1,18 @@
 import type { InquiryAvailability } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
+import { LIVE_INQUIRY_SESSIONS } from './inquiryActions.constants'
 import { addEntries, entryOf, focusEntry, itemWhere } from './inquiryActions.helpers'
 import type { InquiryState } from './inquiryActions.types'
+
+/** Stops every question's polling when the pane is torn down and forgets its sessions. */
+export function stopAllInquiries(): void {
+  const sessions = LIVE_INQUIRY_SESSIONS.slice()
+  LIVE_INQUIRY_SESSIONS.length = 0
+  for (let index = 0; index < sessions.length; index++) {
+    const session = sessions[index]
+    if (session) session.stopPolling()
+  }
+}
 
 /** The questions of a pane that has just been opened: none, and no entry until the hub allows it. */
 export function createInquiryState(): InquiryState {
@@ -35,6 +46,8 @@ export function openInquiry(ctx: AppContext, id: string): void {
   const list = ctx.root.querySelector('.results-scroll') as HTMLElement | null
   ctx.inquiry.listScroll = list ? list.scrollTop : 0
   const entry = entryOf(ctx, item, function () { closeInquiry(ctx) })
+  if (LIVE_INQUIRY_SESSIONS.indexOf(entry.session) < 0) LIVE_INQUIRY_SESSIONS.push(entry.session)
+  entry.session.resumePolling()
   ctx.inquiry.open = entry
   ctx.render()
   entry.panel.shown()
@@ -44,7 +57,7 @@ export function openInquiry(ctx: AppContext, id: string): void {
 export function closeInquiry(ctx: AppContext): void {
   const open = ctx.inquiry.open
   if (!open) return
-  open.session.stopPolling()
+  open.session.pausePolling()
   ctx.inquiry.open = undefined
   ctx.render()
   const list = ctx.root.querySelector('.results-scroll') as HTMLElement | null
@@ -63,6 +76,8 @@ export function dropPastInquiries(ctx: AppContext): void {
       kept.push(entry)
     } else {
       entry.session.stopPolling()
+      const live = LIVE_INQUIRY_SESSIONS.indexOf(entry.session)
+      if (live >= 0) LIVE_INQUIRY_SESSIONS.splice(live, 1)
     }
   }
   state.entries = kept

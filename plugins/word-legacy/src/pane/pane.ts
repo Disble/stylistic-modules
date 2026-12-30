@@ -5,6 +5,7 @@ import { createLocalPreferences } from '../domain/preferences/preferences'
 import type { Suggestion } from '../domain/suggestion/suggestion.types'
 import { addinVersion } from '../version/version'
 import { mountApp } from '../ui/app/app'
+import { stopAllInquiries } from '../ui/inquiryActions/inquiryActions'
 import { apply, documentId, documentTitle, hostInfo, isTrackingOn, listControlTags, loadLedger, preferenceStorage, readDocument, readInquiryDocument, readSelection, resolveChange, reveal, saveLedger, watchSelection } from '../word/word'
 
 /** Starts the pane: builds the ports from Word and the hub client, and mounts the app. */
@@ -94,5 +95,9 @@ export function startPane(): void {
       watchSelection: watchSelection
     })
   }
+  const teardown = function () { stopAllInquiries() }
+  window.addEventListener('pagehide', teardown)
+  window.addEventListener('beforeunload', teardown)
+  window.addEventListener('unload', teardown)
   start()
 }

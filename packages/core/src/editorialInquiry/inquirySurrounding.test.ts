@@ -229,6 +229,38 @@ describe('inquirySurrounding', () => {
     })
   })
 
+  it('never cuts a surrogate pair at the end of the after side', () => {
+    const block = fill(1991, 'a') + '😀z'
+    const result = surrounded([CURRENT, block].join('\n'), CURRENT, ANCHOR)
+    expect(result?.after).toBe(' final.\n' + fill(1991, 'a'))
+  })
+
+  it('never cuts a surrogate pair at the start of the before side', () => {
+    const current = fill(1998, 'c') + ANCHOR
+    const previous = fill(600, 'p') + '😀'
+    const result = surrounded([previous, current].join('\n'), current, ANCHOR)
+    const before = result?.before ?? ''
+    expect(before.length).toBeLessThanOrEqual(2000)
+    expect(before.slice(before.length - fill(1998, 'c').length)).toBe(fill(1998, 'c'))
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(before)).toBe(false)
+    expect(/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(before)).toBe(false)
+  })
+
+  it('never splits a CRLF at the end of the after side', () => {
+    const current = ANCHOR + fill(1999, 'c')
+    const note = current + '\r\n' + fill(600, 'n')
+    const result = inquirySurrounding({ text: note, range: { from: 0, to: ANCHOR.length } }, card(current, ANCHOR))
+    expect(result?.after).toBe(fill(1999, 'c'))
+  })
+
+  it('never splits a CRLF at the start of the before side', () => {
+    const current = fill(1999, 'c') + ANCHOR
+    const note = fill(600, 'p') + '\r\n' + current
+    const from = note.indexOf(ANCHOR)
+    const result = inquirySurrounding({ text: note, range: { from: from, to: from + ANCHOR.length } }, card(current, ANCHOR))
+    expect(result?.before).toBe(fill(1999, 'c'))
+  })
+
   it('finds the place from the tracked range of a note text', () => {
     const note = 'Primero.\n\nEl ancla está aquí.\n\nÚltimo.'
     expect(surrounded(note, 'El ancla está aquí.', 'ancla')).toEqual({

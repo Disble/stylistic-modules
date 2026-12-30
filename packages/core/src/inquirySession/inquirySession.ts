@@ -29,6 +29,13 @@ function newInquiryProgressId(): string {
   return time + '-' + counter + '-' + random
 }
 
+/** Whether a reply carries the thread and answer an ordinary failed question must reject. */
+function isValidReply(reply: unknown): reply is InquiryReply {
+  if (!reply || typeof reply !== 'object') return false
+  const candidate = reply as { threadId?: unknown; answer?: unknown }
+  return typeof candidate.threadId === 'string' && candidate.threadId.length > 0 && typeof candidate.answer === 'string' && candidate.answer.length > 0
+}
+
 /** Take only the text around an unambiguous anchor in the card's existing local context. */
 export function inquiryExcerpt(card: InquiryCard): EditorialInquiry['surrounding'] {
   const { context, anchor } = card
@@ -75,6 +82,10 @@ export class InquirySession {
   private chosenModel?: string
   private waitingToken = 0
   private pollCancel?: () => void
+  private pollingPaused = false
+  private activeProgressId?: string
+  private reading = false
+  private readSequence = 0
   private liveSteps: InquiryStep[] = []
   private liveStepsAt = 0
   readonly turns: InquiryTurn[] = []
@@ -196,8 +207,8 @@ export class InquirySession {
   send(canAsk?: () => boolean): Promise<void> | undefined {
     if (!this.canSend) return
     const question = this.draft.trim()
+    if (canAsk && !canAsk()) return
     if (this.threadId || !this.readDocument || this.resolvedSurrounding) {
-      if (canAsk && !canAsk()) return
       return this.askNow(question, this.resolvedSurrounding ?? this.snapshot.surrounding)
     }
     let readResult: InquiryDocument | Promise<InquiryDocument | undefined> | undefined
@@ -207,26 +218,25 @@ export class InquirySession {
       readResult = undefined
     }
     if (readResult && typeof (readResult as { then?: unknown }).then === 'function') {
+      const sequence = ++this.readSequence
+      this.reading = true
       this.pending = true
       this.error = ''
-      return (readResult as Promise<InquiryDocument | undefined>).then(document => {
+      const settle = (document: InquiryDocument | undefined): Promise<void> | undefined => {
+        if (!this.reading || sequence !== this.readSequence) return undefined
+        this.reading = false
+        if (canAsk && !canAsk()) {
+          this.pending = false
+          return undefined
+        }
         this.resolvedSurrounding = this.surroundingFrom(document)
-        if (canAsk && !canAsk()) {
-          this.pending = false
-          return
-        }
         return this.askNow(question, this.resolvedSurrounding)
-      }, () => {
-        this.resolvedSurrounding = this.snapshot.surrounding
-        if (canAsk && !canAsk()) {
-          this.pending = false
-          return
-        }
-        return this.askNow(question, this.resolvedSurrounding as EditorialInquiry['surrounding'])
-      })
+      }
+      return (readResult as Promise<InquiryDocument | undefined>).then(settle, () => settle(undefined))
     }
-    this.resolvedSurrounding = this.surroundingFrom(readResult as InquiryDocument | undefined)
+    const resolved = this.surroundingFrom(readResult as InquiryDocument | undefined)
     if (canAsk && !canAsk()) return
+    this.resolvedSurrounding = resolved
     return this.askNow(question, this.resolvedSurrounding)
   }
 
@@ -240,14 +250,32 @@ export class InquirySession {
     this.webPending = true
     this.error = ''
     const progressId = this.progressAnnounced ? newInquiryProgressId() : undefined
+    this.activeProgressId = progressId
     this.beginWaiting(progressId)
     const request = this.requestOf({ threadId: threadId, question: question, allowWeb: true }, progressId)
-    return this.ask(request).then(reply => {
-      this.finishWaiting()
-      this.threadId = reply.threadId
-      this.addTurn(question, reply, true)
-      this.webPending = false
-      this.pending = false
+    let answer: Promise<InquiryReply>
+    try {
+      answer = this.ask(request)
+    } catch (error) {
+      this.fail(error)
+      return undefined
+    }
+    if (!answer || typeof (answer as { then?: unknown }).then !== 'function') {
+      this.fail(new Error('invalid inquiry reply'))
+      return undefined
+    }
+    return answer.then(reply => {
+      try {
+        this.finishWaiting()
+        this.activeProgressId = undefined
+        if (!isValidReply(reply)) throw new Error('invalid inquiry reply')
+        this.threadId = reply.threadId
+        this.addTurn(question, reply, true)
+        this.webPending = false
+        this.pending = false
+      } catch (error) {
+        this.fail(error)
+      }
     }, (error: unknown) => {
       this.fail(error)
     })
@@ -259,11 +287,39 @@ export class InquirySession {
     this.webDeclined = true
   }
 
-  /** Stops polling the live steps, for a closed pane or revoked access; the question itself continues. */
+  /** Stops polling and cancels an unsent read, for revoked access or a pane torn down. */
   stopPolling(): void {
+    this.cancelRead()
+    this.pollingPaused = true
     const changed = this.liveSteps.length > 0 || this.liveStepsAt !== 0
     this.finishWaiting()
     if (changed) this.notify()
+  }
+
+  /** Stops polling while nobody sees the card; a question already asked still goes on. */
+  pausePolling(): void {
+    this.pollingPaused = true
+    const changed = this.liveSteps.length > 0 || this.liveStepsAt !== 0
+    this.finishWaiting()
+    if (changed) this.notify()
+  }
+
+  /** Resumes polling a question still waiting when its card is opened again. */
+  resumePolling(): void {
+    if (!this.pollingPaused) return
+    this.pollingPaused = false
+    if (this.pending && this.activeProgressId !== undefined && this.progressAnnounced) {
+      this.beginWaiting(this.activeProgressId)
+    }
+  }
+
+  /** Forgets an unsent read so a teardown or revoked access cannot send the question later. */
+  private cancelRead(): void {
+    if (!this.reading) return
+    this.reading = false
+    this.readSequence += 1
+    this.pending = false
+    this.error = ''
   }
 
   /** Computes the surrounding from a host read, or falls back to the captured excerpt. */
@@ -285,14 +341,32 @@ export class InquirySession {
     this.error = ''
     this.webDeclined = true
     const progressId = this.progressAnnounced ? newInquiryProgressId() : undefined
+    this.activeProgressId = progressId
     this.beginWaiting(progressId)
-    return this.ask(this.requestOf(request, progressId)).then(reply => {
-      this.finishWaiting()
-      this.threadId = reply.threadId
-      this.addTurn(question, reply, false)
-      this.webDeclined = false
-      this.draft = ''
-      this.pending = false
+    let answer: Promise<InquiryReply>
+    try {
+      answer = this.ask(this.requestOf(request, progressId))
+    } catch (error) {
+      this.fail(error)
+      return undefined
+    }
+    if (!answer || typeof (answer as { then?: unknown }).then !== 'function') {
+      this.fail(new Error('invalid inquiry reply'))
+      return undefined
+    }
+    return answer.then(reply => {
+      try {
+        this.finishWaiting()
+        this.activeProgressId = undefined
+        if (!isValidReply(reply)) throw new Error('invalid inquiry reply')
+        this.threadId = reply.threadId
+        this.addTurn(question, reply, false)
+        this.webDeclined = false
+        this.draft = ''
+        this.pending = false
+      } catch (error) {
+        this.fail(error)
+      }
     }, (error: unknown) => {
       this.fail(error)
     })
@@ -313,7 +387,7 @@ export class InquirySession {
   private beginWaiting(progressId: string | undefined): void {
     this.finishWaiting()
     const token = this.waitingToken
-    if (progressId !== undefined && this.progressAnnounced) this.schedulePoll(token, progressId)
+    if (progressId !== undefined && this.progressAnnounced && !this.pollingPaused) this.schedulePoll(token, progressId)
   }
 
   private finishWaiting(): void {
@@ -338,15 +412,15 @@ export class InquirySession {
 
   private pollNow(token: number, progressId: string): void {
     const read = this.progressOf
-    if (!read || token !== this.waitingToken || !this.pending) return
+    if (!read || token !== this.waitingToken || !this.pending || this.pollingPaused) return
     read(progressId).then(steps => {
-      if (token !== this.waitingToken || !this.pending) return
+      if (token !== this.waitingToken || !this.pending || this.pollingPaused) return
       this.liveSteps = Array.isArray(steps) ? steps.slice() : []
       this.liveStepsAt = this.now()
       this.notify()
       this.schedulePoll(token, progressId)
     }, () => {
-      if (token !== this.waitingToken || !this.pending) return
+      if (token !== this.waitingToken || !this.pending || this.pollingPaused) return
       this.schedulePoll(token, progressId)
     })
   }
@@ -381,6 +455,7 @@ export class InquirySession {
 
   private fail(error: unknown): void {
     this.finishWaiting()
+    this.activeProgressId = undefined
     this.webPending = false
     this.pending = false
     this.error = (error as { code?: string } | null)?.code === 'no_model'

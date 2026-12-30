@@ -1,7 +1,13 @@
 import * as React from "react";
 import { FluentProvider } from "@fluentui/react-components";
 import { createRoot } from "react-dom/client";
-import { App, paneTheme } from "@stylistic/ui";
+import {
+  App,
+  dismissResultsPanelStrip,
+  dismissResultsPanelToast,
+  paneTheme,
+  stopInquiryPolling,
+} from "@stylistic/ui";
 import { WordActionSections } from "./components/WordActionSections";
 import { WordCommentsSection } from "./components/WordCommentsSection";
 import { registerWordTaskQueue } from "./ResolutionQueueStore";
@@ -25,6 +31,18 @@ import {
  */
 export function renderTaskpaneShell(): void {
   registerWordTaskQueue();
+  const stop = (): void => {
+    stopInquiryPolling();
+    dismissResultsPanelToast();
+    dismissResultsPanelStrip();
+  };
+  const host = (typeof window !== "undefined" ? window : undefined) as
+    (Window & { addEventListener?: unknown }) | undefined;
+  if (host && typeof host.addEventListener === "function") {
+    host.addEventListener("pagehide", stop);
+    host.addEventListener("beforeunload", stop);
+    host.addEventListener("unload", stop);
+  }
   const office = globalThis.Office;
   const rootElement = document.getElementById("container");
 

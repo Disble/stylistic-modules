@@ -181,8 +181,13 @@ export function cleanInquiryRequest(body: InquiryRequest, allowProgress: boolean
  * answer, and a reply from an older hub, carrying none of it, comes back unchanged.
  */
 export function cleanInquiryReply(value: unknown): InquiryReply {
-  if (!isRecord(value)) return value as InquiryReply
-  const reply: InquiryReply = { threadId: value.threadId as string, answer: value.answer as string }
+  if (!isRecord(value)) throw new Error('El hub no devolvió una respuesta válida.')
+  const threadId = value.threadId
+  const answer = value.answer
+  if (typeof threadId !== 'string' || !threadId || typeof answer !== 'string' || !answer) {
+    throw new Error('El hub no devolvió una respuesta válida.')
+  }
+  const reply: InquiryReply = { threadId: threadId, answer: answer }
   const sources = cleanSources(value.sources)
   if (sources !== undefined) reply.sources = sources
   const activity = cleanList(value.activity, cleanActivity)

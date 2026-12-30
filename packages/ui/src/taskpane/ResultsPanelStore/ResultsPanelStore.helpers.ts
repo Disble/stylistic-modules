@@ -248,9 +248,29 @@ export function clearStripTimer(): void {
   }
 }
 
+/** Whether the card a conversation was captured from still has the same text as the new one. */
+function sameInquiryCard(
+  card: {
+    context: string;
+    anchor: string;
+    original?: string;
+    suggestedText?: string;
+    justification: string;
+  },
+  suggestion: ResultsPanelCardState["suggestion"]
+): boolean {
+  const suggestionOriginal = (suggestion as { original?: string }).original ?? suggestion.anchor;
+  return (
+    card.context === suggestion.context &&
+    (card.original ?? card.anchor) === suggestionOriginal &&
+    card.suggestedText === suggestion.suggestedText &&
+    card.justification === suggestion.justification
+  );
+}
+
 /**
  * Replaces the panel with the cards of a review. Drawing the same review again keeps
- * the conversations of the cards that still wait; those of any other are forgotten.
+ * the conversations of the cards that still wait with the same text; those of any other are forgotten.
  */
 export function showResultsPanelCards(
   context: Omit<ResultsPanelContext, "inquiries"> &
@@ -262,7 +282,7 @@ export function showResultsPanelCards(
   if (previous.review === context.review) {
     for (const card of cards) {
       const session = previous.inquiries.get(card.suggestion.id);
-      if (session && isAwaitingAuthor(card)) {
+      if (session && isAwaitingAuthor(card) && sameInquiryCard(session.card, card.suggestion)) {
         inquiries.set(card.suggestion.id, session);
       }
     }

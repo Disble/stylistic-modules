@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ResultsPanelCardState } from '@stylistic/ui'
 import type { Card } from '../review/review.types'
 import { cardsMatchPanel, toLedgerEntries } from './paneCards'
+import { suggestionOf } from './paneCards.helpers'
 
 /** A pending card of an invented note. */
 function card(id: string, extra: Partial<Card> = {}): Card {
@@ -11,7 +12,7 @@ function card(id: string, extra: Partial<Card> = {}): Card {
 /** The panel's card for a suggestion id, in the given group and state. */
 function panelCard(id: string, state: ResultsPanelCardState['state'], extra: Partial<ResultsPanelCardState> = {}): ResultsPanelCardState {
   const group = state === 'pending' ? 'active' : 'processed'
-  return { cardGroup: group, feedbackComment: '', feedbackOpen: false, hideActions: group !== 'active', isFailed: false, isNotFoundFailure: false, isResolving: false, state, suggestion: { id } as ResultsPanelCardState['suggestion'], ...extra }
+  return { cardGroup: group, feedbackComment: '', feedbackOpen: false, hideActions: group !== 'active', isFailed: false, isNotFoundFailure: false, isResolving: false, state, suggestion: suggestionOf(card(id)), ...extra }
 }
 
 describe('toLedgerEntries', () => {
@@ -62,6 +63,13 @@ describe('cardsMatchPanel', () => {
     expect(cardsMatchPanel([], [panelCard('a', 'pending')])).toBe(false)
     expect(cardsMatchPanel([card('a')], [panelCard('a', 'accepted')])).toBe(false)
     expect(cardsMatchPanel([card('a', { status: 'not-applied' })], [panelCard('a', 'pending')])).toBe(false)
+  })
+
+  it('does not match when the same card id has other text', () => {
+    expect(cardsMatchPanel([card('a', { context: 'Otra frase.' })], [panelCard('a', 'pending')])).toBe(false)
+    expect(cardsMatchPanel([card('a', { original: 'otro' })], [panelCard('a', 'pending')])).toBe(false)
+    expect(cardsMatchPanel([card('a', { proposed: 'otra' })], [panelCard('a', 'pending')])).toBe(false)
+    expect(cardsMatchPanel([card('a', { justification: 'Otro motivo.' })], [panelCard('a', 'pending')])).toBe(false)
   })
 
   it('lets a card the panel is still resolving stand for any answer the author can give', () => {

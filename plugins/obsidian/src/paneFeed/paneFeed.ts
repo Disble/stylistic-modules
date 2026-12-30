@@ -4,6 +4,8 @@ import {
   clearTaskpaneAnalysisError,
   clearTaskpaneAsyncAnalysisSession,
   clearTaskpaneProgress,
+  dismissResultsPanelStrip,
+  dismissResultsPanelToast,
   getResultsPanelState,
   hideResultsPanel,
   isAnalysisPass,
@@ -13,6 +15,7 @@ import {
   restoreResultsPanel,
   revealResultsPanel,
   setSelectionPreviewSnapshot,
+  stopInquiryPolling,
   setTaskpaneAnalyzeLoading,
   setTaskpaneAsyncAnalysisSnapshot,
   setTaskpaneRestoringReview,
@@ -124,6 +127,9 @@ export function createPaneFeed({ session, deps, noteTitle }: PaneFeedDeps): Pane
       return () => {
         following = false
         unsubscribe()
+        stopInquiryPolling()
+        dismissResultsPanelToast()
+        dismissResultsPanelStrip()
       }
     },
     analysisProgress(report: AnalysisReport) {

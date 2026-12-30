@@ -127,6 +127,26 @@ describe('the pane opened from the hub', () => {
     })
   })
 
+  it('sends the chosen model and a progressId through the pane hub client when the hub announced both', () => {
+    availability.body = JSON.stringify({ available: true, progress: true, models: [{ id: 'a/one', name: 'Uno' }, { id: 'b/two', name: 'Dos' }], defaultModel: 'b/two' })
+    return openPane('secret').then(function (app) {
+      ;(app.querySelector('.card-inquire .btn') as HTMLElement).click()
+      const select = app.querySelector('.inquiry-composer select') as HTMLSelectElement
+      select.value = 'a/one'
+      select.dispatchEvent(new Event('change'))
+      const box = app.querySelector('.inquiry textarea') as HTMLTextAreaElement
+      box.value = 'Why?'
+      box.dispatchEvent(new Event('input'))
+      ;(app.querySelector('.inquiry-composer .btn-primary') as HTMLElement).click()
+      return pause().then(function () {
+        const posts = requests.filter(function (request) { return request.line === 'POST /inquiries' })
+        expect(posts).toHaveLength(1)
+        expect((posts[0]?.body as { progressId?: string }).progressId).toMatch(/^[A-Za-z0-9-]{16,64}$/)
+        expect((posts[0]?.body as { model?: string }).model).toBe('a/one')
+      })
+    })
+  })
+
   it('restores the review without the entry when the module has no scope', () => {
     availability.status = 401
     return openPane('secret').then(function (app) {

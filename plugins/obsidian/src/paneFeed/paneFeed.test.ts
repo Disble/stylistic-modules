@@ -2,11 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANALYSIS_CANCELLED_MESSAGE, REVIEW_CLOSED_MESSAGE } from '@stylistic/design'
 import {
   clearTaskpaneAsyncAnalysisSession,
+  editResultsPanelInquiry,
   getResultsPanelState,
   getTaskpaneShellState,
+  openResultsPanelInquiry,
   resetResultsPanelState,
   resetTaskpaneShellState,
+  sendResultsPanelInquiry,
   setSelectionPreviewSnapshot,
+  showResultsPanelStrip,
   showResultsPanelToast,
   useSelectionPreviewStore
 } from '@stylistic/ui'
@@ -207,4 +211,39 @@ describe('stop', () => {
     await emit({ selection: { chars: 1, preview: 'a' } })
     expect(useSelectionPreviewStore.getState().hasSelection).toBe(false)
   })
+
+  it('stops the inquiry polling and leaves no timer when the pane is torn down', async () => {
+    const progress = vi.fn(() => Promise.resolve([]))
+    const pending = new Promise<never>(() => undefined)
+    const inquiryDeps = {
+      inquiries: {
+        canInquire: async () => true,
+        inquiryAvailability: async () => ({ available: true, progress: true }),
+        inquiryProgress: progress,
+        inquire: vi.fn(() => pending)
+      }
+    } as unknown as ResultsPanelDeps
+    const fake = fakeSession({ path: 'a.md', review: review(card('a')) })
+    const feed = createPaneFeed({ session: fake.session, deps: inquiryDeps, noteTitle: () => 'Capítulo 3' })
+    const stop = feed.start()
+    expect(await panelReady()).toBe(true)
+    openResultsPanelInquiry('a')
+    editResultsPanelInquiry('¿Por qué?')
+    sendResultsPanelInquiry()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(progress).toHaveBeenCalledTimes(1)
+    showResultsPanelToast('Descartada')
+    showResultsPanelStrip(1, undefined)
+
+    stop()
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(progress).toHaveBeenCalledTimes(1)
+  })
 })
+
+/** Waits until the feed's access check offered questions. */
+async function panelReady(): Promise<boolean> {
+  await vi.advanceTimersByTimeAsync(0)
+  return getResultsPanelState().canInquire
+}

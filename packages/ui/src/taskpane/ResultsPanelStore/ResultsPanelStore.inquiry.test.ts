@@ -61,6 +61,15 @@ function entry(id: string): LedgerEntry {
 type TestInquiries = ResultsPanelInquiries & {
   inquiryAvailability?: () => Promise<InquiryAvailability>;
   inquiryProgress?: (progressId: string) => Promise<readonly InquiryStep[]>;
+  readInquiry?: (
+    cardId: string,
+    card: { id: string }
+  ) =>
+    | { paragraphs: string[]; place: { paragraph: number; from: number; to: number } }
+    | Promise<
+        { paragraphs: string[]; place: { paragraph: number; from: number; to: number } } | undefined
+      >
+    | undefined;
 };
 
 /** Builds panel dependencies that can ask questions, with doubles a test can override. */

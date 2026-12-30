@@ -288,6 +288,8 @@ export function openResultsPanelInquiry(cardId: string): void {
     const created = session;
     created.subscribe(() => syncOpenInquiry(created));
     context.inquiries.set(cardId, created);
+  } else {
+    session.resumePolling();
   }
   useResultsPanelStore.setState({ inquiry: viewInquiry(session) });
 }
@@ -360,7 +362,7 @@ export function openResultsPanelSource(url: string): void {
 
 /** Leaves the open conversation and says which card the author goes back to. */
 export function closeResultsPanelInquiry(): void {
-  findOpenInquiry()?.stopPolling();
+  findOpenInquiry()?.pausePolling();
   useResultsPanelStore.setState(({ inquiry }) => ({
     inquiry: undefined,
     inquiryReturnCardId: inquiry?.card.id,

@@ -5,13 +5,48 @@ import type { HubOptions, Hub, HttpRequest, HubError, Readiness, HubStatus, HubA
 import { RETRY_WAITS, TITLE_MIN_VERSION, TITLE_MAX_LENGTH, TOKEN_META_NAME, UNREACHABLE } from './hub.constants'
 import { xhrRequest, sleep, hubError, problemCode, problemDetail, isVersionAtLeast, cleanInquiryAvailability, cleanInquiryProgress, cleanInquiryReply, cleanInquiryRequest } from './hub.helpers'
 
+/** What a hub announced the last time it was asked, keyed by address and token. */
+interface Announcement {
+  key: string
+  allowProgress: boolean
+  allowModels: boolean
+}
+
+/** Shared by every client, because a host may build one for each operation. */
+const ANNOUNCEMENTS: Announcement[] = []
+
+/** The key of one hub and token; another hub or token has not announced anything. */
+function announcementKey(options: HubOptions): string {
+  return options.baseUrl + '\n' + options.token
+}
+
+/** What this hub and token announced last, if anything. */
+function readAnnouncement(key: string): Announcement | undefined {
+  for (let index = 0; index < ANNOUNCEMENTS.length; index++) {
+    const entry = ANNOUNCEMENTS[index]
+    if (entry && entry.key === key) return entry
+  }
+  return undefined
+}
+
+/** Remembers what this hub and token announced, for this and every later client. */
+function writeAnnouncement(key: string, allowProgress: boolean, allowModels: boolean): void {
+  for (let index = 0; index < ANNOUNCEMENTS.length; index++) {
+    const entry = ANNOUNCEMENTS[index]
+    if (entry && entry.key === key) {
+      entry.allowProgress = allowProgress
+      entry.allowModels = allowModels
+      return
+    }
+  }
+  ANNOUNCEMENTS.push({ key: key, allowProgress: allowProgress, allowModels: allowModels })
+}
+
 /** Hub API v1 client. Every method returns a Promise. */
 export function createHub(options: HubOptions): Hub {
   const send = options.request || xhrRequest
   const wait = options.wait || sleep
-  /** What the last availability answer told about this hub; newer request fields go out only for what it announced. */
-  let allowProgress = false
-  let allowModels = false
+  const key = announcementKey(options)
 
   function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, payload?: unknown): Promise<T> {
     const headers: { [name: string]: string } = { Accept: 'application/json' }
@@ -63,13 +98,11 @@ export function createHub(options: HubOptions): Hub {
     return call<unknown>('GET', '/inquiries/availability').then(
       function (result) {
         const availability = cleanInquiryAvailability(result)
-        allowProgress = availability.available && availability.progress
-        allowModels = availability.available && availability.models !== undefined
+        writeAnnouncement(key, availability.available && availability.progress, availability.available && availability.models !== undefined)
         return availability
       },
       function () {
-        allowProgress = false
-        allowModels = false
+        writeAnnouncement(key, false, false)
         return { available: false, progress: false }
       }
     )
@@ -109,7 +142,8 @@ export function createHub(options: HubOptions): Hub {
       return call<unknown>('GET', '/inquiries/progress/' + encodeURIComponent(progressId)).then(cleanInquiryProgress)
     },
     inquire: function (body) {
-      return call<unknown>('POST', '/inquiries', cleanInquiryRequest(body, allowProgress, allowModels)).then(cleanInquiryReply)
+      const announced = readAnnouncement(key)
+      return call<unknown>('POST', '/inquiries', cleanInquiryRequest(body, announced ? announced.allowProgress : false, announced ? announced.allowModels : false)).then(cleanInquiryReply)
     },
     preferences: function () {
       return call<UserPreferences>('GET', '/preferences')

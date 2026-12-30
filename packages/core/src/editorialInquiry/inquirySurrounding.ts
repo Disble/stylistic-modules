@@ -83,10 +83,58 @@ function skipBlankSpaces(text: string, start: number): number {
   return index
 }
 
+/** Whether a code unit is the high half of a surrogate pair. */
+function isHighSurrogate(code: number): boolean {
+  return code >= 0xd800 && code <= 0xdbff
+}
+
+/** Whether a code unit is the low half of a surrogate pair. */
+function isLowSurrogate(code: number): boolean {
+  return code >= 0xdc00 && code <= 0xdfff
+}
+
+/** Moves an end index back so it never separates a surrogate pair or a CRLF. */
+function safeCutEnd(text: string, end: number): number {
+  let cut = Math.max(0, Math.min(text.length, end))
+  while (cut > 0 && cut < text.length) {
+    const before = text.charCodeAt(cut - 1)
+    const at = text.charCodeAt(cut)
+    if (isHighSurrogate(before) && isLowSurrogate(at)) {
+      cut--
+      continue
+    }
+    if (before === 13 && at === 10) {
+      cut--
+      continue
+    }
+    break
+  }
+  return cut
+}
+
+/** Moves a start index forward so it never separates a surrogate pair or a CRLF. */
+function safeCutStart(text: string, start: number): number {
+  let cut = Math.max(0, Math.min(text.length, start))
+  while (cut > 0 && cut < text.length) {
+    const before = text.charCodeAt(cut - 1)
+    const at = text.charCodeAt(cut)
+    if (isHighSurrogate(before) && isLowSurrogate(at)) {
+      cut++
+      continue
+    }
+    if (before === 13 && at === 10) {
+      cut++
+      continue
+    }
+    break
+  }
+  return cut
+}
+
 /** Keeps the prefix of a neighbour that fits, cutting its far end at a sentence end or blank space. */
 function fitPrefix(text: string, budget: number): string {
   if (text.length <= budget) return text
-  const end = Math.min(text.length, budget)
+  const end = safeCutEnd(text, Math.min(text.length, budget))
   for (let index = end - 1; index >= 0; index--) {
     if (isSentenceEnd(text.charAt(index))) return text.slice(0, index + 1)
   }
@@ -104,8 +152,9 @@ function fitPrefix(text: string, budget: number): string {
 /** Keeps the suffix of a neighbour that fits, cutting its far end at a sentence end or blank space. */
 function fitSuffix(text: string, budget: number): string {
   if (text.length <= budget) return text
-  const start = text.length - budget
+  const start = safeCutStart(text, text.length - budget)
   if (start <= 0) return text
+  if (start >= text.length) return ''
   let previous = start - 1
   while (previous >= 0 && isBlankSpace(text.charAt(previous))) previous--
   if (previous >= 0 && isSentenceEnd(text.charAt(previous))) {

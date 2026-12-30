@@ -2,7 +2,7 @@ import { MarkdownView, Plugin, TFile, apiVersion } from 'obsidian'
 import { DEFAULT_PROFILE } from '@stylistic/core'
 import type { AnalysisProfileId } from '@stylistic/core'
 import type { Hub } from '@stylistic/hub-client'
-import { refreshResultsPanelInquiries } from '@stylistic/ui'
+import { refreshResultsPanelInquiries, stopInquiryPolling } from '@stylistic/ui'
 import { analyseNote, resumeAnalysis } from '../analysis/analysis'
 import type { AnalysisDeps } from '../analysis/analysis.types'
 import { createFailureReporter } from '../diagnostics/diagnostics'
@@ -127,6 +127,11 @@ export default class StylisticPlugin extends Plugin {
     })
     this.registerEvent((this.app.vault as unknown as RawEvents).on('raw', (path) => update.changed(path)))
     this.register(() => update.stop())
+  }
+
+  /** Stops every live-step timer when Obsidian unloads the plugin. */
+  onunload(): void {
+    stopInquiryPolling()
   }
 
   /** The hub writes the token into `data.json`; the plugin only reads it. */

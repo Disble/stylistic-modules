@@ -286,6 +286,50 @@ describe('reading the document around the card', () => {
     })
   })
 
+  it('checks permission before reading the text and again before sending', () => {
+    const ask = vi.fn().mockResolvedValue(reply)
+    const reader = vi.fn(() => ({ paragraphs: ['The blue boat.'], place: { paragraph: 0, from: 4, to: 8 } }))
+    const denied = new InquirySession(card, surrounding, ask, reader)
+    denied.edit('Why?')
+    expect(denied.send(() => false)).toBeUndefined()
+    expect(reader).not.toHaveBeenCalled()
+    expect(ask).not.toHaveBeenCalled()
+    expect(denied.pending).toBe(false)
+    expect(denied.draft).toBe('Why?')
+
+    const check = vi.fn().mockReturnValueOnce(true).mockReturnValueOnce(false)
+    const revoked = new InquirySession(card, surrounding, ask, reader)
+    revoked.edit('Why?')
+    expect(revoked.send(check)).toBeUndefined()
+    expect(check).toHaveBeenCalledTimes(2)
+    expect(reader).toHaveBeenCalledTimes(1)
+    expect(ask).not.toHaveBeenCalled()
+    expect(revoked.pending).toBe(false)
+    expect(revoked.draft).toBe('Why?')
+  })
+
+  it('cancels a read when the pane is torn down, sending nothing and keeping the draft', () => {
+    const ask = vi.fn().mockResolvedValue(reply)
+    let finish: ((document: { paragraphs: string[]; place: { paragraph: number; from: number; to: number } }) => void) | undefined
+    const pending = {
+      then: function (onFulfilled: (document: { paragraphs: string[]; place: { paragraph: number; from: number; to: number } }) => void) {
+        finish = onFulfilled
+        return undefined
+      }
+    }
+    const reader = vi.fn(() => pending as unknown as Promise<{ paragraphs: string[]; place: { paragraph: number; from: number; to: number } }>)
+    const session = new InquirySession(card, surrounding, ask, reader)
+    session.edit('Why?')
+    session.send(() => true)
+    expect(session.pending).toBe(true)
+    session.stopPolling()
+    expect(session.pending).toBe(false)
+    expect(session.draft).toBe('Why?')
+    ;(finish as (document: { paragraphs: string[]; place: { paragraph: number; from: number; to: number } }) => void)({ paragraphs: ['The blue boat.'], place: { paragraph: 0, from: 4, to: 8 } })
+    expect(ask).not.toHaveBeenCalled()
+    expect(session.pending).toBe(false)
+  })
+
   it('waits in the pending state while the read is pending and stops without asking when access is revoked', () => {
     const ask = vi.fn().mockResolvedValue(reply)
     let finish: ((document: { paragraphs: string[]; place: { paragraph: number; from: number; to: number } }) => void) | undefined
@@ -800,6 +844,27 @@ describe('progress, steps and models in a session', () => {
       expect(inquiryStepsSummary(session.turns[0]?.steps ?? [], session.turns[0]?.sources ?? [], session.turns[0]?.elapsedMs)).toBe('Respondió sin fuentes · 4,2 s')
     })
   })
+
+  it.each([null, {}, { threadId: 'thread' }, { answer: 'A' }, { threadId: 4, answer: 'A' }])(
+    'ends a malformed reply (%j) as an ordinary failed question, keeps the draft and lets the author retry by hand',
+    function (malformed) {
+      const ask = vi.fn()
+        .mockResolvedValueOnce(malformed as never)
+        .mockResolvedValueOnce(reply)
+      const session = new InquirySession(card, surrounding, ask)
+      session.edit('Why?')
+      return session.send()!.then(function () {
+        expect(session.pending).toBe(false)
+        expect(session.error).toBe('No se pudo obtener la respuesta. Puedes volver a intentarlo.')
+        expect(session.draft).toBe('Why?')
+        expect(session.turns).toEqual([])
+        return session.send()!.then(function () {
+          expect(session.turns).toHaveLength(1)
+          expect(session.draft).toBe('')
+        })
+      })
+    }
+  )
 
   it('derives steps from an old reply that carries activity but no steps', () => {
     const source = { number: 1, title: 'Manual', url: 'https://example.org/manual', kind: 'specialist' as const }
