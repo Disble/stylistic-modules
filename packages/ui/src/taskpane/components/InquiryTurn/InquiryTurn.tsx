@@ -1,6 +1,7 @@
 import * as React from "react";
 import { inquiryStepsSummary } from "@stylistic/core";
 import { InquiryActivity } from "../InquiryActivity";
+import { InquiryAlternatives } from "../InquiryAlternatives";
 import { InquiryAnswer } from "../InquiryAnswer";
 import { useInquiryAnswer } from "../InquiryAnswer/InquiryAnswer.hooks";
 import { InquirySources } from "../InquirySources";
@@ -13,6 +14,11 @@ import type { InquiryTurnProps } from "./InquiryTurn.types";
 export function InquiryTurn({
   turn,
   sent,
+  card,
+  isAlternativeOpen,
+  alternativeBase,
+  onToggleAlternative,
+  onSelectAlternativeBase,
   isSourcesOpen,
   isActivityOpen,
   isDetailOpen,
@@ -78,6 +84,16 @@ export function InquiryTurn({
           selectedCitationKey={selectedCitationKey}
           sources={turn.sources}
         />
+        {turn.alternatives ? (
+          <InquiryAlternatives
+            alternatives={turn.alternatives}
+            baseOf={alternativeBase}
+            card={card}
+            isOpen={isAlternativeOpen}
+            onSelectBase={onSelectAlternativeBase}
+            onToggle={onToggleAlternative}
+          />
+        ) : null}
         {turn.sources.length > 0 ? (
           <InquirySources
             isOpen={isSourcesOpen}

@@ -4,3 +4,9 @@ export interface WordChangeRun {
   removed: string
   added: string
 }
+
+/** One segment a panel draws in order around a word comparison. */
+export interface WordChangeSegment {
+  kind: 'equal' | 'removed' | 'added'
+  text: string
+}

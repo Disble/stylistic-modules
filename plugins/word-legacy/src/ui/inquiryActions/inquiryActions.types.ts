@@ -18,6 +18,8 @@ export interface InquiryState {
   available: boolean
   /** The hub announced progress for the questions of this pane. */
   progress: boolean
+  /** The hub announced structured alternatives for the questions of this pane. */
+  alternatives: boolean
   /** The models the hub offers, the usual one first, when it announced any. */
   models?: readonly InquiryModel[]
   /** The model the hub usually uses. */

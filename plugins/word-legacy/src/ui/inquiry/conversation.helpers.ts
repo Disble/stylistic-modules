@@ -17,6 +17,7 @@ import { createButton } from '../kit/button/button'
 import { clear, el, setClass } from '../kit/dom/dom'
 import { createIcon } from '../kit/icon/icon'
 import { INQUIRY_COPY } from './inquiry.constants'
+import { createAlternatives } from './inquiry.alternatives'
 import {
   createAvatarIcon,
   createChevronRightIcon,
@@ -496,6 +497,9 @@ export function createAnswer(turn: InquiryTurn, turnIndex: number, actions: Conv
     origin[String(number)] = button
     selection.choose(claim, button, number, sourcesView)
   })
+  if (turn.alternatives) {
+    answer.appendChild(createAlternatives(turn.alternatives, session.card, turnIndex))
+  }
   if (sourcesView) answer.appendChild(sourcesView.node)
   return answer
 }

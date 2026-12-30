@@ -19,7 +19,7 @@ export function stopAllInquiries(): void {
 
 /** The questions of a pane that has just been opened: none, and no entry until the hub allows it. */
 export function createInquiryState(): InquiryState {
-  return { available: false, progress: false, entries: [], open: undefined, listScroll: 0 }
+  return { available: false, progress: false, alternatives: false, entries: [], open: undefined, listScroll: 0 }
 }
 
 /** Asks the hub whether this pane may ask questions and what it announced; a review on screen then gets its entries. */
@@ -46,6 +46,7 @@ export function detectInquiries(ctx: AppContext): void {
     const wasAvailable = ctx.inquiry.available
     ctx.inquiry.available = false
     ctx.inquiry.progress = false
+    ctx.inquiry.alternatives = false
     const entries = ctx.inquiry.entries
     for (let index = 0; index < entries.length; index++) {
       const entry = entries[index]
@@ -63,6 +64,7 @@ export function detectInquiries(ctx: AppContext): void {
     ctx.inquiry.checking = false
     ctx.inquiry.available = true
     ctx.inquiry.progress = availability.progress === true
+    ctx.inquiry.alternatives = availability.alternatives === true
     ctx.inquiry.models = availability.models
     ctx.inquiry.defaultModel = availability.defaultModel
     addEntries(ctx, function (id) { openInquiry(ctx, id) })

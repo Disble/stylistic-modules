@@ -30,7 +30,7 @@ vi.mock('obsidian', () => {
 import StylisticPlugin from './main'
 
 /** Loads the plugin over a hub that takes questions only with the accepted token. */
-async function load(accepted = 'new-token', capabilities: Record<string, unknown> = {}) {
+async function load(accepted = 'new-token', capabilities: Record<string, unknown> = {}, replied: Record<string, unknown> = {}) {
   const plugin = new (StylisticPlugin as unknown as new () => StylisticPlugin)()
   const asked: Array<string | undefined> = []
   const sent: string[] = []
@@ -47,7 +47,7 @@ async function load(accepted = 'new-token', capabilities: Record<string, unknown
     if (url.pathname.endsWith('/inquiries')) {
       sent.push(url.pathname)
       bodies.push(request.body === undefined ? undefined : JSON.parse(request.body))
-      return { status: 200, body: JSON.stringify({ threadId: 't', answer: 'Sí.' }) }
+      return { status: 200, body: JSON.stringify({ threadId: 't', answer: 'Sí.', ...replied }) }
     }
     const allowed = request.headers['Authorization'] === `Bearer ${accepted}`
     return { status: 200, body: JSON.stringify(allowed ? { available: true, ...capabilities } : { available: false }) }
@@ -125,5 +125,40 @@ describe('the hub capabilities in the real plugin wiring', () => {
     expect(second.progressId).toMatch(/^[A-Za-z0-9-]{16,64}$/)
     expect(second.progressId).not.toBe(first.progressId)
     expect(second.model).toBe('a/one')
+  })
+
+  it('sends alternatives only when announced, and keeps the reply alternatives in the panel', async () => {
+    const alternatives = {
+      title: 'Otras formas',
+      options: [{ intent: 'Mantiene el tono.', text: 'La tía Bunny estaba ebria.' }]
+    }
+    const { bodies, deps } = await load('old-token', { alternatives: true }, { alternatives })
+    const suggestion = makeSuggestion({ id: 'a' })
+    const wired = { ...deps, inquiries: { ...deps.inquiries!, cardOf: (id: string) => (id === 'a' ? suggestion : undefined) } }
+    restoreResultsPanel([{ analysisId: 'a1', recordedAt: '', isSelection: false, suggestion: suggestion, review: { kind: 'pending' } }], wired, { review: 'doc-1' })
+    await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(true))
+    openResultsPanelInquiry('a')
+    editResultsPanelInquiry('¿Por qué?')
+    await sendResultsPanelInquiry()
+    expect(bodies[0]).toMatchObject({ alternatives: true })
+    expect(getResultsPanelState().inquiry?.turns[0]?.alternatives).toEqual(alternatives)
+    editResultsPanelInquiry('¿Y si?')
+    await sendResultsPanelInquiry()
+    expect(bodies[1]).toMatchObject({ threadId: 't', alternatives: true })
+  })
+
+  it('sends no alternatives to a hub that did not announce them', async () => {
+    const { bodies, deps } = await load('old-token', {})
+    const suggestion = makeSuggestion({ id: 'a' })
+    const wired = { ...deps, inquiries: { ...deps.inquiries!, cardOf: (id: string) => (id === 'a' ? suggestion : undefined) } }
+    restoreResultsPanel([{ analysisId: 'a1', recordedAt: '', isSelection: false, suggestion: suggestion, review: { kind: 'pending' } }], wired, { review: 'doc-1' })
+    await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(true))
+    openResultsPanelInquiry('a')
+    editResultsPanelInquiry('¿Por qué?')
+    await sendResultsPanelInquiry()
+    editResultsPanelInquiry('¿Y si?')
+    await sendResultsPanelInquiry()
+    expect(bodies[0]).not.toHaveProperty('alternatives')
+    expect(bodies[1]).not.toHaveProperty('alternatives')
   })
 })

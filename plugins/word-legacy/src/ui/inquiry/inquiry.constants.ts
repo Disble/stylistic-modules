@@ -30,7 +30,12 @@ export const INQUIRY_COPY = {
   permissionAllow: 'Buscar en la web',
   permissionDecline: 'No buscar',
   permissionNote: 'El permiso vale solo para esta pregunta.',
-  webAllowed: 'Permitiste buscar en la web para esta pregunta.'
+  webAllowed: 'Permitiste buscar en la web para esta pregunta.',
+  alternativesToggle: 'Ver diferencias',
+  alternativesCompare: 'Comparar con',
+  alternativesSuggested: 'Sugerencia inicial',
+  alternativeRemoved: 'se quita',
+  alternativeAdded: 'se añade'
 }
 
 /** The longest question the hub takes. */

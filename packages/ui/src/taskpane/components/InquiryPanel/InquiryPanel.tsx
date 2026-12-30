@@ -86,7 +86,10 @@ export function InquiryPanel(): React.JSX.Element | null {
         <div className={classes.log}>
           {inquiry.turns.map((turn, index) => (
             <InquiryTurn
+              alternativeBase={(optionIndex) => view.alternativeBase(turn.id, optionIndex)}
+              card={inquiry.card}
               isActivityOpen={view.isActivityOpen(turn.id)}
+              isAlternativeOpen={(optionIndex) => view.isAlternativeOpen(turn.id, optionIndex)}
               isDetailOpen={(stepIndex) => view.isDetailOpen(turn.id, stepIndex)}
               isSourcesOpen={view.isSourcesOpen(turn.id)}
               key={turn.id}
@@ -98,8 +101,12 @@ export function InquiryPanel(): React.JSX.Element | null {
               }
               onOpenOriginal={view.onOpenOriginal}
               onReturnToPassage={(number) => view.onReturnToPassage(turn.id, number)}
+              onSelectAlternativeBase={(optionIndex, base) =>
+                view.onSelectAlternativeBase(turn.id, optionIndex, base)
+              }
               onToggleActivity={() => view.onToggleActivity(turn.id)}
               onSummaryRef={view.onSummaryRef}
+              onToggleAlternative={(optionIndex) => view.onToggleAlternative(turn.id, optionIndex)}
               onToggleDetail={(stepIndex) => view.onToggleDetail(turn.id, stepIndex)}
               onToggleSources={() => view.onToggleSources(turn.id)}
               permission={index === inquiry.turns.length - 1 ? permission : undefined}

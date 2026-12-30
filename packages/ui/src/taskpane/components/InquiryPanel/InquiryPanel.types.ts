@@ -1,6 +1,7 @@
 import type * as React from "react";
 import type { ResultsPanelInquiry } from "../../ResultsPanelStore";
 import type { ClassSlots } from "../../ClassSlots";
+import type { InquiryAlternativeBase } from "../InquiryAlternatives";
 
 /** Griffel class slots consumed by the inquiry panel. */
 type InquiryPanelClasses = ClassSlots<
@@ -28,11 +29,18 @@ export type InquiryPanelSelection = Readonly<{
   focus: number;
 }>;
 
+/** Open state and base chosen for one alternative option. */
+type InquiryAlternativeDisclosure = Readonly<{
+  open: boolean;
+  base?: InquiryAlternativeBase;
+}>;
+
 /** Which lists of the conversation are open and which source was chosen. */
 export type InquiryPanelDisclosures = Readonly<{
   sources: Readonly<Record<number, boolean>>;
   activity: Readonly<Record<number, boolean>>;
   details: Readonly<Record<string, boolean>>;
+  alternatives: Readonly<Record<string, InquiryAlternativeDisclosure>>;
   selection?: InquiryPanelSelection;
 }>;
 
@@ -49,6 +57,14 @@ export type InquiryPanelViewModel = Readonly<{
   isReferenceOpen: boolean;
   isSourcesOpen: (turnId: number) => boolean;
   isActivityOpen: (turnId: number) => boolean;
+  isAlternativeOpen: (turnId: number, optionIndex: number) => boolean;
+  alternativeBase: (turnId: number, optionIndex: number) => InquiryAlternativeBase | undefined;
+  onToggleAlternative: (turnId: number, optionIndex: number) => void;
+  onSelectAlternativeBase: (
+    turnId: number,
+    optionIndex: number,
+    base: InquiryAlternativeBase
+  ) => void;
   isDetailOpen: (owner: InquiryPanelStepOwner, index: number) => boolean;
   selection: InquiryPanelSelection | undefined;
   now: number;

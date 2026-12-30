@@ -38,6 +38,7 @@ export function entryOf(ctx: AppContext, item: Item, onBack: () => void): Inquir
     readInquiry ? function () { return readInquiry(suggestion.id, suggestion) } : undefined,
     {
       progress: function () { return ctx.inquiry.progress === true },
+      alternatives: function () { return ctx.inquiry.alternatives === true },
       models: ctx.inquiry.models as readonly InquiryModel[] | undefined,
       defaultModel: ctx.inquiry.defaultModel,
       ...(progressOf ? { progressOf: function (id: string) { return progressOf(id) } } : {}),

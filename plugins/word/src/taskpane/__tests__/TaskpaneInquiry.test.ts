@@ -249,6 +249,48 @@ describe("taskpane inquiry wiring", () => {
     expect(second.progressId).not.toBe(first.progressId);
   });
 
+  it("requests alternatives when announced and keeps the reply alternatives in the panel", async () => {
+    const alternatives = {
+      title: "Otras formas",
+      options: [{ intent: "Mantiene el tono.", text: "La tía Bunny estaba ebria." }],
+    };
+    fetchStub.mockImplementation(async (url) =>
+      url.endsWith("/availability")
+        ? reply(200, { available: true, alternatives: true })
+        : reply(200, { threadId: "t-1", answer: "Sí.", alternatives })
+    );
+    const ui = await openTaskpane();
+    expect(ui.getResultsPanelState().canInquire).toBe(true);
+    ui.openResultsPanelInquiry("s-1");
+    ui.editResultsPanelInquiry("¿Por qué?");
+    await ui.sendResultsPanelInquiry();
+    ui.editResultsPanelInquiry("¿Y si?");
+    await ui.sendResultsPanelInquiry();
+    const posts = inquiryRequests().filter((request) => request.method === "POST");
+    expect(posts).toHaveLength(2);
+    expect(posts[0]?.body).toMatchObject({ alternatives: true });
+    expect(posts[1]?.body).toMatchObject({ threadId: "t-1", alternatives: true });
+    expect(ui.getResultsPanelState().inquiry?.turns[0]?.alternatives).toEqual(alternatives);
+  });
+
+  it("sends no alternatives when the hub did not announce them", async () => {
+    fetchStub.mockImplementation(async (url) =>
+      url.endsWith("/availability")
+        ? reply(200, { available: true })
+        : reply(200, { threadId: "t-1", answer: "Sí." })
+    );
+    const ui = await openTaskpane();
+    ui.openResultsPanelInquiry("s-1");
+    ui.editResultsPanelInquiry("¿Por qué?");
+    await ui.sendResultsPanelInquiry();
+    ui.editResultsPanelInquiry("¿Y si?");
+    await ui.sendResultsPanelInquiry();
+    const posts = inquiryRequests().filter((request) => request.method === "POST");
+    expect(posts).toHaveLength(2);
+    expect(posts[0]?.body).not.toHaveProperty("alternatives");
+    expect(posts[1]?.body).not.toHaveProperty("alternatives");
+  });
+
   it("opens sources with window.open and noopener when the host has no browser window", async () => {
     const open = vi.fn();
     vi.stubGlobal("window", { open });

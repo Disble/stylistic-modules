@@ -1,4 +1,4 @@
-import type { WordChangeRun } from './wordChanges.types'
+import type { WordChangeRun, WordChangeSegment } from './wordChanges.types'
 
 /** Letters with accents and digits form words; every other non-space character is a single sign. */
 const WORD_CHAR = /[0-9A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02AF\u1E00-\u1EFF]/
@@ -208,4 +208,56 @@ export function wordChanges(base: string, option: string): WordChangeRun[] {
     }
   }
   return runs
+}
+
+interface TextEdges {
+  lead: string
+  core: string
+  trail: string
+}
+
+function splitEdges(text: string): TextEdges {
+  let start = 0
+  while (start < text.length && SPACE_CHAR.test(text.charAt(start))) start += 1
+  if (start === text.length) return { lead: text, core: '', trail: '' }
+  let end = text.length
+  while (end > start && SPACE_CHAR.test(text.charAt(end - 1))) end -= 1
+  return { lead: text.slice(0, start), core: text.slice(start, end), trail: text.slice(end) }
+}
+
+function pushSegment(segments: WordChangeSegment[], kind: WordChangeSegment['kind'], text: string): void {
+  if (!text) return
+  const last = segments.length > 0 ? segments[segments.length - 1] : undefined
+  if (kind === 'equal' && last && last.kind === 'equal') {
+    last.text += text
+    return
+  }
+  segments.push({ kind: kind, text: text })
+}
+
+/** Turns the runs of a word comparison into drawable segments, keeping spaces outside changes. */
+export function wordChangeSegments(base: string, option: string): WordChangeSegment[] {
+  const runs = wordChanges(base, option)
+  const segments: WordChangeSegment[] = []
+  for (let index = 0; index < runs.length; index += 1) {
+    const run = runs[index] as WordChangeRun
+    if (run.equal) {
+      pushSegment(segments, 'equal', run.equal)
+      continue
+    }
+    const removed = splitEdges(run.removed)
+    const added = splitEdges(run.added)
+    if (!removed.core && !added.core) {
+      pushSegment(segments, 'equal', added.lead || added.trail || removed.lead || removed.trail)
+      continue
+    }
+    pushSegment(segments, 'equal', added.lead || removed.lead)
+    if (removed.core) pushSegment(segments, 'removed', removed.core)
+    if (added.core) {
+      if (removed.core && WORD_CHAR.test(added.core.charAt(0))) pushSegment(segments, 'equal', ' ')
+      pushSegment(segments, 'added', added.core)
+    }
+    pushSegment(segments, 'equal', added.trail || removed.trail)
+  }
+  return segments
 }

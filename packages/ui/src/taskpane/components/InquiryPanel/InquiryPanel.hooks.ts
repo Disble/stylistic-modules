@@ -26,6 +26,7 @@ export function useInquiryPanel(): InquiryPanelViewModel {
     sources: {},
     activity: {},
     details: {},
+    alternatives: {},
   });
   const [focusTarget] = React.useState<{ element: HTMLTextAreaElement | null }>(() => ({
     element: null,
@@ -251,6 +252,36 @@ export function useInquiryPanel(): InquiryPanelViewModel {
     isReferenceOpen: !isPending && referenceOpen,
     isSourcesOpen: (turnId) => disclosures.sources[turnId] === true,
     isActivityOpen: (turnId) => disclosures.activity[turnId] === true,
+    isAlternativeOpen: (turnId, optionIndex) =>
+      disclosures.alternatives[`${turnId}:${optionIndex}`]?.open === true,
+    alternativeBase: (turnId, optionIndex) =>
+      disclosures.alternatives[`${turnId}:${optionIndex}`]?.base,
+    onToggleAlternative: (turnId, optionIndex) => {
+      setDisclosures((current) => {
+        const key = `${turnId}:${optionIndex}`;
+        const previous = current.alternatives[key];
+        return {
+          ...current,
+          alternatives: {
+            ...current.alternatives,
+            [key]: { ...previous, open: previous?.open !== true },
+          },
+        };
+      });
+    },
+    onSelectAlternativeBase: (turnId, optionIndex, base) => {
+      setDisclosures((current) => {
+        const key = `${turnId}:${optionIndex}`;
+        const previous = current.alternatives[key];
+        return {
+          ...current,
+          alternatives: {
+            ...current.alternatives,
+            [key]: { open: previous?.open === true, base },
+          },
+        };
+      });
+    },
     isDetailOpen: (owner, index) => disclosures.details[`${owner}:${index}`] === true,
     selection: disclosures.selection,
     now,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { wordChanges } from '../index'
+import { wordChanges } from './wordChanges'
 
 function optionOf(runs: ReturnType<typeof wordChanges>): string {
   return runs.map((run) => run.equal + run.added).join('')

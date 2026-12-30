@@ -326,6 +326,28 @@ p { margin: 0; }
 .inquiry .btn:focus { border-color: var(--color-stroke); box-shadow: none; }
 .inquiry .btn-primary:focus { border-color: transparent; box-shadow: none; }
 .inquiry .btn-subtle:focus { border-color: transparent; box-shadow: none; }
+/* Alternatives: title, option boxes and their comparison, with plain flex and margins for Trident. */
+.inquiry .alts { display: -ms-flexbox; display: flex; -ms-flex-direction: column; flex-direction: column; width: 100%; }
+.inquiry .alts > * + * { margin-top: 8px; }
+.inquiry .alts h3 { font-size: var(--font-size-body); line-height: var(--line-height-body); font-weight: 600; color: var(--color-text); }
+.inquiry .alts ul { display: -ms-flexbox; display: flex; -ms-flex-direction: column; flex-direction: column; list-style: none; margin: 0; padding: 0; }
+.inquiry .alts ul > * + * { margin-top: 12px; }
+.inquiry .alt { display: -ms-flexbox; display: flex; -ms-flex-direction: column; flex-direction: column; width: 100%; padding: 12px; border: 1px solid var(--color-brand-tint-border); border-radius: var(--radius-s); background: var(--color-surface); }
+.inquiry .alt > * + * { margin-top: 8px; }
+.inquiry .diff-toggle { display: -ms-flexbox; display: flex; -ms-flex-pack: justify; justify-content: space-between; width: 100%; padding: 5px 8px; }
+.inquiry .diff-toggle .chevron { -ms-flex: none; flex: none; transition: transform 100ms cubic-bezier(0.33, 0, 0.67, 1); }
+.inquiry .diff-toggle[aria-expanded="true"] { background: transparent; color: var(--color-text-secondary); }
+.inquiry .diff-toggle[aria-expanded="true"]:hover { background: var(--color-surface-hover); color: var(--color-text-secondary); }
+.inquiry .diff { display: -ms-flexbox; display: flex; -ms-flex-direction: column; flex-direction: column; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--color-stroke-quiet); }
+.inquiry .diff > * + * { margin-top: 8px; }
+.inquiry .bases { display: -ms-flexbox; display: flex; -ms-flex-wrap: wrap; flex-wrap: wrap; -ms-flex-align: center; align-items: center; }
+.inquiry .bases .small { -ms-flex: 0 0 100%; flex: 0 0 100%; width: 100%; }
+.inquiry .chip { min-height: 32px; padding: 2px 12px; margin: 4px 8px 0 0; border: 1px solid var(--color-stroke); border-radius: var(--radius-round); background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: var(--font-size-caption); line-height: var(--line-height-caption); font-weight: 400; cursor: pointer; }
+.inquiry .chip:hover { background: var(--color-surface-hover); }
+.inquiry .chip[aria-pressed="true"] { border-color: var(--color-brand-fill); background: var(--color-brand-fill); color: var(--color-on-brand); }
+.inquiry .diff-text { line-height: var(--line-height-subtitle); }
+.inquiry .diff del { color: var(--color-danger-text); text-decoration: line-through; }
+.inquiry .diff ins { color: var(--color-success-text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 /* Focus rings, with a :focus fallback for Trident. */
 .inquiry button:focus, .inquiry select:focus, .inquiry textarea:focus, .inquiry [tabindex]:focus { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 .inquiry button:focus:not(:focus-visible), .inquiry select:focus:not(:focus-visible), .inquiry textarea:focus:not(:focus-visible), .inquiry [tabindex]:focus:not(:focus-visible) { outline: 0; }
@@ -377,6 +399,17 @@ p { margin: 0; }
   .inquiry .btn-icon .icon { margin-right: 0; }
   .inquiry .ref-toggle { gap: 8px; }
   .inquiry .ref-toggle svg { margin-left: 0; }
+  .inquiry .alts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .inquiry .alts > * + * { margin-top: 0; }
+  .inquiry .alts ul { display: grid; gap: 12px; }
+  .inquiry .alts ul > * + * { margin-top: 0; }
+  .inquiry .alt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .inquiry .alt > * + * { margin-top: 0; }
+  .inquiry .diff { display: grid; gap: 8px; }
+  .inquiry .diff > * + * { margin-top: 0; }
+  .inquiry .bases { gap: 4px 8px; }
+  .inquiry .bases .small { width: 100%; }
+  .inquiry .chip { margin: 0; }
 }/* Waiting screen (AnalysisProgressHero): rows 12 px apart, padding 0/4/14/4, the actions pushed to the bottom. */
 .wait { display: -ms-flexbox; display: flex; -ms-flex-direction: column; flex-direction: column; box-sizing: border-box; padding: 0 var(--space-4) var(--space-14) var(--space-4); animation: enter 400ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .wait > * { -ms-flex: 0 0 auto; flex: 0 0 auto; max-width: 100%; margin-top: var(--space-12); }

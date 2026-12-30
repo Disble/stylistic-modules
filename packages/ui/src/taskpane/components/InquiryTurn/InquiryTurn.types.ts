@@ -1,7 +1,8 @@
 import type * as React from "react";
-import type { InquirySentContext } from "@stylistic/core";
+import type { InquiryCard, InquirySentContext } from "@stylistic/core";
 import type { ResultsPanelInquiry } from "../../ResultsPanelStore";
 import type { ClassSlots } from "../../ClassSlots";
+import type { InquiryAlternativeBase } from "../InquiryAlternatives";
 
 /** Griffel class slots consumed by one exchange of the conversation. */
 export type InquiryTurnClasses = ClassSlots<"question" | "allowed">;
@@ -10,6 +11,11 @@ export type InquiryTurnClasses = ClassSlots<"question" | "allowed">;
 export type InquiryTurnProps = Readonly<{
   turn: ResultsPanelInquiry["turns"][number];
   sent: InquirySentContext;
+  card: Readonly<InquiryCard>;
+  isAlternativeOpen: (optionIndex: number) => boolean;
+  alternativeBase: (optionIndex: number) => InquiryAlternativeBase | undefined;
+  onToggleAlternative: (optionIndex: number) => void;
+  onSelectAlternativeBase: (optionIndex: number, base: InquiryAlternativeBase) => void;
   isSourcesOpen: boolean;
   isActivityOpen: boolean;
   isDetailOpen: (index: number) => boolean;

@@ -444,6 +444,50 @@ describe("progress, steps, models and excerpts", () => {
     expect(getResultsPanelState().inquiry?.pendingSteps).toEqual([]);
     expect(getResultsPanelState().inquiry?.models).toEqual([]);
   });
+  it("requests alternatives only when announced at the moment of asking and keeps the reply alternatives", async () => {
+    const alternatives = {
+      title: "Otras formas",
+      options: [{ intent: "Mantiene el tono.", text: "La tía Bunny estaba ebria." }],
+    };
+    const inquiry = vi
+      .fn<AskInquiry>()
+      .mockResolvedValueOnce({ ...REPLY, alternatives })
+      .mockResolvedValue({ ...REPLY });
+    let announced = true;
+    const { deps } = makeDeps({
+      inquiryAvailability: () =>
+        Promise.resolve({ available: true, progress: false, alternatives: announced }),
+      inquire: inquiry,
+    });
+    await show(deps, [entry("a")]);
+    draft("a", "¿Por qué?");
+    await sendResultsPanelInquiry();
+    expect(inquiry.mock.calls[0]?.[0]).toMatchObject({ alternatives: true });
+    expect(getResultsPanelState().inquiry?.turns[0]?.alternatives).toEqual(alternatives);
+
+    announced = false;
+    refreshResultsPanelInquiries();
+    await flushPromises();
+    editResultsPanelInquiry("¿Y si?");
+    await sendResultsPanelInquiry();
+    expect(inquiry.mock.calls[1]?.[0]).not.toHaveProperty("alternatives");
+  });
+
+  it("sends no alternatives to a hub that did not announce them", async () => {
+    const inquiry = vi.fn<AskInquiry>().mockResolvedValue(REPLY);
+    const { deps } = makeDeps({
+      inquiryAvailability: () => Promise.resolve({ available: true, progress: false }),
+      inquire: inquiry,
+    });
+    await show(deps, [entry("a")]);
+    draft("a", "¿Por qué?");
+    await sendResultsPanelInquiry();
+    editResultsPanelInquiry("¿Y si?");
+    await sendResultsPanelInquiry();
+    expect(inquiry.mock.calls[0]?.[0]).not.toHaveProperty("alternatives");
+    expect(inquiry.mock.calls[1]?.[0]).not.toHaveProperty("alternatives");
+  });
+
   it("stops polling a conversation dropped by another note and keeps its late poll away from the new one", async () => {
     vi.useFakeTimers();
     const poll = deferred<readonly InquiryStep[]>();

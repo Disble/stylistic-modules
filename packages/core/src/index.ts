@@ -74,8 +74,8 @@ export type {
   InquiryStepState,
   InquiryTurn
 } from './inquirySession/inquirySession.types'
-export { wordChanges } from './wordChanges/wordChanges'
-export type { WordChangeRun } from './wordChanges/wordChanges.types'
+export { wordChangeSegments } from './wordChanges/wordChanges'
+export type { WordChangeSegment } from './wordChanges/wordChanges.types'
 export { captureEditorialInquiry, sameInquiryCard } from './editorialInquiry/editorialInquiry'
 export { INQUIRY_SURROUNDING_MAX_LENGTH, inquirySurrounding } from './editorialInquiry/inquirySurrounding'
 export type { EditorialInquiry, InquiryCard, InquiryDocument, InquiryDocumentPlace } from './editorialInquiry/editorialInquiry.types'
