@@ -6,8 +6,10 @@ import {
   editResultsPanelInquiry,
   openResultsPanelSource,
   sendResultsPanelInquiry,
+  setResultsPanelInquiryModel,
   useResultsPanelStore,
 } from "../../ResultsPanelStore";
+import { INQUIRY_LIVE_CLOCK_MS } from "./InquiryPanel.constants";
 import { useInquiryPanelStyles } from "./InquiryPanel.styles";
 import type { InquiryPanelDisclosures, InquiryPanelViewModel } from "./InquiryPanel.types";
 
@@ -16,17 +18,36 @@ export function useInquiryPanel(): InquiryPanelViewModel {
   const inquiry = useResultsPanelStore((state) => state.inquiry);
   const styles = useInquiryPanelStyles();
   const hasTurns = inquiry !== undefined && inquiry.turns.length > 0;
-  const [isReferenceOpen, setIsReferenceOpen] = React.useState(!hasTurns);
+  const isPending = inquiry?.pending === true;
+  const [referenceOpen, setReferenceOpen] = React.useState(!hasTurns && !isPending);
   const [disclosures, setDisclosures] = React.useState<InquiryPanelDisclosures>({
     sources: {},
     activity: {},
+    details: {},
   });
-  const [focusTarget] = React.useState<{ element: HTMLElement | null }>(() => ({
+  const [focusTarget] = React.useState<{ element: HTMLTextAreaElement | null }>(() => ({
     element: null,
   }));
+  const [citationElements] = React.useState<{
+    byCitation: Record<string, HTMLButtonElement | null>;
+    bySource: Record<string, { citationKey: string; element: HTMLButtonElement }>;
+  }>(() => ({ byCitation: {}, bySource: {} }));
+  const [now, setNow] = React.useState(() => Date.now());
+  const [pendingStartedAt, setPendingStartedAt] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!isPending) {
+      return undefined;
+    }
+    const started = Date.now();
+    setPendingStartedAt(started);
+    setNow(started);
+    const timer = setInterval(() => setNow(Date.now()), INQUIRY_LIVE_CLOCK_MS);
+    return () => clearInterval(timer);
+  }, [isPending]);
 
   const onQuestionRef = React.useCallback(
-    (element: HTMLElement | null) => {
+    (element: HTMLTextAreaElement | null) => {
       focusTarget.element = element;
       if (element) {
         element.focus();
@@ -36,9 +57,8 @@ export function useInquiryPanel(): InquiryPanelViewModel {
   );
 
   const send = (): void => {
-    // The first question makes room for the conversation; later the author decides.
-    if (inquiry?.canSend && !hasTurns) {
-      setIsReferenceOpen(false);
+    if (inquiry?.canSend) {
+      setReferenceOpen(false);
     }
     void sendResultsPanelInquiry();
   };
@@ -51,41 +71,61 @@ export function useInquiryPanel(): InquiryPanelViewModel {
     classes: {
       root: styles.root,
       header: styles.header,
+      back: styles.back,
+      icon: styles.icon,
       title: styles.title,
-      conversation: styles.conversation,
-      waiting: styles.waiting,
-      question: styles.question,
+      body: styles.body,
+      log: styles.log,
+      mine: styles.mine,
       permission: styles.permission,
       permissionQuestion: styles.permissionQuestion,
       permissionActions: styles.permissionActions,
-      note: styles.note,
-      hint: styles.hint,
-      composer: styles.composer,
-      error: styles.error,
-      send: styles.send,
+      permissionAction: styles.permissionAction,
+      webNote: styles.webNote,
     },
     inquiry,
-    isReferenceOpen,
+    isReferenceOpen: !isPending && referenceOpen,
     isSourcesOpen: (turnId) => disclosures.sources[turnId] === true,
     isActivityOpen: (turnId) => disclosures.activity[turnId] === true,
+    isDetailOpen: (owner, index) => disclosures.details[`${owner}:${index}`] === true,
     selection: disclosures.selection,
+    now,
+    pendingStartedAt,
     onAllowWeb: () => {
+      if (inquiry?.canAllowWeb) {
+        setReferenceOpen(false);
+      }
       void allowResultsPanelInquiryWeb();
       keepFocus();
     },
     onBack: closeResultsPanelInquiry,
+    onCitationRef: (turnId, number, citationKey, element) => {
+      const citationId = `${turnId}:${citationKey}`;
+      const sourceId = `${turnId}:${number}`;
+      if (element) {
+        citationElements.byCitation[citationId] = element;
+        citationElements.bySource[sourceId] = { citationKey, element };
+      } else {
+        delete citationElements.byCitation[citationId];
+        if (citationElements.bySource[sourceId]?.citationKey === citationKey) {
+          delete citationElements.bySource[sourceId];
+        }
+      }
+    },
     onDeclineWeb: () => {
       declineResultsPanelInquiryWeb();
       keepFocus();
     },
     onDraftChange: editResultsPanelInquiry,
-    onOpenCitation: (turnId, number) => {
+    onModelChange: setResultsPanelInquiryModel,
+    onOpenCitation: (turnId, number, citationKey) => {
       setDisclosures((current) => ({
         ...current,
         sources: { ...current.sources, [turnId]: true },
         selection: {
           turnId,
           number,
+          citationKey,
           focus: (current.selection?.focus ?? 0) + 1,
         },
       }));
@@ -103,6 +143,18 @@ export function useInquiryPanel(): InquiryPanelViewModel {
       }
     },
     onQuestionRef,
+    onReturnToPassage: (turnId, number) => {
+      const sourceId = `${turnId}:${number}`;
+      const current = disclosures.selection;
+      const citationKey =
+        current?.turnId === turnId && current.number === number
+          ? current.citationKey
+          : citationElements.bySource[sourceId]?.citationKey;
+      if (!citationKey) {
+        return;
+      }
+      citationElements.byCitation[`${turnId}:${citationKey}`]?.focus();
+    },
     onSend: send,
     onToggleActivity: (turnId) => {
       setDisclosures((current) => ({
@@ -113,7 +165,19 @@ export function useInquiryPanel(): InquiryPanelViewModel {
         },
       }));
     },
-    onToggleReference: () => setIsReferenceOpen((isOpen) => !isOpen),
+    onToggleDetail: (owner, index) => {
+      const key = `${owner}:${index}`;
+      setDisclosures((current) => ({
+        ...current,
+        details: { ...current.details, [key]: current.details[key] !== true },
+      }));
+    },
+    onToggleReference: () => {
+      if (isPending) {
+        return;
+      }
+      setReferenceOpen((isOpen) => !isOpen);
+    },
     onToggleSources: (turnId) => {
       setDisclosures((current) => {
         const isOpen = current.sources[turnId] === true;

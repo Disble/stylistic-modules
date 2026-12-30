@@ -5,7 +5,6 @@ import type { InquiryTurnClasses } from "./InquiryTurn.types";
 export function useInquiryTurn(): InquiryTurnClasses {
   const styles = useInquiryTurnStyles();
   return {
-    exchange: styles.exchange,
     question: styles.question,
     allowed: styles.allowed,
   };

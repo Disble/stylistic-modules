@@ -35,10 +35,13 @@ describe("InquiryReference", () => {
     expect(html).toContain('data-testid="card-severity-indicator"');
     expect(html).toContain("Severidad alta");
     expect(html).not.toContain("<dt");
-    expect(html.indexOf("Original: ")).toBeGreaterThan(-1);
-    expect(html.indexOf("Original: ")).toBeLessThan(html.indexOf("azul"));
-    expect(html.indexOf("Propuesta: ")).toBeGreaterThan(-1);
-    expect(html.indexOf("Propuesta: ")).toBeLessThan(html.indexOf("celeste"));
+    expect(html).not.toContain("Original: ");
+    expect(html).not.toContain("Propuesta: ");
+    expect(html).not.toContain("srOnly");
+    expect(html.indexOf(">Original<")).toBeGreaterThan(-1);
+    expect(html.indexOf(">Original<")).toBeLessThan(html.indexOf(">azul<"));
+    expect(html.indexOf(">Propuesta<")).toBeGreaterThan(-1);
+    expect(html.indexOf(">Propuesta<")).toBeLessThan(html.indexOf(">celeste<"));
     expect(html).toContain("Es más preciso.");
   });
 
@@ -56,7 +59,8 @@ describe("InquiryReference", () => {
 
     expect(html).toContain("Azul");
     expect(html).not.toContain(">azul<");
-    expect(html).toContain("Propuesta: ");
+    expect(html).toContain(">Propuesta<");
+    expect(html).not.toContain("Propuesta: ");
     expect(html).toContain("Eliminar este texto");
   });
 
@@ -65,7 +69,8 @@ describe("InquiryReference", () => {
 
     expect(html).toContain("Comentario");
     expect(html).toContain("Es más preciso.");
-    expect(html).not.toContain("Propuesta");
+    expect(html).toContain(">Original<");
+    expect(html).not.toContain(">Propuesta<");
     expect(html).not.toContain("Eliminar este texto");
   });
 

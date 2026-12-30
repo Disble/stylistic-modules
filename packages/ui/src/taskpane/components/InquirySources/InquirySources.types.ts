@@ -5,14 +5,20 @@ import type { ClassSlots } from "../../ClassSlots";
 export type InquirySourcesClasses = ClassSlots<
   | "sources"
   | "toggle"
+  | "toggleIcon"
+  | "toggleIconClosed"
   | "sourceList"
   | "source"
   | "sourceSelected"
   | "sourceNumber"
   | "sourceMain"
   | "sourceTitle"
-  | "sourceMeta"
-  | "sourceOriginal"
+  | "sourceSmall"
+  | "sourceSmallSelected"
+  | "sourceExcerpt"
+  | "sourceButtonSubtle"
+  | "sourceActions"
+  | "sourceButton"
 >;
 
 /** Props of one turn's collapsed sources list. */
@@ -24,4 +30,5 @@ export type InquirySourcesProps = Readonly<{
   selectionFocus: number | undefined;
   onToggle: () => void;
   onOpenOriginal: (url: string) => void;
+  onReturnToPassage: (number: number) => void;
 }>;

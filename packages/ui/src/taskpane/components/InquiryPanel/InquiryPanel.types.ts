@@ -6,24 +6,24 @@ import type { ClassSlots } from "../../ClassSlots";
 type InquiryPanelClasses = ClassSlots<
   | "root"
   | "header"
+  | "back"
+  | "icon"
   | "title"
-  | "conversation"
-  | "waiting"
-  | "question"
+  | "body"
+  | "log"
+  | "mine"
   | "permission"
   | "permissionQuestion"
   | "permissionActions"
-  | "note"
-  | "hint"
-  | "composer"
-  | "error"
-  | "send"
+  | "permissionAction"
+  | "webNote"
 >;
 
 /** The source the author just opened from a citation. */
 export type InquiryPanelSelection = Readonly<{
   turnId: number;
   number: number;
+  citationKey: string;
   focus: number;
 }>;
 
@@ -31,8 +31,12 @@ export type InquiryPanelSelection = Readonly<{
 export type InquiryPanelDisclosures = Readonly<{
   sources: Readonly<Record<number, boolean>>;
   activity: Readonly<Record<number, boolean>>;
+  details: Readonly<Record<string, boolean>>;
   selection?: InquiryPanelSelection;
 }>;
+
+/** A turn whose steps or pending answer details are open. */
+type InquiryPanelStepOwner = number | "pending";
 
 /** What the inquiry panel shows and does. */
 export type InquiryPanelViewModel = Readonly<{
@@ -42,18 +46,30 @@ export type InquiryPanelViewModel = Readonly<{
   isReferenceOpen: boolean;
   isSourcesOpen: (turnId: number) => boolean;
   isActivityOpen: (turnId: number) => boolean;
+  isDetailOpen: (owner: InquiryPanelStepOwner, index: number) => boolean;
   selection: InquiryPanelSelection | undefined;
+  now: number;
+  pendingStartedAt: number;
   onAllowWeb: () => void;
   onBack: () => void;
+  onCitationRef: (
+    turnId: number,
+    number: number,
+    citationKey: string,
+    element: HTMLButtonElement | null
+  ) => void;
   onDeclineWeb: () => void;
   onDraftChange: (draft: string) => void;
-  onOpenCitation: (turnId: number, number: number) => void;
+  onModelChange: (model: string | undefined) => void;
+  onOpenCitation: (turnId: number, number: number, citationKey: string) => void;
   onOpenOriginal: (url: string) => void;
   onPanelKeyDown: (event: React.KeyboardEvent) => void;
-  onQuestionKeyDown: (event: React.KeyboardEvent) => void;
-  onQuestionRef: (element: HTMLElement | null) => void;
+  onQuestionKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  onQuestionRef: (element: HTMLTextAreaElement | null) => void;
+  onReturnToPassage: (turnId: number, number: number) => void;
   onSend: () => void;
   onToggleActivity: (turnId: number) => void;
+  onToggleDetail: (owner: InquiryPanelStepOwner, index: number) => void;
   onToggleReference: () => void;
   onToggleSources: (turnId: number) => void;
 }>;

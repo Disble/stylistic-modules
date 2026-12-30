@@ -72,7 +72,7 @@ export function App({
 
   if (isInquiryOpen) {
     return (
-      <main id="app-body">
+      <main id="app-body" style={{ padding: 0 }}>
         <InquiryPanel />
       </main>
     );

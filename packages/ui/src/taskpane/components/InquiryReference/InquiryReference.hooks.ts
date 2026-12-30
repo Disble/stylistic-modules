@@ -1,3 +1,4 @@
+import { mergeClasses } from "@fluentui/react-components";
 import type { InquiryCard } from "@stylistic/core";
 import {
   getCategoryAccent,
@@ -9,32 +10,35 @@ import { useInquiryReferenceStyles } from "./InquiryReference.styles";
 import type { InquiryReferenceClasses } from "./InquiryReference.types";
 
 /** Returns Griffel classes for the card reference, reusing the card's pill and severity styles. */
-export function useInquiryReference(
-  card: Readonly<InquiryCard>,
-  isOpen: boolean
-): InquiryReferenceClasses {
+export function useInquiryReference(card: Readonly<InquiryCard>): InquiryReferenceClasses {
   const cardStyles = useResultSuggestionCardStyles();
   const styles = useInquiryReferenceStyles();
   const accent = getCategoryAccent(card.category);
   return {
     root: styles.root,
     toggle: styles.toggle,
+    toggleIcon: styles.toggleIcon,
+    toggleIconClosed: styles.toggleIconClosed,
     title: styles.title,
     short: styles.short,
     detail: styles.detail,
-    lines: styles.lines,
+    group: styles.group,
+    fieldLabel: styles.fieldLabel,
     original: styles.original,
-    proposal: isOpen ? `${styles.proposal} ${styles.proposalOpen}` : styles.proposal,
+    proposal: styles.proposal,
     foldedLine: styles.foldedLine,
     justification: styles.justification,
     srOnly: styles.srOnly,
     badgeRow: cardStyles.badgeRow,
-    categoryPill:
-      `${cardStyles.categoryPillBase} ${resolveCategoryClass(cardStyles, accent)}`.trim(),
+    categoryPill: mergeClasses(
+      cardStyles.categoryPillBase,
+      resolveCategoryClass(cardStyles, accent),
+      styles.categoryPill
+    ),
     severityIndicator: cardStyles.severityIndicator,
     severityDot: card.severity
-      ? `${cardStyles.severityDotBase} ${resolveSeverityDotClass(cardStyles, card.severity)}`.trim()
+      ? mergeClasses(cardStyles.severityDotBase, resolveSeverityDotClass(cardStyles, card.severity))
       : "",
-    severityLabel: `${cardStyles.severityLabel} ${styles.severityLabel}`.trim(),
+    severityLabel: mergeClasses(cardStyles.severityLabel, styles.severityLabel),
   };
 }

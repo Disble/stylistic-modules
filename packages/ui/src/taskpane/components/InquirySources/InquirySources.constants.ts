@@ -5,4 +5,5 @@ export const INQUIRY_SOURCES_COPY = {
   web: "Página web",
   consulted: "Consultada",
   openOriginal: "Ver original",
+  returnToPassage: "Volver al pasaje",
 };

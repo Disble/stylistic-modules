@@ -1,12 +1,12 @@
 import * as React from "react";
-import { Button } from "@fluentui/react-components";
-import { ChevronDownRegular, ChevronUpRegular } from "@fluentui/react-icons";
+import { mergeClasses } from "@fluentui/react-components";
+import { ChevronUpRegular } from "@fluentui/react-icons";
 import { INQUIRY_SOURCES_COPY } from "./InquirySources.constants";
 import { focusOnMount, sourceKind, sourcesLabel } from "./InquirySources.helpers";
 import { useInquirySources } from "./InquirySources.hooks";
 import type { InquirySourcesProps } from "./InquirySources.types";
 
-/** Renders the collapsed sources of one turn with their details and original links. */
+/** Renders the collapsed sources of one turn with their details, excerpt and actions. */
 export function InquirySources({
   turnId,
   sources,
@@ -15,33 +15,43 @@ export function InquirySources({
   selectionFocus,
   onToggle,
   onOpenOriginal,
+  onReturnToPassage,
 }: InquirySourcesProps): React.JSX.Element {
   const classes = useInquirySources();
-  const Chevron = isOpen ? ChevronUpRegular : ChevronDownRegular;
+  const iconClass = isOpen
+    ? classes.toggleIcon
+    : mergeClasses(classes.toggleIcon, classes.toggleIconClosed);
 
   return (
     <section className={classes.sources}>
-      <Button
-        appearance="transparent"
+      <button
         aria-expanded={isOpen}
         className={classes.toggle}
         data-testid="inquiry-sources-toggle"
-        icon={<Chevron aria-hidden="true" />}
-        iconPosition="after"
         onClick={onToggle}
         type="button"
       >
         {sourcesLabel(sources.length)}
-      </Button>
+        <ChevronUpRegular aria-hidden="true" className={iconClass} />
+      </button>
       {isOpen ? (
         <ol className={classes.sourceList} data-testid="inquiry-sources-list">
           {sources.map((source) => {
             const isSelected = selected === source.number;
             const selectionKey = isSelected ? `${source.number}-${selectionFocus ?? 0}` : "";
+            const smallClass = isSelected
+              ? mergeClasses(classes.sourceSmall, classes.sourceSmallSelected)
+              : classes.sourceSmall;
+            const kind = sourceKind(source.kind);
+            const meta = source.consultedAt
+              ? `${kind} · ${INQUIRY_SOURCES_COPY.consulted} ${source.consultedAt}`
+              : kind;
             return (
               <li
                 aria-current={isSelected ? "true" : undefined}
-                className={isSelected ? classes.sourceSelected : classes.source}
+                className={
+                  isSelected ? mergeClasses(classes.source, classes.sourceSelected) : classes.source
+                }
                 data-testid="inquiry-source"
                 id={`inquiry-source-${turnId}-${source.number}`}
                 key={selectionKey || `${source.number}`}
@@ -53,21 +63,30 @@ export function InquirySources({
                   <p className={classes.sourceTitle} data-testid="inquiry-source-title">
                     {source.title}
                   </p>
-                  <p className={classes.sourceMeta}>{sourceKind(source.kind)}</p>
-                  {source.consultedAt ? (
-                    <p className={classes.sourceMeta}>
-                      {INQUIRY_SOURCES_COPY.consulted}: {source.consultedAt}
+                  <p className={smallClass}>{meta}</p>
+                  {source.excerpt ? (
+                    <p className={classes.sourceExcerpt} data-testid="inquiry-source-excerpt">
+                      {source.excerpt}
                     </p>
                   ) : null}
-                  <Button
-                    appearance="subtle"
-                    className={classes.sourceOriginal}
-                    data-testid="inquiry-source-original"
-                    onClick={() => onOpenOriginal(source.url)}
-                    type="button"
-                  >
-                    {INQUIRY_SOURCES_COPY.openOriginal}
-                  </Button>
+                  <div className={classes.sourceActions}>
+                    <button
+                      className={classes.sourceButton}
+                      data-testid="inquiry-source-return"
+                      onClick={() => onReturnToPassage(source.number)}
+                      type="button"
+                    >
+                      {INQUIRY_SOURCES_COPY.returnToPassage}
+                    </button>
+                    <button
+                      className={mergeClasses(classes.sourceButton, classes.sourceButtonSubtle)}
+                      data-testid="inquiry-source-original"
+                      onClick={() => onOpenOriginal(source.url)}
+                      type="button"
+                    >
+                      {INQUIRY_SOURCES_COPY.openOriginal}
+                    </button>
+                  </div>
                 </div>
               </li>
             );

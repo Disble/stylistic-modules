@@ -7,13 +7,19 @@ export function useInquirySources(): InquirySourcesClasses {
   return {
     sources: styles.sources,
     toggle: styles.toggle,
+    toggleIcon: styles.toggleIcon,
+    toggleIconClosed: styles.toggleIconClosed,
     sourceList: styles.sourceList,
     source: styles.source,
-    sourceSelected: `${styles.source} ${styles.sourceSelected}`,
+    sourceSelected: styles.sourceSelected,
     sourceNumber: styles.sourceNumber,
     sourceMain: styles.sourceMain,
     sourceTitle: styles.sourceTitle,
-    sourceMeta: styles.sourceMeta,
-    sourceOriginal: styles.sourceOriginal,
+    sourceSmall: styles.sourceSmall,
+    sourceSmallSelected: styles.sourceSmallSelected,
+    sourceExcerpt: styles.sourceExcerpt,
+    sourceActions: styles.sourceActions,
+    sourceButton: styles.sourceButton,
+    sourceButtonSubtle: styles.sourceButtonSubtle,
   };
 }

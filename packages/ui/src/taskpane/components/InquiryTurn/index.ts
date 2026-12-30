@@ -1,2 +1,2 @@
 export { InquiryTurn } from "./InquiryTurn";
-export { revealOnMount } from "./InquiryTurn.helpers";
+export { revealQuestion } from "./InquiryTurn.helpers";

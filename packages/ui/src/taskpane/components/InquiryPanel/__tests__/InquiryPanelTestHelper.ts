@@ -8,11 +8,11 @@ import {
   type AnyElement,
 } from "../../../__tests__/ElementTreeTestHelper";
 import { flushPromises, renderHook } from "../../../__tests__/HookRuntimeTestHelper";
-import { makeSuggestion } from "../../../__tests__/TaskpaneTestHelper";
 import { openResultsPanelInquiry, restoreResultsPanel } from "../../../ResultsPanelStore";
 import type { ResultsPanelDeps } from "../../../SuggestionCardRenderer";
 import { InquiryActivity } from "../../InquiryActivity";
 import { InquiryAnswer } from "../../InquiryAnswer";
+import { InquiryComposer } from "../../InquiryComposer";
 import { InquirySources } from "../../InquirySources";
 import { InquiryTurn } from "../../InquiryTurn";
 import { InquiryReference } from "../../InquiryReference";
@@ -58,20 +58,41 @@ export function textOf(value: unknown): string {
   return "";
 }
 
+/** Creates a promise with externally controlled resolution. */
+export function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 /** Shows a review with one pending card and opens its inquiry over the given transport. */
 export async function open(
   inquire: AskInquiry,
   canInquire: () => Promise<boolean> = () => Promise.resolve(true),
-  openExternal?: (url: string) => void
+  openExternal?: (url: string) => void,
+  extra: Record<string, unknown> = {}
 ): Promise<void> {
-  const inquiries = { canInquire, inquire, ...(openExternal ? { openExternal } : {}) };
+  const inquiries = { canInquire, inquire, ...(openExternal ? { openExternal } : {}), ...extra };
   restoreResultsPanel(
     [
       {
         analysisId: "analysis-1",
         recordedAt: "2026-12-09T10:00:00.000Z",
         isSelection: false,
-        suggestion: makeSuggestion({ id: "a" }),
+        suggestion: {
+          id: "a",
+          context: "Contexto con texto original.",
+          anchor: "texto original",
+          suggestedText: "texto sugerido",
+          justification: "Mas claro",
+          category: "Claridad",
+          severity: "medium",
+          type: "track-change",
+        },
         review: { kind: "pending" },
       },
     ],
@@ -107,6 +128,11 @@ function expandComponent(value: unknown): unknown {
       InquirySources(value.props as React.ComponentProps<typeof InquirySources>)
     );
   }
+  if (value.type === InquiryComposer) {
+    return expandComponent(
+      InquiryComposer(value.props as React.ComponentProps<typeof InquiryComposer>)
+    );
+  }
   const { children } = value.props;
   if (children === undefined) {
     return value;
@@ -114,12 +140,17 @@ function expandComponent(value: unknown): unknown {
   return React.cloneElement(value, { ...value.props, children: expandComponent(children) });
 }
 
+/** Unmounts the previous rendered panel so its effects stop before a new render. */
+let unmountPrevious: (() => void) | undefined;
+
 /** Renders the panel as the store is now, with its conversation components expanded. */
 export function render() {
-  const rendered = renderHook(() => InquiryPanel() as AnyElement).result;
+  unmountPrevious?.();
+  const rendered = renderHook(() => InquiryPanel() as AnyElement);
+  unmountPrevious = rendered.unmount;
   return {
     get current(): AnyElement {
-      return expandComponent(rendered.current) as AnyElement;
+      return expandComponent(rendered.result.current) as AnyElement;
     },
   };
 }
@@ -132,7 +163,9 @@ export function referenceOf(tree: AnyElement): AnyElement {
 
 /** Writes a question in the panel. */
 export function write(question: string): void {
-  getByTestId(render().current, "inquiry-question").props.onChange({}, { value: question });
+  getByTestId(render().current, "inquiry-question").props.onChange({
+    target: { value: question },
+  });
 }
 
 /** Presses a key in the question field and says whether the browser's own action was stopped. */

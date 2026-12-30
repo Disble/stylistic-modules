@@ -1,10 +1,12 @@
 import * as React from "react";
-import { Button, Caption1, Field, Spinner, Textarea } from "@fluentui/react-components";
-import { ArrowLeftRegular } from "@fluentui/react-icons";
+import { ArrowLeftRegular, GlobeRegular } from "@fluentui/react-icons";
+import { InquiryActivity } from "../InquiryActivity";
+import { useInquiryAnswer } from "../InquiryAnswer/InquiryAnswer.hooks";
+import { InquiryComposer } from "../InquiryComposer";
 import { InquiryReference } from "../InquiryReference";
-import { InquiryTurn, revealOnMount } from "../InquiryTurn";
+import { InquiryTurn, revealQuestion } from "../InquiryTurn";
 import { INQUIRY_PANEL_COPY, INQUIRY_QUESTION_MAX_LENGTH } from "./InquiryPanel.constants";
-import { selectedSourceNumber } from "./InquiryPanel.helpers";
+import { selectedCitationKey, selectedSourceNumber } from "./InquiryPanel.helpers";
 import { useInquiryPanel } from "./InquiryPanel.hooks";
 
 /**
@@ -14,11 +16,40 @@ import { useInquiryPanel } from "./InquiryPanel.hooks";
  */
 export function InquiryPanel(): React.JSX.Element | null {
   const view = useInquiryPanel();
+  const answerClasses = useInquiryAnswer();
   const { classes, inquiry, selection } = view;
 
   if (!inquiry) {
     return null;
   }
+
+  const sent = { card: inquiry.card, surrounding: inquiry.surrounding };
+  const permission = inquiry.canAllowWeb ? (
+    <div className={classes.permission} data-testid="inquiry-web-prompt">
+      <p className={classes.permissionQuestion}>{INQUIRY_PANEL_COPY.webQuestion}</p>
+      <div className={classes.permissionActions}>
+        <button
+          className={classes.permissionAction}
+          data-testid="inquiry-allow-web"
+          onClick={view.onAllowWeb}
+          type="button"
+        >
+          <GlobeRegular aria-hidden="true" className={classes.icon} />
+          {INQUIRY_PANEL_COPY.webAllow}
+        </button>
+        <button
+          className={classes.permissionAction}
+          data-testid="inquiry-decline-web"
+          onClick={view.onDeclineWeb}
+          type="button"
+        >
+          {INQUIRY_PANEL_COPY.webDecline}
+        </button>
+      </div>
+      <p className={classes.webNote}>{INQUIRY_PANEL_COPY.webNote}</p>
+    </div>
+  ) : undefined;
+  const questionValue = inquiry.pending && !inquiry.pendingWeb ? "" : inquiry.draft;
 
   return (
     <section
@@ -28,13 +59,14 @@ export function InquiryPanel(): React.JSX.Element | null {
       onKeyDown={view.onPanelKeyDown}
     >
       <header className={classes.header}>
-        <Button
-          appearance="subtle"
+        <button
           aria-label={INQUIRY_PANEL_COPY.back}
-          icon={<ArrowLeftRegular aria-hidden="true" />}
+          className={classes.back}
           onClick={view.onBack}
           type="button"
-        />
+        >
+          <ArrowLeftRegular aria-hidden="true" className={classes.icon} />
+        </button>
         <h1 className={classes.title}>{INQUIRY_PANEL_COPY.title}</h1>
       </header>
 
@@ -46,86 +78,91 @@ export function InquiryPanel(): React.JSX.Element | null {
 
       <div
         aria-label={INQUIRY_PANEL_COPY.conversation}
-        className={classes.conversation}
+        className={classes.body}
         role="log"
         tabIndex={0}
       >
-        {inquiry.turns.length === 0 && !inquiry.pending ? (
-          <p className={classes.hint}>{INQUIRY_PANEL_COPY.empty}</p>
-        ) : null}
-        {inquiry.turns.map((turn) => (
-          <InquiryTurn
-            key={turn.id}
-            turn={turn}
-            isSourcesOpen={view.isSourcesOpen(turn.id)}
-            isActivityOpen={view.isActivityOpen(turn.id)}
-            selectedSource={selectedSourceNumber(selection, turn.id)}
-            selectionFocus={selection?.focus}
-            onOpenCitation={(number) => view.onOpenCitation(turn.id, number)}
-            onOpenOriginal={view.onOpenOriginal}
-            onToggleActivity={() => view.onToggleActivity(turn.id)}
-            onToggleSources={() => view.onToggleSources(turn.id)}
-          />
-        ))}
-        {inquiry.canAllowWeb ? (
-          <div className={classes.permission} data-testid="inquiry-web-prompt">
-            <p className={classes.permissionQuestion}>{INQUIRY_PANEL_COPY.webQuestion}</p>
-            <div className={classes.permissionActions}>
-              <Button
-                data-testid="inquiry-allow-web"
-                onClick={view.onAllowWeb}
-                type="button"
-              >
-                {INQUIRY_PANEL_COPY.webAllow}
-              </Button>
-              <Button data-testid="inquiry-decline-web" onClick={view.onDeclineWeb} type="button">
-                {INQUIRY_PANEL_COPY.webDecline}
-              </Button>
+        <div className={classes.log}>
+          {inquiry.turns.map((turn, index) => (
+            <InquiryTurn
+              isActivityOpen={view.isActivityOpen(turn.id)}
+              isDetailOpen={(stepIndex) => view.isDetailOpen(turn.id, stepIndex)}
+              isSourcesOpen={view.isSourcesOpen(turn.id)}
+              key={turn.id}
+              onCitationRef={(number, citationKey, element) =>
+                view.onCitationRef(turn.id, number, citationKey, element)
+              }
+              onOpenCitation={(number, citationKey) =>
+                view.onOpenCitation(turn.id, number, citationKey)
+              }
+              onOpenOriginal={view.onOpenOriginal}
+              onReturnToPassage={(number) => view.onReturnToPassage(turn.id, number)}
+              onToggleActivity={() => view.onToggleActivity(turn.id)}
+              onToggleDetail={(stepIndex) => view.onToggleDetail(turn.id, stepIndex)}
+              onToggleSources={() => view.onToggleSources(turn.id)}
+              permission={index === inquiry.turns.length - 1 ? permission : undefined}
+              selectedCitationKey={selectedCitationKey(selection, turn.id)}
+              selectedSource={selectedSourceNumber(selection, turn.id)}
+              selectionFocus={selection?.focus}
+              sent={sent}
+              turn={turn}
+            />
+          ))}
+          {inquiry.pending && !inquiry.pendingWeb ? (
+            <p className={classes.mine} data-testid="inquiry-asked" ref={revealQuestion}>
+              {inquiry.draft.trim()}
+            </p>
+          ) : null}
+          {inquiry.pending ? (
+            <div className={answerClasses.answer} data-testid="inquiry-pending-answer">
+              <div className={answerClasses.answerHead}>
+                <span className={answerClasses.avatar} aria-hidden="true">
+                  <svg
+                    aria-hidden="true"
+                    fill="none"
+                    height="15"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    viewBox="0 0 24 24"
+                    width="15"
+                  >
+                    <path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" />
+                  </svg>
+                </span>
+                <InquiryActivity
+                  isOpen={false}
+                  onToggle={() => undefined}
+                  onToggleDetail={(stepIndex) => view.onToggleDetail("pending", stepIndex)}
+                  openDetail={(stepIndex) => view.isDetailOpen("pending", stepIndex)}
+                  pending={{
+                    now: view.now,
+                    startedAt: view.pendingStartedAt,
+                    stepsAt: inquiry.pendingStepsAt,
+                  }}
+                  sent={sent}
+                  steps={inquiry.pendingSteps}
+                  summary=""
+                />
+              </div>
             </div>
-            <Caption1 className={classes.note}>{INQUIRY_PANEL_COPY.webNote}</Caption1>
-          </div>
-        ) : null}
-        {inquiry.pending ? (
-          <div className={classes.waiting} data-testid="inquiry-waiting" ref={revealOnMount}>
-            {!inquiry.pendingWeb ? (
-              <p className={classes.question} data-testid="inquiry-asked">
-                {inquiry.draft.trim()}
-              </p>
-            ) : null}
-            <Spinner label={INQUIRY_PANEL_COPY.waiting} labelPosition="after" size="extra-tiny" />
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
 
-      <div className={classes.composer}>
-        {inquiry.error ? (
-          <Caption1 className={classes.error} data-testid="inquiry-error" role="alert">
-            {inquiry.error}
-          </Caption1>
-        ) : null}
-        <Field label={INQUIRY_PANEL_COPY.question}>
-          <Textarea
-            data-testid="inquiry-question"
-            maxLength={INQUIRY_QUESTION_MAX_LENGTH}
-            onChange={(_event, data) => view.onDraftChange(data.value)}
-            onKeyDown={view.onQuestionKeyDown}
-            // Read-only instead of disabled, so the keyboard stays in the panel while the hub answers.
-            readOnly={inquiry.pending}
-            ref={view.onQuestionRef}
-            value={inquiry.pending && !inquiry.pendingWeb ? "" : inquiry.draft}
-          />
-        </Field>
-        <Button
-          appearance="primary"
-          className={classes.send}
-          data-testid="inquiry-send"
-          disabledFocusable={!inquiry.canSend}
-          onClick={view.onSend}
-          type="button"
-        >
-          {INQUIRY_PANEL_COPY.send}
-        </Button>
-      </div>
+      <InquiryComposer
+        canSend={inquiry.canSend}
+        error={inquiry.error}
+        maxLength={INQUIRY_QUESTION_MAX_LENGTH}
+        models={inquiry.models}
+        onDraftChange={view.onDraftChange}
+        onModelChange={view.onModelChange}
+        onQuestionKeyDown={view.onQuestionKeyDown}
+        onQuestionRef={view.onQuestionRef}
+        onSend={view.onSend}
+        readOnly={inquiry.pending}
+        selectedModel={inquiry.selectedModel}
+        value={questionValue}
+      />
     </section>
   );
 }

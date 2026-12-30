@@ -205,12 +205,14 @@ describe("App surfaces", () => {
     expect(ofType(tree, HeroEmptyState)).toHaveLength(0);
   });
 
-  it("shows the open inquiry alone, in the whole pane", () => {
+  it("shows the open inquiry alone, in the whole pane without the app's padding", () => {
     setSurfaces({ isInquiryOpen: true });
 
     const tree = render(makeProps({ hostSections: React.createElement("host-section") }));
 
     expect(ofType(tree, InquiryPanel)).toHaveLength(1);
+    const [main] = findElements(tree, (element) => element.props.id === "app-body");
+    expect(main.props.style).toMatchObject({ padding: 0 });
     for (const hidden of [
       ResultsPanel,
       AnalyzeSection,
