@@ -1,13 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InquiryReply, InquiryRequest } from '@stylistic/hub-client'
 import type { Flow, FlowState } from '../../flow/flow.types'
 import type { AppContext } from '../app/app.types'
 import type { Item } from '../../domain/item/item.types'
 import { createLocalPreferences } from '../../domain/preferences/preferences'
 import { mountApp } from '../app/app'
-import { InquirySession } from '@stylistic/core'
 import type { InquiryDocument } from '@stylistic/core'
-import { chooseInquiryModel, createInquiryState, detectInquiries } from './inquiryActions'
+import { createInquiryState, detectInquiries, openInquiry, stopAllInquiries } from './inquiryActions'
 import { entryOf } from './inquiryActions.helpers'
 
 /** Builds a synthetic card marked in the document. */
@@ -216,32 +215,138 @@ describe('the model and progress of a card', () => {
     })
   })
 
+  it('keeps the conversation when the review is refreshed with identical cards as new objects', function () {
+    return mount().then(function (h) {
+      h.push(review(item('a', 'The a ship.', 'a')))
+      open(h, 'a')
+      const pending = ask(h, 'Why?')
+      return pending.answer({ threadId: 't1', answer: 'Because.' }).then(function () {
+        expect(one(h, '.answer .cited').textContent).toContain('Because.')
+
+        h.push(review(item('a', 'The a ship.', 'a')))
+        expect(one(h, '.answer .cited').textContent).toContain('Because.')
+
+        ;(one<HTMLButtonElement>(h, '.inquiry-head .btn')).click()
+        open(h, 'a')
+        expect(one(h, '.answer .cited').textContent).toContain('Because.')
+      })
+    })
+  })
+
+  it('sends nothing and polls nothing when permission is revoked while the document is read, and keeps the draft', async function () {
+    vi.useFakeTimers()
+    try {
+      let allowed = true
+      let finishRead: (document: InquiryDocument) => void = function () {}
+      const documentRead = new Promise<InquiryDocument>(function (resolve) { finishRead = resolve })
+      const asked: InquiryRequest[] = []
+      const progress = vi.fn(function () { return Promise.resolve([]) })
+      const ctx = {
+        root: document.createElement('div'),
+        inquiry: { ...createInquiryState(), available: true, progress: true },
+        render: function () {},
+        env: {
+          inquiries: {
+            canInquire: function () { return Promise.resolve(allowed) },
+            inquiryAvailability: function () {
+              return Promise.resolve(allowed ? { available: true, progress: true } : { available: false, progress: false })
+            },
+            inquire: function (request: InquiryRequest) {
+              asked.push(request)
+              return Promise.resolve({ threadId: 't', answer: 'Sí.' })
+            },
+            inquiryProgress: progress,
+            readInquiry: function () { return documentRead }
+          }
+        }
+      } as unknown as AppContext
+      const entry = entryOf(ctx, item('a', 'The a ship.', 'a'), function () {})
+      document.body.appendChild(entry.panel.node)
+      entry.panel.shown()
+      const box = entry.panel.node.querySelector('textarea') as HTMLTextAreaElement
+      box.value = 'Why?'
+      box.dispatchEvent(new Event('input'))
+      ;(entry.panel.node.querySelector('.inquiry-composer .btn-primary') as HTMLButtonElement).click()
+      expect(entry.session.pending).toBe(true)
+
+      allowed = false
+      detectInquiries(ctx)
+      await Promise.resolve()
+      finishRead({ paragraphs: ['The a ship.'], place: { paragraph: 0, from: 4, to: 5 } })
+      await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(600)
+
+      expect(asked).toEqual([])
+      expect(progress).not.toHaveBeenCalled()
+      expect(entry.session.pending).toBe(false)
+      expect(entry.session.draft).toBe('Why?')
+      expect(box.value).toBe('Why?')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaves no running-time timer after stopAllInquiries tears the pane down', async function () {
+    vi.useFakeTimers()
+    try {
+      const ctx = {
+        root: document.createElement('div'),
+        s: { current: { items: [item('a', 'The a ship.', 'a')] } },
+        inquiry: { ...createInquiryState(), available: true, progress: true },
+        render: function () {},
+        env: {
+          inquiries: {
+            canInquire: function () { return Promise.resolve(true) },
+            inquire: function () { return new Promise<InquiryReply>(function () {}) },
+            inquiryProgress: function () { return Promise.resolve([]) }
+          }
+        }
+      } as unknown as AppContext
+      openInquiry(ctx, 'a')
+      const panel = ctx.inquiry.open!.panel.node
+      document.body.appendChild(panel)
+      ctx.inquiry.open!.panel.shown()
+      const box = panel.querySelector('textarea') as HTMLTextAreaElement
+      box.value = 'Why?'
+      box.dispatchEvent(new Event('input'))
+      ;(panel.querySelector('.inquiry-composer .btn-primary') as HTMLButtonElement).click()
+      await vi.advanceTimersByTimeAsync(600)
+      expect(vi.getTimerCount()).toBeGreaterThan(0)
+
+      stopAllInquiries()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      stopAllInquiries()
+      vi.useRealTimers()
+    }
+  })
+
   it('chooses a model for one card only and sends it with its next question', function () {
     const asked: InquiryRequest[] = []
-    const session = new InquirySession(
-      item('a', 'The a ship.', 'a').suggestion,
-      { before: '', after: '' },
-      function (request) {
-        asked.push(request)
-        return Promise.resolve({ threadId: 't', answer: 'Sí.' })
-      },
-      undefined,
-      { models: models, defaultModel: 'b/two' }
-    )
-    const entry = {
-      suggestion: session.card,
-      session: session,
-      panel: { node: document.createElement('div'), shown: function () {} }
-    }
     const ctx = {
-      inquiry: { ...createInquiryState(), entries: [entry], open: entry }
+      root: document.createElement('div'),
+      inquiry: { ...createInquiryState(), available: true, progress: true, models: models, defaultModel: 'b/two' },
+      render: function () {},
+      env: {
+        inquiries: {
+          canInquire: function () { return Promise.resolve(true) },
+          inquire: function (request: InquiryRequest) {
+            asked.push(request)
+            return Promise.resolve({ threadId: 't', answer: 'Sí.' })
+          },
+          inquiryProgress: function () { return Promise.resolve([]) }
+        }
+      }
     } as unknown as AppContext
+    const entry = entryOf(ctx, item('a', 'The a ship.', 'a'), function () {})
+    const select = entry.panel.node.querySelector('select') as HTMLSelectElement
 
-    chooseInquiryModel(ctx, 'a', 'a/one')
+    select.value = 'a/one'
+    select.dispatchEvent(new Event('change'))
 
-    expect(session.selectedModel).toBe('a/one')
-    session.edit('Why?')
-    return session.send()!.then(function () {
+    expect(entry.session.selectedModel).toBe('a/one')
+    entry.session.edit('Why?')
+    return entry.session.send()!.then(function () {
       expect((asked[0] as { model?: string }).model).toBe('a/one')
     })
   })

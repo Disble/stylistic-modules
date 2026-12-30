@@ -87,14 +87,15 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
     }
   }
 
-  function ask(): void {
-    const sent = session.send()
-    if (!sent) return
+  function allowed(): boolean {
+    return !options.canAsk || options.canAsk()
+  }
+
+  function followSend(sent: Promise<void>): void {
     reference.collapse()
     draw()
     options.onLayout()
     conversation.showLatest()
-    // The button has just been disabled: the focus would be lost with it.
     box.focus()
     void sent.then(function () {
       const follow = conversation.isAtEnd()
@@ -103,21 +104,20 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
     })
   }
 
+  function ask(): void {
+    const sent = session.send(options.canAsk)
+    if (!sent) return
+    // The button has just been disabled: the focus would be lost with it.
+    followSend(sent)
+  }
+
   /** Repeats the last question with web permission; the draft stays untouched in the box. */
   function allowWeb(): void {
+    if (!allowed()) return
     const sent = session.allowWeb()
     if (!sent) return
-    reference.collapse()
-    draw()
-    options.onLayout()
-    conversation.showLatest()
     // The prompt button has just been removed: the focus goes to the box.
-    box.focus()
-    void sent.then(function () {
-      const follow = conversation.isAtEnd()
-      draw()
-      if (follow) conversation.showLatest()
-    })
+    followSend(sent)
   }
 
   /** Hides the web prompt without sending anything and keeps the focus in the panel. */
@@ -148,7 +148,7 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
   node.appendChild(conversation.node)
   node.appendChild(composer)
   draw()
-  session.subscribe(function () { draw() })
+  const stopListening = session.subscribe(function () { draw() })
 
   return {
     node: node,
@@ -156,6 +156,10 @@ export function createInquiryPanel(options: InquiryPanelOptions): InquiryPanel {
       draw()
       conversation.showLatest()
       box.focus()
+    },
+    destroy: function () {
+      stopListening()
+      conversation.destroy()
     }
   }
 }

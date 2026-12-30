@@ -714,6 +714,21 @@ describe('remembering what each hub announced', () => {
     expect(JSON.parse(older.seen[1]?.body as string)).toStrictEqual(stripped)
   })
 
+  it('keeps only the announcement of the last hub and token asked, so an older pair is forgotten', async () => {
+    const first = client('https://hub-last-a/api/v1', 'tok-last-a', () => reply(200, {
+      available: true, progress: true, models: [{ id: 'a/one', name: 'Uno' }]
+    }))
+    await first.hub.inquiryAvailability!()
+    const second = client('https://hub-last-b/api/v1', 'tok-last-b', () => reply(200, {
+      available: true, progress: true, models: [{ id: 'b/two', name: 'Dos' }]
+    }))
+    await second.hub.inquiryAvailability!()
+
+    const forgotten = client('https://hub-last-a/api/v1', 'tok-last-a', () => reply(200, { threadId: 't1', answer: 'A' }))
+    await forgotten.hub.inquire(followUp)
+    expect(JSON.parse(forgotten.seen[0]?.body as string)).toStrictEqual(stripped)
+  })
+
   it('forgets the previous announcement when the same hub and token stops offering them', async () => {
     const url = 'https://hub-forget/api/v1'
     let announced: { available: boolean; progress?: boolean; models?: { id: string; name: string }[] } = { available: true, progress: true, models: [{ id: 'a/one', name: 'Uno' }] }

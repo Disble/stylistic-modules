@@ -90,6 +90,30 @@ describe('citations in a group', () => {
     })
   })
 
+  it('marks no empty passage when the paragraph starts with the citation group, only the citation and its source', function () {
+    const h = mount([{
+      threadId: 't1',
+      answer: '[1][2]',
+      sources: [
+        { number: 1, title: 'Alpha', url: 'https://example.org/a', kind: 'specialist' },
+        { number: 2, title: 'Beta', url: 'https://example.org/b', kind: 'web' }
+      ],
+      steps: []
+    }])
+    return h.ask('Why?').then(function () {
+      const cites = h.root.querySelectorAll<HTMLButtonElement>('.inquiry-cite')
+      expect(cites.length).toBe(2)
+      cites[1]?.click()
+      expect(cites[1]?.getAttribute('aria-current')).toBe('true')
+      expect(cites[0]?.hasAttribute('aria-current')).toBe(false)
+      expect(h.root.querySelectorAll('.claim').length).toBe(0)
+      expect(h.root.querySelectorAll('.claim.selected').length).toBe(0)
+      const sources = h.root.querySelectorAll('.inquiry-source')
+      expect((sources[1] as HTMLElement).className).toContain('selected')
+      expect((sources[0] as HTMLElement).className).not.toContain('selected')
+    })
+  })
+
   it('keeps only one citation, passage and source marked across the whole conversation', function () {
     const h = mount([
       {

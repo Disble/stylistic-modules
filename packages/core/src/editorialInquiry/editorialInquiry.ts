@@ -15,3 +15,13 @@ export function captureEditorialInquiry(
   if (replacement !== undefined) card.suggestedText = replacement
   return { question, card, surrounding: { before: surrounding.before, after: surrounding.after } }
 }
+
+/** Whether both cards carry the same text, as the shared panel compares them before keeping a conversation. */
+export function sameInquiryCard(card: InquiryCard, candidate: InquiryCard): boolean {
+  return (
+    card.context === candidate.context &&
+    (card.original ?? card.anchor) === (candidate.original ?? candidate.anchor) &&
+    card.suggestedText === candidate.suggestedText &&
+    card.justification === candidate.justification
+  )
+}

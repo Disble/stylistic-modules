@@ -268,6 +268,30 @@ describe('reading the document around the card', () => {
     })
   })
 
+  it('caps the old excerpt to the same 2,000 per side with the same safe cut when the document cannot be read', () => {
+    const longCard = { ...card, context: new Array(2501).join('a') + 'blue' + new Array(2501).join('b') }
+    expect(inquiryExcerpt(longCard)).toStrictEqual({
+      before: new Array(2001).join('a'),
+      after: new Array(2001).join('b')
+    })
+    const ask = vi.fn().mockResolvedValue(reply)
+    const reader = vi.fn().mockRejectedValue(new Error('word closed'))
+    const session = new InquirySession(
+      card,
+      { before: new Array(2501).join('a'), after: new Array(2501).join('b') },
+      ask,
+      reader
+    )
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      const sent = ask.mock.calls[0]?.[0] as { surrounding: { before: string; after: string } }
+      expect(sent.surrounding).toStrictEqual({
+        before: new Array(2001).join('a'),
+        after: new Array(2001).join('b')
+      })
+    })
+  })
+
   it('keeps the read surrounding for a retry after a failed first question', () => {
     const ask = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(reply)
     const reader = vi.fn(() => ({ paragraphs: ['Anterior.', '', 'The blue boat.', '', 'Siguiente.'], place: { paragraph: 2, from: 4, to: 8 } }))

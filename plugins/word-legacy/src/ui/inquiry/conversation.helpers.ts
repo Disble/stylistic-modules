@@ -250,7 +250,7 @@ function appendAnswer(
   answer: HTMLElement,
   turn: InquiryTurn,
   citations: { [number: string]: HTMLButtonElement[] },
-  onCitation: (claim: HTMLElement, button: HTMLButtonElement, number: number) => void
+  onCitation: (claim: HTMLElement | undefined, button: HTMLButtonElement, number: number) => void
 ): void {
   const parts = splitCitations(turn.answer, turn.sources)
   let paragraph = el('p', 'cited')
@@ -265,6 +265,10 @@ function appendAnswer(
       paragraph.appendChild(claim)
     }
     return claim
+  }
+
+  function claimHasText(node: HTMLElement): boolean {
+    return (node.textContent || '').replace(/\s+/g, '') !== ''
   }
 
   function endGroup(): void {
@@ -302,16 +306,28 @@ function appendAnswer(
         if (s < segments.length - 1) endParagraph()
       }
     } else {
-      let target: HTMLElement
+      let target: HTMLElement | undefined
       let keep: HTMLElement
-      if (groupClaim && groupKeep) {
+      if (groupKeep) {
         target = groupClaim
         keep = groupKeep
       } else {
-        target = ensureClaim()
-        keep = prepareCitation(target)
-        groupClaim = target
-        groupKeep = keep
+        const passage = claim && claimHasText(claim) ? claim : undefined
+        if (claim && !passage) {
+          if (claim.parentNode) claim.parentNode.removeChild(claim)
+          claim = undefined
+        }
+        if (passage) {
+          target = passage
+          keep = prepareCitation(passage)
+          groupClaim = passage
+          groupKeep = keep
+        } else {
+          keep = el('span', 'keep')
+          paragraph.appendChild(keep)
+          groupClaim = undefined
+          groupKeep = keep
+        }
       }
       const number = part.number
       const button = createCitationButton(number, part.source, function (clicked) {
@@ -336,7 +352,7 @@ interface SourcesSelection {
 
 /** Keeps one citation, its passage and its source marked across the whole conversation. */
 export interface CitationChoice {
-  choose: (claim: HTMLElement, button: HTMLButtonElement, number: number, sources: SourcesSelection | undefined) => void
+  choose: (claim: HTMLElement | undefined, button: HTMLButtonElement, number: number, sources: SourcesSelection | undefined) => void
 }
 
 /** Creates the shared citation selection of one conversation. */
@@ -351,7 +367,7 @@ export function createCitationChoice(): CitationChoice {
       if (clearSource) clearSource()
       selectedClaim = claim
       selectedCitation = button
-      setClass(claim, 'selected', true)
+      if (claim) setClass(claim, 'selected', true)
       button.setAttribute('aria-current', 'true')
       if (sources) {
         sources.select(number, true)

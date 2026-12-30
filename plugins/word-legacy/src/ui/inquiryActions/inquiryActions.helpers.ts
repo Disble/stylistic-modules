@@ -1,4 +1,4 @@
-import { inquiryExcerpt, InquirySession } from '@stylistic/core'
+import { inquiryExcerpt, InquirySession, sameInquiryCard } from '@stylistic/core'
 import type { InquiryDocument, InquiryModel, InquiryStep } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
 import type { Item } from '../../domain/item/item.types'
@@ -17,7 +17,13 @@ export function itemWhere(ctx: AppContext, test: (suggestion: Suggestion) => boo
 /** A card's questions, kept from an earlier visit in the same review or started now. */
 export function entryOf(ctx: AppContext, item: Item, onBack: () => void): InquiryEntry {
   const entries = ctx.inquiry.entries
-  for (let i = 0; i < entries.length; i++) if ((entries[i] as InquiryEntry).suggestion === item.suggestion) return entries[i] as InquiryEntry
+  for (let i = 0; i < entries.length; i++) {
+    const held = entries[i] as InquiryEntry
+    if (held.suggestion.id === item.suggestion.id && sameInquiryCard(held.suggestion, item.suggestion)) {
+      held.suggestion = item.suggestion
+      return held
+    }
+  }
   const suggestion = item.suggestion
   const host = ctx.env.inquiries as AppContext['env']['inquiries'] & {
     readInquiry?: (cardId: string, suggestion: Suggestion) => InquiryDocument | Promise<InquiryDocument | undefined> | undefined
@@ -31,7 +37,7 @@ export function entryOf(ctx: AppContext, item: Item, onBack: () => void): Inquir
     function (request) { return ctx.env.inquiries.inquire(request) },
     readInquiry ? function () { return readInquiry(suggestion.id, suggestion) } : undefined,
     {
-      progress: ctx.inquiry.progress === true,
+      progress: function () { return ctx.inquiry.progress === true },
       models: ctx.inquiry.models as readonly InquiryModel[] | undefined,
       defaultModel: ctx.inquiry.defaultModel,
       ...(progressOf ? { progressOf: function (id: string) { return progressOf(id) } } : {}),
@@ -42,7 +48,17 @@ export function entryOf(ctx: AppContext, item: Item, onBack: () => void): Inquir
       now: function () { return new Date().getTime() }
     }
   )
-  const entry = { suggestion: suggestion, session: session, panel: createInquiryPanel({ item: item, session: session, onBack: onBack, onLayout: ctx.render }) }
+  const entry = {
+    suggestion: suggestion,
+    session: session,
+    panel: createInquiryPanel({
+      item: item,
+      session: session,
+      onBack: onBack,
+      onLayout: ctx.render,
+      canAsk: function () { return ctx.inquiry.available === true }
+    })
+  }
   entries.push(entry)
   return entry
 }

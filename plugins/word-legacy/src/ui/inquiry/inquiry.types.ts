@@ -8,6 +8,8 @@ export interface InquiryPanelOptions {
   onBack: () => void
   /** A part of the panel around the conversation changed its height. */
   onLayout: () => void
+  /** Whether the hub still takes questions now; checked before reading and again before sending. */
+  canAsk?: () => boolean
 }
 
 /** The card the questions are about, which the reader can collapse. */
@@ -37,6 +39,8 @@ export interface Conversation {
   isAtEnd: () => boolean
   /** Scrolls to the last question, or to why it failed. */
   showLatest: () => void
+  /** Stops the running-time timer when the panel is torn down. */
+  destroy: () => void
 }
 
 /** One card's panel. It draws itself from its session, on screen or not, and never redraws the pane. */
@@ -44,6 +48,8 @@ export interface InquiryPanel {
   node: HTMLElement
   /** Called once the panel is on screen: shows the latest exchange and puts the focus in the question box. */
   shown: () => void
+  /** Stops listening and leaves no timer behind when the pane is torn down or the card leaves the review. */
+  destroy: () => void
 }
 
 /** One pending step line and, when it has one, its detail box, as last drawn. */

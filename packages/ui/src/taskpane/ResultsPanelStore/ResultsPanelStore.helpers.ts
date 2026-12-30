@@ -4,6 +4,7 @@ import {
   RESOLVED_OUTSIDE_NOTE,
   UNKNOWN_RESOLVE_MESSAGE,
 } from "@stylistic/design";
+import { sameInquiryCard } from "@stylistic/core";
 import type { SuggestionApplicationFailure } from "../../domain/DocumentApplication.types";
 import type { LedgerEntry } from "../../domain/review/ReviewLedger";
 import type {
@@ -90,7 +91,7 @@ export function createCardsFromLedger(entries: readonly LedgerEntry[]): ResultsP
 }
 
 /** Orders cards by lifecycle group, keeping each group's relative order. */
-export function sortCards(cards: readonly ResultsPanelCardState[]): ResultsPanelCardState[] {
+function sortCards(cards: readonly ResultsPanelCardState[]): ResultsPanelCardState[] {
   const groups: Record<ResultsCardGroup, ResultsPanelCardState[]> = {
     active: [],
     processed: [],
@@ -246,26 +247,6 @@ export function clearStripTimer(): void {
     clearTimeout(RESULTS_PANEL_SESSION.stripTimer);
     RESULTS_PANEL_SESSION.stripTimer = undefined;
   }
-}
-
-/** Whether the card a conversation was captured from still has the same text as the new one. */
-function sameInquiryCard(
-  card: {
-    context: string;
-    anchor: string;
-    original?: string;
-    suggestedText?: string;
-    justification: string;
-  },
-  suggestion: ResultsPanelCardState["suggestion"]
-): boolean {
-  const suggestionOriginal = (suggestion as { original?: string }).original ?? suggestion.anchor;
-  return (
-    card.context === suggestion.context &&
-    (card.original ?? card.anchor) === suggestionOriginal &&
-    card.suggestedText === suggestion.suggestedText &&
-    card.justification === suggestion.justification
-  );
 }
 
 /**

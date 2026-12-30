@@ -206,6 +206,31 @@ describe("progress, steps, models and excerpts", () => {
     ]);
   });
 
+  it("stops polling when the replacing hub announces no progress", async () => {
+    vi.useFakeTimers();
+    let announced: InquiryAvailability = { available: true, progress: true };
+    const progress = vi.fn<() => Promise<readonly InquiryStep[]>>().mockResolvedValue([]);
+    const pending = deferred<InquiryReply>();
+    const { deps } = makeDeps({
+      inquiryAvailability: () => Promise.resolve(announced),
+      inquiryProgress: progress,
+      inquire: vi.fn<AskInquiry>().mockReturnValue(pending.promise),
+    });
+    restoreResultsPanel([entry("a")], deps);
+    await vi.advanceTimersByTimeAsync(0);
+    draft("a", "¿Por qué?");
+    sendResultsPanelInquiry();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(progress).toHaveBeenCalledTimes(1);
+
+    announced = { available: true, progress: false };
+    refreshResultsPanelInquiries();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(progress).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("stops polling when current access is revoked or the question fails", async () => {
     vi.useFakeTimers();
     const progress = vi.fn<() => Promise<readonly InquiryStep[]>>().mockResolvedValue([]);

@@ -72,6 +72,6 @@ export type {
   InquiryStepState,
   InquiryTurn
 } from './inquirySession/inquirySession.types'
-export { captureEditorialInquiry } from './editorialInquiry/editorialInquiry'
+export { captureEditorialInquiry, sameInquiryCard } from './editorialInquiry/editorialInquiry'
 export { INQUIRY_SURROUNDING_MAX_LENGTH, inquirySurrounding } from './editorialInquiry/inquirySurrounding'
 export type { EditorialInquiry, InquiryCard, InquiryDocument, InquiryDocumentPlace } from './editorialInquiry/editorialInquiry.types'

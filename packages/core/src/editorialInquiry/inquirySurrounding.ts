@@ -173,6 +173,14 @@ function fitSuffix(text: string, budget: number): string {
   return text.slice(start)
 }
 
+/** Applies the same per-side ceiling and safe cut to surrounding text that was not placed in a document. */
+export function fitInquirySurrounding(surrounding: EditorialInquiry['surrounding']): EditorialInquiry['surrounding'] {
+  return {
+    before: fitSuffix(surrounding.before, INQUIRY_SIDE_MAX_CHARACTERS),
+    after: fitPrefix(surrounding.after, INQUIRY_SIDE_MAX_CHARACTERS)
+  }
+}
+
 /** Finds the start and end blocks and offsets of a range the host already knows in the document. */
 function placeFromRange(document: BlockDocument, from: number, to: number): LocatedSpan | undefined {
   if (!isOffset(from) || !isOffset(to) || to < from) return undefined

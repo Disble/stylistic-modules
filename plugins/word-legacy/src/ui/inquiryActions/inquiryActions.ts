@@ -1,16 +1,19 @@
 import type { InquiryAvailability } from '@stylistic/core'
+import { sameInquiryCard } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
-import { LIVE_INQUIRY_SESSIONS } from './inquiryActions.constants'
+import { LIVE_INQUIRY_ENTRIES } from './inquiryActions.constants'
 import { addEntries, entryOf, focusEntry, itemWhere } from './inquiryActions.helpers'
 import type { InquiryState } from './inquiryActions.types'
 
-/** Stops every question's polling when the pane is torn down and forgets its sessions. */
+/** Stops every question's polling and timers when the pane is torn down and forgets its entries. */
 export function stopAllInquiries(): void {
-  const sessions = LIVE_INQUIRY_SESSIONS.slice()
-  LIVE_INQUIRY_SESSIONS.length = 0
-  for (let index = 0; index < sessions.length; index++) {
-    const session = sessions[index]
-    if (session) session.stopPolling()
+  const entries = LIVE_INQUIRY_ENTRIES.slice()
+  LIVE_INQUIRY_ENTRIES.length = 0
+  for (let index = 0; index < entries.length; index++) {
+    const entry = entries[index]
+    if (!entry) continue
+    entry.panel.destroy()
+    entry.session.stopPolling()
   }
 }
 
@@ -29,14 +32,26 @@ export function detectInquiries(ctx: AppContext): void {
     : host.canInquire().then(function (available): InquiryAvailability {
       return { available: available === true, progress: false }
     })
+  function unavailable(): void {
+    ctx.inquiry.available = false
+    ctx.inquiry.progress = false
+    const entries = ctx.inquiry.entries
+    for (let index = 0; index < entries.length; index++) {
+      const entry = entries[index]
+      if (entry) entry.session.stopPolling()
+    }
+  }
   check.then(function (availability) {
-    if (!availability || availability.available !== true) return
+    if (!availability || availability.available !== true) {
+      unavailable()
+      return
+    }
     ctx.inquiry.available = true
     ctx.inquiry.progress = availability.progress === true
     ctx.inquiry.models = availability.models
     ctx.inquiry.defaultModel = availability.defaultModel
     addEntries(ctx, function (id) { openInquiry(ctx, id) })
-  }, function () {})
+  }, unavailable)
 }
 
 /** Opens a card's questions over the whole pane. Nothing is sent until the author sends it. */
@@ -46,7 +61,7 @@ export function openInquiry(ctx: AppContext, id: string): void {
   const list = ctx.root.querySelector('.results-scroll') as HTMLElement | null
   ctx.inquiry.listScroll = list ? list.scrollTop : 0
   const entry = entryOf(ctx, item, function () { closeInquiry(ctx) })
-  if (LIVE_INQUIRY_SESSIONS.indexOf(entry.session) < 0) LIVE_INQUIRY_SESSIONS.push(entry.session)
+  if (LIVE_INQUIRY_ENTRIES.indexOf(entry) < 0) LIVE_INQUIRY_ENTRIES.push(entry)
   entry.session.resumePolling()
   ctx.inquiry.open = entry
   ctx.render()
@@ -72,26 +87,19 @@ export function dropPastInquiries(ctx: AppContext): void {
   for (let index = 0; index < state.entries.length; index++) {
     const entry = state.entries[index]
     if (!entry) continue
-    if (itemWhere(ctx, function (suggestion) { return suggestion === entry.suggestion })) {
+    const item = itemWhere(ctx, function (suggestion) {
+      return suggestion.id === entry.suggestion.id && sameInquiryCard(entry.suggestion, suggestion)
+    })
+    if (item) {
+      entry.suggestion = item.suggestion
       kept.push(entry)
     } else {
+      entry.panel.destroy()
       entry.session.stopPolling()
-      const live = LIVE_INQUIRY_SESSIONS.indexOf(entry.session)
-      if (live >= 0) LIVE_INQUIRY_SESSIONS.splice(live, 1)
+      const live = LIVE_INQUIRY_ENTRIES.indexOf(entry)
+      if (live >= 0) LIVE_INQUIRY_ENTRIES.splice(live, 1)
     }
   }
   state.entries = kept
   if (state.open && state.entries.indexOf(state.open) < 0) state.open = undefined
-}
-
-/** Keeps the author's model choice for one card until they change it; undefined returns to the hub's usual one. */
-export function chooseInquiryModel(ctx: AppContext, id: string, model: string | undefined): void {
-  const entries = ctx.inquiry.entries
-  for (let index = 0; index < entries.length; index++) {
-    const entry = entries[index]
-    if (entry && entry.suggestion.id === id) {
-      entry.session.chooseModel(model)
-      return
-    }
-  }
 }

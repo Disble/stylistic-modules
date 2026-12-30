@@ -265,7 +265,7 @@ export function openResultsPanelInquiry(cardId: string): void {
     ? (progressId: string) =>
         (host.inquiryProgress as (id: string) => Promise<readonly InquiryStep[]>)(progressId)
     : undefined;
-  let session = context.inquiries.get(cardId);
+  let session: InquirySession | undefined = context.inquiries.get(cardId);
   if (!session) {
     const availability = context.inquiryAvailability;
     session = new InquirySession(
@@ -274,7 +274,7 @@ export function openResultsPanelInquiry(cardId: string): void {
       (request) => host.inquire(request),
       readInquiry ? (card) => readInquiry(card.id, card) : undefined,
       {
-        progress: availability?.progress === true,
+        progress: () => RESULTS_PANEL_SESSION.context.inquiryAvailability?.progress === true,
         models: availability?.models,
         defaultModel: availability?.defaultModel,
         ...(progressOf ? { progressOf } : {}),

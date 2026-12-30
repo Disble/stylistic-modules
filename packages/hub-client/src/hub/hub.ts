@@ -12,8 +12,8 @@ interface Announcement {
   allowModels: boolean
 }
 
-/** Shared by every client, because a host may build one for each operation. */
-const ANNOUNCEMENTS: Announcement[] = []
+/** Shared by every client, because a host may build one for each operation; only the last pair asked is kept. */
+let lastAnnouncement: Announcement | undefined
 
 /** The key of one hub and token; another hub or token has not announced anything. */
 function announcementKey(options: HubOptions): string {
@@ -22,24 +22,13 @@ function announcementKey(options: HubOptions): string {
 
 /** What this hub and token announced last, if anything. */
 function readAnnouncement(key: string): Announcement | undefined {
-  for (let index = 0; index < ANNOUNCEMENTS.length; index++) {
-    const entry = ANNOUNCEMENTS[index]
-    if (entry && entry.key === key) return entry
-  }
-  return undefined
+  const entry = lastAnnouncement
+  return entry && entry.key === key ? entry : undefined
 }
 
-/** Remembers what this hub and token announced, for this and every later client. */
+/** Remembers what this hub and token announced, replacing any older hub and token. */
 function writeAnnouncement(key: string, allowProgress: boolean, allowModels: boolean): void {
-  for (let index = 0; index < ANNOUNCEMENTS.length; index++) {
-    const entry = ANNOUNCEMENTS[index]
-    if (entry && entry.key === key) {
-      entry.allowProgress = allowProgress
-      entry.allowModels = allowModels
-      return
-    }
-  }
-  ANNOUNCEMENTS.push({ key: key, allowProgress: allowProgress, allowModels: allowModels })
+  lastAnnouncement = { key: key, allowProgress: allowProgress, allowModels: allowModels }
 }
 
 /** Hub API v1 client. Every method returns a Promise. */

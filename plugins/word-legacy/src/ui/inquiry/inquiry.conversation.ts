@@ -377,6 +377,7 @@ export function createConversation(session: InquirySession, actions: Conversatio
         target = latestMine
       }
       if (target) node.scrollTop = Math.max(0, target.offsetTop - 8)
-    }
+    },
+    destroy: stopTick
   }
 }

@@ -1,5 +1,5 @@
 import { captureEditorialInquiry } from '../editorialInquiry/editorialInquiry'
-import { inquirySurrounding } from '../editorialInquiry/inquirySurrounding'
+import { fitInquirySurrounding, inquirySurrounding } from '../editorialInquiry/inquirySurrounding'
 import type { EditorialInquiry, InquiryCard, InquiryDocument } from '../editorialInquiry/editorialInquiry.types'
 import { inquiryStepsFromActivity } from './inquirySession.helpers'
 import type {
@@ -41,7 +41,7 @@ export function inquiryExcerpt(card: InquiryCard): EditorialInquiry['surrounding
   const { context, anchor } = card
   const index = context.indexOf(anchor)
   if (!anchor || index < 0 || index !== context.lastIndexOf(anchor)) return { before: '', after: '' }
-  return { before: context.slice(0, index), after: context.slice(index + anchor.length) }
+  return fitInquirySurrounding({ before: context.slice(0, index), after: context.slice(index + anchor.length) })
 }
 
 /** Reads the document text or paragraphs around a card when the first question is sent. */
@@ -51,8 +51,8 @@ export type ReadInquiryDocument = (
 
 /** What the session needs of the hub besides asking: availability details, progress reads and timers. */
 export interface InquirySessionOptions {
-  /** Whether the hub announced progress; without it no progressId is sent and no poll runs. */
-  progress?: boolean
+  /** Whether the hub announced progress, or a check of the current announcement; without it no progressId is sent and no poll runs. */
+  progress?: boolean | (() => boolean)
   /** The models the hub offers; absent when it announced none. */
   models?: readonly InquiryModel[]
   /** The model the hub usually uses. */
@@ -72,7 +72,7 @@ export class InquirySession {
   private webDeclined = false
   private webPending = false
   private resolvedSurrounding?: EditorialInquiry['surrounding']
-  private readonly progressAnnounced: boolean
+  private readonly progressSetting: boolean | (() => boolean)
   private readonly progressOf?: (progressId: string) => Promise<readonly InquiryStep[]>
   private readonly later?: (run: () => void, ms: number) => () => void
   private readonly now: () => number
@@ -100,9 +100,9 @@ export class InquirySession {
     private readonly readDocument?: ReadInquiryDocument,
     options?: InquirySessionOptions
   ) {
-    this.snapshot = captureEditorialInquiry('', source, surrounding)
+    this.snapshot = captureEditorialInquiry('', source, fitInquirySurrounding(surrounding))
     const settings = options ?? {}
-    this.progressAnnounced = settings.progress === true
+    this.progressSetting = settings.progress === undefined ? false : settings.progress
     this.progressOf = settings.progressOf
     this.later = settings.later
     this.now = settings.now ?? function () { return new Date().getTime() }
@@ -122,6 +122,12 @@ export class InquirySession {
     this.offeredModels = ordered.map(function (model) {
       return { id: model.id, name: model.name, isDefault: model.id === (foundDefault ? foundDefault.id : undefined) }
     })
+  }
+
+  /** Whether the hub that answers now announced progress; polling needs the current announcement. */
+  private progressAvailable(): boolean {
+    const setting = this.progressSetting
+    return typeof setting === 'function' ? setting() === true : setting === true
   }
 
   get card(): Readonly<InquiryCard> {
@@ -249,36 +255,11 @@ export class InquirySession {
     this.pending = true
     this.webPending = true
     this.error = ''
-    const progressId = this.progressAnnounced ? newInquiryProgressId() : undefined
+    const progressId = this.progressAvailable() ? newInquiryProgressId() : undefined
     this.activeProgressId = progressId
     this.beginWaiting(progressId)
     const request = this.requestOf({ threadId: threadId, question: question, allowWeb: true }, progressId)
-    let answer: Promise<InquiryReply>
-    try {
-      answer = this.ask(request)
-    } catch (error) {
-      this.fail(error)
-      return undefined
-    }
-    if (!answer || typeof (answer as { then?: unknown }).then !== 'function') {
-      this.fail(new Error('invalid inquiry reply'))
-      return undefined
-    }
-    return answer.then(reply => {
-      try {
-        this.finishWaiting()
-        this.activeProgressId = undefined
-        if (!isValidReply(reply)) throw new Error('invalid inquiry reply')
-        this.threadId = reply.threadId
-        this.addTurn(question, reply, true)
-        this.webPending = false
-        this.pending = false
-      } catch (error) {
-        this.fail(error)
-      }
-    }, (error: unknown) => {
-      this.fail(error)
-    })
+    return this.submit(request, question, true)
   }
 
   /** Hides the web prompt for the last answer; nothing is sent. */
@@ -308,7 +289,7 @@ export class InquirySession {
   resumePolling(): void {
     if (!this.pollingPaused) return
     this.pollingPaused = false
-    if (this.pending && this.activeProgressId !== undefined && this.progressAnnounced) {
+    if (this.pending && this.activeProgressId !== undefined && this.progressAvailable()) {
       this.beginWaiting(this.activeProgressId)
     }
   }
@@ -324,11 +305,11 @@ export class InquirySession {
 
   /** Computes the surrounding from a host read, or falls back to the captured excerpt. */
   private surroundingFrom(document: InquiryDocument | undefined): EditorialInquiry['surrounding'] {
-    if (!document) return this.snapshot.surrounding
+    if (!document) return fitInquirySurrounding(this.snapshot.surrounding)
     try {
-      return inquirySurrounding(document, this.snapshot.card) ?? this.snapshot.surrounding
+      return inquirySurrounding(document, this.snapshot.card) ?? fitInquirySurrounding(this.snapshot.surrounding)
     } catch {
-      return this.snapshot.surrounding
+      return fitInquirySurrounding(this.snapshot.surrounding)
     }
   }
 
@@ -340,12 +321,23 @@ export class InquirySession {
     this.pending = true
     this.error = ''
     this.webDeclined = true
-    const progressId = this.progressAnnounced ? newInquiryProgressId() : undefined
+    const progressId = this.progressAvailable() ? newInquiryProgressId() : undefined
     this.activeProgressId = progressId
     this.beginWaiting(progressId)
+    return this.submit(this.requestOf(request, progressId), question, false)
+  }
+
+  /** Sends one question and records its reply, whichever kind of question it is. */
+  private submit(
+    request:
+      | (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string })
+      | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string },
+    question: string,
+    webAllowed: boolean
+  ): Promise<void> | undefined {
     let answer: Promise<InquiryReply>
     try {
-      answer = this.ask(this.requestOf(request, progressId))
+      answer = this.ask(request)
     } catch (error) {
       this.fail(error)
       return undefined
@@ -360,10 +352,15 @@ export class InquirySession {
         this.activeProgressId = undefined
         if (!isValidReply(reply)) throw new Error('invalid inquiry reply')
         this.threadId = reply.threadId
-        this.addTurn(question, reply, false)
-        this.webDeclined = false
-        this.draft = ''
-        this.pending = false
+        this.addTurn(question, reply, webAllowed)
+        if (webAllowed) {
+          this.webPending = false
+          this.pending = false
+        } else {
+          this.webDeclined = false
+          this.draft = ''
+          this.pending = false
+        }
       } catch (error) {
         this.fail(error)
       }
@@ -387,7 +384,7 @@ export class InquirySession {
   private beginWaiting(progressId: string | undefined): void {
     this.finishWaiting()
     const token = this.waitingToken
-    if (progressId !== undefined && this.progressAnnounced && !this.pollingPaused) this.schedulePoll(token, progressId)
+    if (progressId !== undefined && this.progressAvailable() && !this.pollingPaused) this.schedulePoll(token, progressId)
   }
 
   private finishWaiting(): void {
@@ -413,14 +410,15 @@ export class InquirySession {
   private pollNow(token: number, progressId: string): void {
     const read = this.progressOf
     if (!read || token !== this.waitingToken || !this.pending || this.pollingPaused) return
+    if (!this.progressAvailable()) return
     read(progressId).then(steps => {
-      if (token !== this.waitingToken || !this.pending || this.pollingPaused) return
+      if (token !== this.waitingToken || !this.pending || this.pollingPaused || !this.progressAvailable()) return
       this.liveSteps = Array.isArray(steps) ? steps.slice() : []
       this.liveStepsAt = this.now()
       this.notify()
       this.schedulePoll(token, progressId)
     }, () => {
-      if (token !== this.waitingToken || !this.pending || this.pollingPaused) return
+      if (token !== this.waitingToken || !this.pending || this.pollingPaused || !this.progressAvailable()) return
       this.schedulePoll(token, progressId)
     })
   }

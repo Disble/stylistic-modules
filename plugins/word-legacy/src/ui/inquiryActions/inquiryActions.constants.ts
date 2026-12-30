@@ -1,4 +1,4 @@
-import type { InquirySession } from '@stylistic/core'
+import type { InquiryEntry } from './inquiryActions.types'
 
-/** Sessions made in this pane, so tearing it down stops every live-step poll. */
-export const LIVE_INQUIRY_SESSIONS: InquirySession[] = []
+/** Entries made in this pane, so tearing it down stops every live-step poll and running-time timer. */
+export const LIVE_INQUIRY_ENTRIES: InquiryEntry[] = []
