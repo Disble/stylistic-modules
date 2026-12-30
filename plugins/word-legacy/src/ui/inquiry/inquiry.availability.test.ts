@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InquiryReply, InquiryRequest } from '@stylistic/hub-client'
 import type { InquiryAvailability } from '@stylistic/core'
 import type { Flow, FlowState } from '../../flow/flow.types'
@@ -75,6 +75,87 @@ function mountPane(
   })
   mounted.push = function (state) { push(state) }
   return mounted
+}
+
+/** One mounted pane whose progress polls are counted and whose availability answers can be held. */
+interface WaitingPane {
+  root: HTMLElement
+  push(state: FlowState): void
+  asked: InquiryRequest[]
+  progressCalls(): number
+  holdAvailability(on: boolean): void
+  pendingAnswers(): number
+  answerAvailability(value: InquiryAvailability): void
+}
+
+/** Mounts the real pane with a hub that holds the availability answers on demand. */
+function mountWaiting(firstReply?: InquiryReply): WaitingPane {
+  const root = document.createElement('div')
+  document.body.appendChild(root)
+  const asked: InquiryRequest[] = []
+  let progressCalls = 0
+  let holding = false
+  const held: ((value: InquiryAvailability) => void)[] = []
+  let replied = false
+  let push: (state: FlowState) => void = function () {}
+  const flow: Flow = {
+    analyze: function () { return Promise.resolve() },
+    restore: function () { return Promise.resolve(false) },
+    clearLedger: function () { return Promise.resolve() },
+    discardFailed: function () { return function () {} },
+    retryQuery: function () { return Promise.resolve() },
+    cancel: function () { return Promise.resolve() },
+    resolve: function () { return Promise.resolve() },
+    reveal: function () { return Promise.resolve() }
+  }
+  const inquiries = {
+    canInquire: function () { return Promise.resolve(true) },
+    inquiryAvailability: function () {
+      if (!holding) return Promise.resolve({ available: true, progress: true } as InquiryAvailability)
+      return new Promise<InquiryAvailability>(function (resolve) { held.push(resolve) })
+    },
+    inquiryProgress: function () {
+      progressCalls++
+      return Promise.resolve([{ kind: 'read_card', state: 'running', durationMs: 100 }])
+    },
+    inquire: function (request: InquiryRequest) {
+      asked.push(request)
+      if (!replied && firstReply) {
+        replied = true
+        return Promise.resolve(firstReply)
+      }
+      return new Promise<InquiryReply>(function () {})
+    }
+  }
+  mountApp(root, {
+    createFlow: function (onState) { push = onState; return flow },
+    hub: function () { throw new Error('no preferences') },
+    inquiries: inquiries,
+    prefs: createLocalPreferences({ get: function () { return undefined }, set: function () {} }),
+    documentTitle: function () { return undefined },
+    watchSelection: function () {}
+  })
+  return {
+    root: root,
+    push: function (state) { push(state) },
+    asked: asked,
+    progressCalls: function () { return progressCalls },
+    holdAvailability: function (on) { holding = on },
+    pendingAnswers: function () { return held.length },
+    answerAvailability: function (value) {
+      const resolve = held.shift()
+      if (resolve) resolve(value)
+    }
+  }
+}
+
+/** Opens a card's questions, types a question and sends it. */
+function askInPane(root: HTMLElement, id: string, text: string): void {
+  ;(root.querySelector('[data-suggestion-id="' + id + '"] .card-inquire .btn') as HTMLButtonElement).click()
+  const box = root.querySelector('.inquiry textarea') as HTMLTextAreaElement
+  box.value = text
+  box.dispatchEvent(new Event('input'))
+  ;(root.querySelector('.inquiry-composer .btn-primary') as HTMLButtonElement).click()
 }
 
 beforeEach(function () {
@@ -281,5 +362,100 @@ describe('the inquiry entry on a card', () => {
     await settle()
     expect(asked.length).toBe(2)
     expect(asked[1]).toMatchObject({ threadId: 't1', question: 'Draft' })
+  })
+
+  it('stops polling a waiting question while a refreshed review awaits its answer and resumes it once when allowed', async function () {
+    vi.useFakeTimers()
+    try {
+      const h = mountWaiting()
+      await vi.advanceTimersByTimeAsync(0)
+      h.push(review(item('a')))
+      await vi.advanceTimersByTimeAsync(0)
+      askInPane(h.root, 'a', 'Why?')
+      expect(h.asked.length).toBe(1)
+
+      h.holdAvailability(true)
+      const progressBefore = h.progressCalls()
+      h.push(review(item('a')))
+      expect(h.pendingAnswers()).toBe(1)
+      await vi.advanceTimersByTimeAsync(1120)
+      expect(h.progressCalls()).toBe(progressBefore)
+      expect(h.asked.length).toBe(1)
+      expect(h.root.querySelectorAll('.inquiry').length).toBe(1)
+      expect(h.root.querySelector('.inquiry-mine')).not.toBeNull()
+
+      h.answerAvailability({ available: true, progress: true })
+      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(1120)
+      expect(h.progressCalls()).toBe(progressBefore + 2)
+      expect(h.asked.length).toBe(1)
+      expect(h.root.querySelectorAll('.inquiry').length).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops polling a web search waiting for permission while a refreshed review awaits its answer and resumes it once when allowed', async function () {
+    vi.useFakeTimers()
+    try {
+      const h = mountWaiting({ threadId: 't1', answer: 'Sí.', webSuggested: true } as InquiryReply)
+      await vi.advanceTimersByTimeAsync(0)
+      h.push(review(item('a')))
+      await vi.advanceTimersByTimeAsync(0)
+      askInPane(h.root, 'a', 'Why?')
+      await vi.advanceTimersByTimeAsync(0)
+      const box = h.root.querySelector('.inquiry textarea') as HTMLTextAreaElement
+      box.value = 'Draft'
+      box.dispatchEvent(new Event('input'))
+      ;(h.root.querySelector('.inquiry-permission-allow') as HTMLButtonElement).click()
+      expect(h.asked.length).toBe(2)
+
+      h.holdAvailability(true)
+      const progressBefore = h.progressCalls()
+      h.push(review(item('a')))
+      expect(h.pendingAnswers()).toBe(1)
+      await vi.advanceTimersByTimeAsync(1120)
+      expect(h.progressCalls()).toBe(progressBefore)
+      expect(h.asked.length).toBe(2)
+      expect(box.value).toBe('Draft')
+
+      h.answerAvailability({ available: true, progress: true })
+      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(1120)
+      expect(h.progressCalls()).toBe(progressBefore + 2)
+      expect(h.asked.length).toBe(2)
+      expect(box.value).toBe('Draft')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('never resumes polling on a denial or on a superseded availability answer', async function () {
+    vi.useFakeTimers()
+    try {
+      const h = mountWaiting()
+      await vi.advanceTimersByTimeAsync(0)
+      h.push(review(item('a')))
+      await vi.advanceTimersByTimeAsync(0)
+      askInPane(h.root, 'a', 'Why?')
+      expect(h.asked.length).toBe(1)
+
+      h.holdAvailability(true)
+      h.push(review(item('a')))
+      h.push(review(item('a')))
+      expect(h.pendingAnswers()).toBe(2)
+      h.answerAvailability({ available: true, progress: true })
+      await vi.advanceTimersByTimeAsync(1120)
+      expect(h.progressCalls()).toBe(0)
+
+      h.answerAvailability({ available: false, progress: false })
+      await vi.advanceTimersByTimeAsync(1120)
+      expect(h.progressCalls()).toBe(0)
+      expect(h.asked.length).toBe(1)
+      expect(h.root.querySelectorAll('.inquiry').length).toBe(1)
+      expect(h.root.querySelector('.inquiry-mine')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

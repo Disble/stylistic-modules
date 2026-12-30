@@ -34,6 +34,11 @@ export function detectInquiries(ctx: AppContext): void {
     })
   ctx.inquiry.check = check
   ctx.inquiry.checking = true
+  const waiting = ctx.inquiry.entries
+  for (let index = 0; index < waiting.length; index++) {
+    const entry = waiting[index]
+    if (entry) entry.session.pausePolling()
+  }
   refreshPanels(ctx)
   function unavailable(): void {
     if (ctx.inquiry.check !== check) return
