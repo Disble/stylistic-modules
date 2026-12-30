@@ -27,6 +27,7 @@ export function InquiryTurn({
   onToggleActivity,
   onToggleDetail,
   onToggleSources,
+  onSummaryRef,
 }: InquiryTurnProps): React.JSX.Element {
   const classes = useInquiryTurn();
   const answerClasses = useInquiryAnswer();
@@ -66,6 +67,7 @@ export function InquiryTurn({
               sent={sent}
               steps={turn.steps}
               summary={inquiryStepsSummary(turn.steps, turn.sources, turn.elapsedMs)}
+              summaryRef={onSummaryRef}
             />
           ) : null}
         </div>

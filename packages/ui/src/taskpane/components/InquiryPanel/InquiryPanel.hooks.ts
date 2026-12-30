@@ -17,6 +17,7 @@ import type { InquiryPanelDisclosures, InquiryPanelViewModel } from "./InquiryPa
 /** Reads the open conversation and answers the panel's buttons and keys. */
 export function useInquiryPanel(): InquiryPanelViewModel {
   const inquiry = useResultsPanelStore((state) => state.inquiry);
+  const canInquire = useResultsPanelStore((state) => state.canInquire);
   const styles = useInquiryPanelStyles();
   const hasTurns = inquiry !== undefined && inquiry.turns.length > 0;
   const isPending = inquiry?.pending === true;
@@ -29,12 +30,26 @@ export function useInquiryPanel(): InquiryPanelViewModel {
   const [focusTarget] = React.useState<{ element: HTMLTextAreaElement | null }>(() => ({
     element: null,
   }));
+  const [focusState] = React.useState<{
+    pendingFocused: boolean;
+    pendingWasWaiting: boolean;
+    summaryElement: HTMLButtonElement | null;
+    restoreSummary: boolean;
+  }>(() => ({
+    pendingFocused: false,
+    pendingWasWaiting: false,
+    summaryElement: null,
+    restoreSummary: false,
+  }));
   const [citationElements] = React.useState<{
     byCitation: Record<string, HTMLButtonElement | null>;
     bySource: Record<string, { citationKey: string; element: HTMLButtonElement }>;
   }>(() => ({ byCitation: {}, bySource: {} }));
   const [now, setNow] = React.useState(() => Date.now());
   const [pendingStartedAt, setPendingStartedAt] = React.useState(0);
+  const [paneVisible, setPaneVisible] = React.useState(
+    () => !(typeof document !== "undefined" && document.visibilityState === "hidden")
+  );
 
   React.useEffect(() => {
     if (!isPending) {
@@ -43,14 +58,74 @@ export function useInquiryPanel(): InquiryPanelViewModel {
     const started = Date.now();
     setPendingStartedAt(started);
     setNow(started);
+    return undefined;
+  }, [isPending]);
+
+  React.useEffect(() => {
+    const host = typeof window !== "undefined" ? window : undefined;
+    const doc = typeof document !== "undefined" ? document : undefined;
+    const hide = (): void => setPaneVisible(false);
+    const show = (): void => setPaneVisible(!(doc && doc.visibilityState === "hidden"));
+    host?.addEventListener?.("pagehide", hide);
+    host?.addEventListener?.("pageshow", show);
+    doc?.addEventListener?.("visibilitychange", show);
+    return () => {
+      host?.removeEventListener?.("pagehide", hide);
+      host?.removeEventListener?.("pageshow", show);
+      doc?.removeEventListener?.("visibilitychange", show);
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!isPending || !canInquire || !paneVisible) {
+      return undefined;
+    }
+    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), INQUIRY_LIVE_CLOCK_MS);
     return () => clearInterval(timer);
-  }, [isPending]);
+  }, [isPending, canInquire, paneVisible]);
 
   const lastTurn =
     inquiry !== undefined && inquiry.turns.length > 0
       ? inquiry.turns[inquiry.turns.length - 1]
       : undefined;
+
+  React.useEffect(() => {
+    if (isPending && inquiry !== undefined) {
+      focusState.pendingWasWaiting = true;
+      focusState.restoreSummary = false;
+      return;
+    }
+    const wasWaiting = focusState.pendingWasWaiting;
+    focusState.pendingWasWaiting = false;
+    if (!wasWaiting || !focusState.pendingFocused || inquiry === undefined) {
+      focusState.pendingFocused = false;
+      focusState.restoreSummary = false;
+      return;
+    }
+    focusState.pendingFocused = false;
+    const doc = typeof document !== "undefined" ? document : undefined;
+    const active = doc?.activeElement;
+    if (
+      doc &&
+      active &&
+      active !== doc.body &&
+      active !== doc.documentElement &&
+      active.isConnected !== false
+    ) {
+      focusState.restoreSummary = false;
+      return;
+    }
+    if (!inquiry.error && lastTurn !== undefined && lastTurn.steps.length > 0) {
+      if (focusState.summaryElement) {
+        focusState.summaryElement.focus();
+      } else {
+        focusState.restoreSummary = true;
+      }
+      return;
+    }
+    focusTarget.element?.focus();
+  }, [isPending, inquiry, lastTurn, focusState, focusTarget]);
   let announceKey = "";
   let announceText = "";
   let announceTurnId: number | undefined;
@@ -122,6 +197,21 @@ export function useInquiryPanel(): InquiryPanelViewModel {
       }
     },
     [focusTarget]
+  );
+
+  const onPendingFocus = React.useCallback(() => {
+    focusState.pendingFocused = true;
+  }, [focusState]);
+
+  const onSummaryRef = React.useCallback(
+    (element: HTMLButtonElement | null) => {
+      focusState.summaryElement = element;
+      if (element && focusState.restoreSummary) {
+        focusState.restoreSummary = false;
+        element.focus();
+      }
+    },
+    [focusState]
   );
 
   const keepFocus = (): void => {
@@ -205,6 +295,7 @@ export function useInquiryPanel(): InquiryPanelViewModel {
       }));
     },
     onOpenOriginal: openResultsPanelSource,
+    onPendingFocus,
     onPanelKeyDown: (event) => {
       if (event.key === "Escape") {
         closeResultsPanelInquiry();
@@ -230,6 +321,7 @@ export function useInquiryPanel(): InquiryPanelViewModel {
       citationElements.byCitation[`${turnId}:${citationKey}`]?.focus();
     },
     onSend: () => send(true),
+    onSummaryRef,
     onToggleActivity: (turnId) => {
       setDisclosures((current) => ({
         ...current,

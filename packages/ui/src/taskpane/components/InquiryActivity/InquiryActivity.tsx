@@ -21,6 +21,8 @@ export function InquiryActivity({
   openDetail,
   onToggle,
   onToggleDetail,
+  onPendingFocus,
+  summaryRef,
   pending,
 }: InquiryActivityProps): React.JSX.Element {
   const classes = useInquiryActivity();
@@ -117,7 +119,11 @@ export function InquiryActivity({
 
   if (isPending) {
     return (
-      <div className={classes.activity} data-testid="inquiry-activity-pending">
+      <div
+        className={classes.activity}
+        data-testid="inquiry-activity-pending"
+        onFocus={onPendingFocus}
+      >
         {renderLines(false)}
       </div>
     );
@@ -130,6 +136,7 @@ export function InquiryActivity({
         className={mergeClasses(classes.stepLine, classes.summary)}
         data-testid="inquiry-activity-toggle"
         onClick={onToggle}
+        ref={summaryRef}
         type="button"
       >
         <CheckmarkRegular className={classes.check} aria-hidden="true" />

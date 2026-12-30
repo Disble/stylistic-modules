@@ -24,4 +24,6 @@ export type InquiryTurnProps = Readonly<{
   onToggleActivity: () => void;
   onToggleDetail: (index: number) => void;
   onToggleSources: () => void;
+  /** Receives the summary button of this turn, so the panel can focus it when a waiting step goes away. */
+  onSummaryRef?: (element: HTMLButtonElement | null) => void;
 }>;

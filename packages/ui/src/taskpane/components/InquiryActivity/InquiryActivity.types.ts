@@ -55,6 +55,10 @@ export type InquiryActivityProps = Readonly<{
   onToggle: () => void;
   /** Opens or closes the detail box of a step. */
   onToggleDetail: (index: number) => void;
+  /** Tells the panel that a waiting step just received the focus. */
+  onPendingFocus?: () => void;
+  /** Receives the summary button so the panel can put the focus back on it. */
+  summaryRef?: (element: HTMLButtonElement | null) => void;
   /** Present only while the answer is pending. */
   pending?: InquiryPendingTiming;
 }>;

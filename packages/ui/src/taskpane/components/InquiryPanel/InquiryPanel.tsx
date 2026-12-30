@@ -99,6 +99,7 @@ export function InquiryPanel(): React.JSX.Element | null {
               onOpenOriginal={view.onOpenOriginal}
               onReturnToPassage={(number) => view.onReturnToPassage(turn.id, number)}
               onToggleActivity={() => view.onToggleActivity(turn.id)}
+              onSummaryRef={view.onSummaryRef}
               onToggleDetail={(stepIndex) => view.onToggleDetail(turn.id, stepIndex)}
               onToggleSources={() => view.onToggleSources(turn.id)}
               permission={index === inquiry.turns.length - 1 ? permission : undefined}
@@ -132,6 +133,7 @@ export function InquiryPanel(): React.JSX.Element | null {
                 </span>
                 <InquiryActivity
                   isOpen={false}
+                  onPendingFocus={view.onPendingFocus}
                   onToggle={() => undefined}
                   onToggleDetail={(stepIndex) => view.onToggleDetail("pending", stepIndex)}
                   openDetail={(stepIndex) => view.isDetailOpen("pending", stepIndex)}
