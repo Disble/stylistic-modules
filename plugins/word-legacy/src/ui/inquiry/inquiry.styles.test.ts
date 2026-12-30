@@ -88,3 +88,32 @@ describe('the stylesheet', () => {
     expect((select as RegExpExecArray)[1]).toContain('text-overflow: ellipsis')
   })
 })
+
+describe('the inquiry motion and IE11 fallbacks', () => {
+  it('moves only the step chevrons and the band, not the reference or sources chevrons', () => {
+    const css = readFileSync('src/taskpane/taskpane.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const ref = /\.inquiry \.ref-toggle svg \{([^}]*)\}/.exec(css)
+    expect(ref).not.toBeNull()
+    expect((ref as RegExpExecArray)[1]).not.toContain('transition')
+    const sources = /\.inquiry \.sources-toggle svg \{([^}]*)\}/.exec(css)
+    expect(sources).not.toBeNull()
+    expect((sources as RegExpExecArray)[1]).not.toContain('transition')
+    const step = /\.inquiry \.step-line \.chevron \{([^}]*)\}/.exec(css)
+    expect(step).not.toBeNull()
+    expect((step as RegExpExecArray)[1]).toContain('transition: transform 100ms cubic-bezier(0.33, 0, 0.67, 1)')
+  })
+
+  it('gives the fallback margins more weight than the button reset and keeps them zero where gap is supported', () => {
+    const css = readFileSync('src/taskpane/taskpane.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const supports = css.indexOf('@supports (display: grid)')
+    const base = css.slice(0, supports)
+    const modern = css.slice(supports)
+    expect(base).toContain('.inquiry .btn { display: -ms-inline-flexbox;')
+    expect(base).toMatch(/\.inquiry\.consult \.actions > \* \+ \* \{ margin-left: 4px; \}/)
+    expect(base).toMatch(/\.inquiry\.consult \.permission > \* \+ \* \{ margin-top: 8px; \}/)
+    expect(base).toMatch(/\.inquiry\.consult \.compose-row > \* \+ \* \{ margin-left: 8px; \}/)
+    expect(modern).toMatch(/\.inquiry\.consult \.actions > \* \+ \* \{ margin-left: 0; \}/)
+    expect(modern).toMatch(/\.inquiry\.consult \.permission > \* \+ \* \{ margin-top: 0; \}/)
+    expect(modern).toMatch(/\.inquiry\.consult \.compose-row > \* \+ \* \{ margin-left: 0; \}/)
+  })
+})

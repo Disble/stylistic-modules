@@ -420,7 +420,7 @@ describe("InquiryPanel sources and web permission", () => {
     expect(findByTestId(render().current, "inquiry-web-allowed")).toHaveLength(1);
   });
 
-  it("leaves a turn without sources or web suggestion with its answer and summary, and renders no markup", async () => {
+  it("leaves a turn without sources or web suggestion with its answer and no activity line", async () => {
     await open(
       vi.fn<AskInquiry>().mockResolvedValue({
         threadId: "t",
@@ -431,9 +431,8 @@ describe("InquiryPanel sources and web permission", () => {
     const tree = render().current;
 
     expect(answerText(tree)).toBe("Respuesta <u>literal</u> y [1].");
-    expect(textOf(getByTestId(tree, "inquiry-activity-toggle"))).toBe(
-      "Respondió sin fuentes · 0,0 s"
-    );
+    expect(findByTestId(tree, "inquiry-activity")).toHaveLength(0);
+    expect(findByTestId(tree, "inquiry-activity-toggle")).toHaveLength(0);
     expect(findByTestId(tree, "inquiry-citation")).toHaveLength(0);
     expect(findByTestId(tree, "inquiry-sources-toggle")).toHaveLength(0);
     expect(findByTestId(tree, "inquiry-web-prompt")).toHaveLength(0);

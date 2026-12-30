@@ -78,48 +78,106 @@ export function InquiryAnswer({
         const nodes: React.ReactNode[] = [];
         let claimParts: AnswerTextPart[] = [];
         let claimIndex = 0;
-        const pushClaim = (
-          citationPart: Extract<KeyedAnswerPart, { type: "citation" }> | undefined
-        ): void => {
-          const selected = citationPart !== undefined && selectedCitationKey === citationPart.key;
+
+        const pushTextClaim = (): void => {
+          if (claimParts.every((part) => part.text.trim() === "")) {
+            claimParts = [];
+            return;
+          }
           const key = `claim-${paragraphIndex}-${claimIndex}`;
           claimIndex += 1;
-          if (citationPart) {
-            const { leading, lastWord } = splitClaimBeforeCitation(claimParts);
-            const citationNode = renderCitation(citationPart, paragraphIndex);
-            nodes.push(
-              <span
-                className={
-                  selected ? mergeClasses(classes.claim, classes.claimSelected) : classes.claim
-                }
-                data-testid="inquiry-claim"
-                key={key}
-              >
-                {leading.map((part) => renderTextPart(part))}
-                <span className={classes.keep} data-testid="inquiry-keep" key={`keep-${key}`}>
-                  {lastWord.map((part) => renderTextPart(part))}
-                  {citationNode}
-                </span>
-              </span>
-            );
-          } else {
-            nodes.push(
-              <span className={classes.claim} data-testid="inquiry-claim" key={key}>
-                {claimParts.map((part) => renderTextPart(part))}
-              </span>
-            );
-          }
+          nodes.push(
+            <span className={classes.claim} data-testid="inquiry-claim" key={key}>
+              {claimParts.map((part) => renderTextPart(part))}
+            </span>
+          );
           claimParts = [];
         };
-        for (const part of paragraph) {
-          if (part.type === "citation") {
-            pushClaim(part);
-          } else {
-            claimParts.push(part);
+
+        const pushCitationGroup = (
+          citations: ReadonlyArray<Extract<KeyedAnswerPart, { type: "citation" }>>
+        ): void => {
+          const key = `claim-${paragraphIndex}-${claimIndex}`;
+          claimIndex += 1;
+          const { leading, lastWord } = splitClaimBeforeCitation(claimParts);
+          claimParts = [];
+          const hasPassage = leading.length > 0 || lastWord.length > 0;
+          const selected =
+            hasPassage && citations.some((citation) => selectedCitationKey === citation.key);
+          const citationNodes = citations.map((citation) =>
+            renderCitation(citation, paragraphIndex)
+          );
+          const citationRow = (
+            <span className={classes.keep} data-testid="inquiry-keep" key={`keep-${key}`}>
+              {lastWord.map((part) => renderTextPart(part))}
+              {citationNodes}
+            </span>
+          );
+          if (!hasPassage) {
+            nodes.push(<React.Fragment key={key}>{citationRow}</React.Fragment>);
+            return;
           }
+          nodes.push(
+            <span
+              className={
+                selected ? mergeClasses(classes.claim, classes.claimSelected) : classes.claim
+              }
+              data-testid="inquiry-claim"
+              key={key}
+            >
+              {leading.map((part) => renderTextPart(part))}
+              {citationRow}
+            </span>
+          );
+        };
+
+        for (let index = 0; index < paragraph.length; index += 1) {
+          const part = paragraph[index];
+          if (!part) {
+            continue;
+          }
+          if (part.type !== "citation") {
+            claimParts.push(part);
+            continue;
+          }
+          const group: Array<Extract<KeyedAnswerPart, { type: "citation" }>> = [part];
+          let scan = index + 1;
+          while (scan < paragraph.length) {
+            const next = paragraph[scan];
+            if (!next) {
+              scan += 1;
+              continue;
+            }
+            if (next.type === "citation") {
+              group.push(next);
+              scan += 1;
+              continue;
+            }
+            let probe = scan;
+            while (probe < paragraph.length) {
+              const candidate = paragraph[probe];
+              if (
+                candidate !== undefined &&
+                candidate.type === "text" &&
+                candidate.text.trim() === ""
+              ) {
+                probe += 1;
+                continue;
+              }
+              break;
+            }
+            const after = paragraph[probe];
+            if (after !== undefined && after.type === "citation") {
+              scan = probe;
+              continue;
+            }
+            break;
+          }
+          pushCitationGroup(group);
+          index = scan - 1;
         }
         if (claimParts.length > 0) {
-          pushClaim(undefined);
+          pushTextClaim();
         }
         return (
           <p

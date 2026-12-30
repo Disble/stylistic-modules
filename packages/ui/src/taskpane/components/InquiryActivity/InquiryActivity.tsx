@@ -45,7 +45,9 @@ export function InquiryActivity({
           >
             <span className={classes.liveDot} aria-hidden="true" />
             <span className={classes.liveLabel}>{inquiryStepLabel(step)}</span>
-            <span className={classes.elapsed}>{inquiryDuration(elapsed)}</span>
+            <span aria-hidden="true" className={classes.elapsed}>
+              {inquiryDuration(elapsed)}
+            </span>
           </div>
         );
         continue;

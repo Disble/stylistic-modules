@@ -57,15 +57,17 @@ export function InquiryTurn({
               <path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" />
             </svg>
           </span>
-          <InquiryActivity
-            isOpen={isActivityOpen}
-            onToggle={onToggleActivity}
-            onToggleDetail={onToggleDetail}
-            openDetail={isDetailOpen}
-            sent={sent}
-            steps={turn.steps}
-            summary={inquiryStepsSummary(turn.steps, turn.sources, turn.elapsedMs)}
-          />
+          {turn.steps.length > 0 ? (
+            <InquiryActivity
+              isOpen={isActivityOpen}
+              onToggle={onToggleActivity}
+              onToggleDetail={onToggleDetail}
+              openDetail={isDetailOpen}
+              sent={sent}
+              steps={turn.steps}
+              summary={inquiryStepsSummary(turn.steps, turn.sources, turn.elapsedMs)}
+            />
+          ) : null}
         </div>
         <InquiryAnswer
           answer={turn.answer}

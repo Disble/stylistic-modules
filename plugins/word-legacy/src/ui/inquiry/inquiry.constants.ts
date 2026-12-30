@@ -14,6 +14,7 @@ export const INQUIRY_COPY = {
   conversation: 'Conversación',
   mine: 'Tú: ',
   running: 'Escribiendo la respuesta…',
+  answerReady: 'Respuesta lista',
   question: 'Pregunta sobre este cambio',
   send: 'Enviar pregunta',
   model: 'Modelo',

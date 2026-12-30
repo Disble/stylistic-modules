@@ -1,4 +1,5 @@
 import * as React from "react";
+import { inquiryStepLabel, inquiryStepsSummary } from "@stylistic/core";
 import {
   allowResultsPanelInquiryWeb,
   closeResultsPanelInquiry,
@@ -9,7 +10,7 @@ import {
   setResultsPanelInquiryModel,
   useResultsPanelStore,
 } from "../../ResultsPanelStore";
-import { INQUIRY_LIVE_CLOCK_MS } from "./InquiryPanel.constants";
+import { INQUIRY_LIVE_CLOCK_MS, INQUIRY_PANEL_COPY } from "./InquiryPanel.constants";
 import { useInquiryPanelStyles } from "./InquiryPanel.styles";
 import type { InquiryPanelDisclosures, InquiryPanelViewModel } from "./InquiryPanel.types";
 
@@ -46,6 +47,73 @@ export function useInquiryPanel(): InquiryPanelViewModel {
     return () => clearInterval(timer);
   }, [isPending]);
 
+  const lastTurn =
+    inquiry !== undefined && inquiry.turns.length > 0
+      ? inquiry.turns[inquiry.turns.length - 1]
+      : undefined;
+  let announceKey = "";
+  let announceText = "";
+  let announceTurnId: number | undefined;
+  if (inquiry !== undefined) {
+    if (isPending) {
+      const steps = inquiry.pendingSteps;
+      let runningIndex = -1;
+      for (let index = steps.length - 1; index >= 0; index -= 1) {
+        const candidate = steps[index];
+        if (candidate !== undefined && candidate.state === "running") {
+          runningIndex = index;
+          break;
+        }
+      }
+      if (runningIndex >= 0) {
+        const running = steps[runningIndex];
+        if (running !== undefined) {
+          announceKey = `pending:${pendingStartedAt}:${runningIndex}:${running.kind}:${running.query ?? ""}`;
+          announceText = inquiryStepLabel(running);
+        }
+      } else if (steps.length === 0) {
+        announceKey = `pending:${pendingStartedAt}:waiting`;
+        announceText = inquiryStepLabel({ kind: "write_answer", state: "running", durationMs: 0 });
+      }
+    } else if (inquiry.error) {
+      announceKey = `error:${inquiry.error}`;
+      announceText = inquiry.error;
+    } else if (lastTurn !== undefined) {
+      const summary =
+        lastTurn.steps.length > 0
+          ? inquiryStepsSummary(lastTurn.steps, lastTurn.sources, lastTurn.elapsedMs)
+          : INQUIRY_PANEL_COPY.answerReady;
+      announceKey = `turn:${lastTurn.id}:${inquiry.canAllowWeb ? "permission" : "done"}`;
+      announceText = inquiry.canAllowWeb
+        ? `${summary}. ${INQUIRY_PANEL_COPY.webQuestion}`
+        : summary;
+      announceTurnId = lastTurn.id;
+    }
+  }
+  const [announcer] = React.useState<{ key: string; text: string; seenTurn: number }>(() => ({
+    key: announceKey,
+    text: announceText,
+    seenTurn: announceTurnId ?? -1,
+  }));
+  const [announcement, setAnnouncement] = React.useState(() => announceText);
+  React.useEffect(() => {
+    if (!announceKey || announceKey === announcer.key) {
+      return;
+    }
+    announcer.key = announceKey;
+    if (announceTurnId !== undefined && announceTurnId <= announcer.seenTurn) {
+      return;
+    }
+    if (announceTurnId !== undefined) {
+      announcer.seenTurn = announceTurnId;
+    }
+    if (announceText === announcer.text) {
+      return;
+    }
+    announcer.text = announceText;
+    setAnnouncement(announceText);
+  }, [announceKey, announceText, announceTurnId]);
+
   const onQuestionRef = React.useCallback(
     (element: HTMLTextAreaElement | null) => {
       focusTarget.element = element;
@@ -56,18 +124,23 @@ export function useInquiryPanel(): InquiryPanelViewModel {
     [focusTarget]
   );
 
-  const send = (): void => {
-    if (inquiry?.canSend) {
-      setReferenceOpen(false);
-    }
-    void sendResultsPanelInquiry();
-  };
-
   const keepFocus = (): void => {
     focusTarget.element?.focus();
   };
 
+  const send = (focusQuestion: boolean): void => {
+    const canSend = inquiry?.canSend === true;
+    if (canSend) {
+      setReferenceOpen(false);
+    }
+    if (focusQuestion && canSend) {
+      keepFocus();
+    }
+    void sendResultsPanelInquiry();
+  };
+
   return {
+    announcement,
     classes: {
       root: styles.root,
       header: styles.header,
@@ -76,6 +149,7 @@ export function useInquiryPanel(): InquiryPanelViewModel {
       title: styles.title,
       body: styles.body,
       log: styles.log,
+      sr: styles.sr,
       mine: styles.mine,
       permission: styles.permission,
       permissionQuestion: styles.permissionQuestion,
@@ -139,7 +213,7 @@ export function useInquiryPanel(): InquiryPanelViewModel {
     onQuestionKeyDown: (event) => {
       if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
-        send();
+        send(false);
       }
     },
     onQuestionRef,
@@ -155,7 +229,7 @@ export function useInquiryPanel(): InquiryPanelViewModel {
       }
       citationElements.byCitation[`${turnId}:${citationKey}`]?.focus();
     },
-    onSend: send,
+    onSend: () => send(true),
     onToggleActivity: (turnId) => {
       setDisclosures((current) => ({
         ...current,

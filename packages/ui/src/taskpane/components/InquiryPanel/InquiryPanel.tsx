@@ -78,6 +78,7 @@ export function InquiryPanel(): React.JSX.Element | null {
 
       <div
         aria-label={INQUIRY_PANEL_COPY.conversation}
+        aria-live="off"
         className={classes.body}
         role="log"
         tabIndex={0}
@@ -147,6 +148,16 @@ export function InquiryPanel(): React.JSX.Element | null {
             </div>
           ) : null}
         </div>
+      </div>
+
+      <div
+        aria-atomic="true"
+        aria-live="polite"
+        className={classes.sr}
+        data-testid="inquiry-announcer"
+        role="status"
+      >
+        {view.announcement}
       </div>
 
       <InquiryComposer

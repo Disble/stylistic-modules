@@ -45,3 +45,14 @@ export interface InquiryPanel {
   /** Called once the panel is on screen: shows the latest exchange and puts the focus in the question box. */
   shown: () => void
 }
+
+/** One pending step line and, when it has one, its detail box, as last drawn. */
+export interface PendingStepView {
+  line: HTMLElement
+  detail?: HTMLElement
+  label: HTMLElement
+  elapsed?: HTMLElement
+  hasDetail: boolean
+  running: boolean
+  signature: string
+}

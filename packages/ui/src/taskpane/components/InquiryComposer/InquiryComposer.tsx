@@ -25,7 +25,7 @@ export function InquiryComposer({
   return (
     <div className={classes.composer} data-testid="inquiry-composer">
       {error ? (
-        <p className={classes.error} data-testid="inquiry-error" role="alert">
+        <p aria-live="off" className={classes.error} data-testid="inquiry-error" role="alert">
           {error}
         </p>
       ) : null}

@@ -11,6 +11,7 @@ type InquiryPanelClasses = ClassSlots<
   | "title"
   | "body"
   | "log"
+  | "sr"
   | "mine"
   | "permission"
   | "permissionQuestion"
@@ -41,6 +42,8 @@ type InquiryPanelStepOwner = number | "pending";
 /** What the inquiry panel shows and does. */
 export type InquiryPanelViewModel = Readonly<{
   classes: InquiryPanelClasses;
+  /** Text for the polite status region: one line per announcement, never a tick. */
+  announcement: string;
   /** The open conversation; undefined while there is none. */
   inquiry: ResultsPanelInquiry | undefined;
   isReferenceOpen: boolean;

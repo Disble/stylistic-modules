@@ -9,6 +9,7 @@ export const INQUIRY_PANEL_COPY = {
   title: "Consulta",
   back: "Volver a la tarjeta",
   conversation: "Conversación",
+  answerReady: "Respuesta lista.",
   webQuestion: "¿Quieres que busque en la web?",
   webAllow: "Buscar en la web",
   webDecline: "No buscar",

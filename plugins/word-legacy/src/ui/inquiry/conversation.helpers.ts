@@ -14,7 +14,7 @@ import type {
   InquiryTurn
 } from '@stylistic/core'
 import { createButton } from '../kit/button/button'
-import { el, setClass } from '../kit/dom/dom'
+import { clear, el, setClass } from '../kit/dom/dom'
 import { createIcon } from '../kit/icon/icon'
 import { INQUIRY_COPY } from './inquiry.constants'
 import {
@@ -62,8 +62,29 @@ export function sentContext(session: InquirySession, turnIndex: number): Inquiry
   return { card: cardData, surrounding: session.surrounding }
 }
 
+/** The label and value pairs inside a step's detail box. */
+export function fillStepDetail(detail: HTMLElement, pairs: InquiryDetailPair[]): void {
+  clear(detail)
+  for (let i = 0; i < pairs.length; i++) {
+    const pair = pairs[i]
+    if (!pair) continue
+    const group = el('div', 'step-detail-pair')
+    group.appendChild(el('dt', undefined, pair.label))
+    group.appendChild(el('dd', undefined, pair.value))
+    detail.appendChild(group)
+  }
+}
+
+/** One finished step line and, when it has one, its detail box. */
+interface FinishedStepView {
+  line: HTMLElement
+  detail?: HTMLElement
+  label: HTMLElement
+  hasDetail: boolean
+}
+
 /** One step line with its check, text and duration, and its detail box when there is one. */
-export function createFinishedStep(step: InquiryStep, sent: InquirySentContext | undefined, prefix: string, stepIndex: number): { line: HTMLElement; detail?: HTMLElement } {
+export function createFinishedStep(step: InquiryStep, sent: InquirySentContext | undefined, prefix: string, stepIndex: number): FinishedStepView {
   const pairs: InquiryDetailPair[] = inquiryStepDetail(step, sent)
   const hasDetail = pairs.length > 0
   const line = hasDetail ? (el('button', 'step-line inquiry-step') as HTMLButtonElement) : el('div', 'step-line inquiry-step')
@@ -76,14 +97,7 @@ export function createFinishedStep(step: InquiryStep, sent: InquirySentContext |
     detail = el('dl', 'step-detail')
     detail.id = detailId
     detail.hidden = true
-    for (let i = 0; i < pairs.length; i++) {
-      const pair = pairs[i]
-      if (!pair) continue
-      const group = el('div', 'step-detail-pair')
-      group.appendChild(el('dt', undefined, pair.label))
-      group.appendChild(el('dd', undefined, pair.value))
-      detail.appendChild(group)
-    }
+    fillStepDetail(detail, pairs)
     line.addEventListener('click', function () {
       const open = line.getAttribute('aria-expanded') !== 'true'
       line.setAttribute('aria-expanded', open ? 'true' : 'false')
@@ -93,19 +107,22 @@ export function createFinishedStep(step: InquiryStep, sent: InquirySentContext |
   const check = createIcon({ name: 'check', size: 12 })
   check.setAttribute('class', 'icon check')
   line.appendChild(check)
-  line.appendChild(el('span', 'step-label', inquiryStepLabel(step) + ' · ' + inquiryDuration(step.durationMs)))
+  const label = el('span', 'step-label', inquiryStepLabel(step) + ' · ' + inquiryDuration(step.durationMs))
+  line.appendChild(label)
   if (hasDetail) line.appendChild(createChevronRightIcon(12, 'chevron'))
-  return detail ? { line: line, detail: detail } : { line: line }
+  return detail ? { line: line, detail: detail, label: label, hasDetail: true } : { line: line, label: label, hasDetail: false }
 }
 
 /** The line of a step that is still running, with the moving band and its elapsed time. */
-export function createLiveLine(label: string, elapsed: string): { line: HTMLElement; elapsed: HTMLElement } {
+export function createLiveLine(label: string, elapsed: string): { line: HTMLElement; elapsed: HTMLElement; label: HTMLElement } {
   const line = el('div', 'step-line live inquiry-live')
   line.appendChild(el('span', 'live-dot'))
-  line.appendChild(el('span', 'live-label', label))
+  const text = el('span', 'live-label', label)
+  line.appendChild(text)
   const time = el('span', 'elapsed', elapsed)
+  time.setAttribute('aria-hidden', 'true')
   line.appendChild(time)
-  return { line: line, elapsed: time }
+  return { line: line, elapsed: time, label: text }
 }
 
 /** The summary and the folded list of finished steps of one answer. */
@@ -238,6 +255,8 @@ function appendAnswer(
   const parts = splitCitations(turn.answer, turn.sources)
   let paragraph = el('p', 'cited')
   let claim: HTMLElement | undefined
+  let groupClaim: HTMLElement | undefined
+  let groupKeep: HTMLElement | undefined
   let hasCitation = false
 
   function ensureClaim(): HTMLElement {
@@ -248,6 +267,11 @@ function appendAnswer(
     return claim
   }
 
+  function endGroup(): void {
+    groupClaim = undefined
+    groupKeep = undefined
+  }
+
   function endParagraph(): void {
     if (paragraph.firstChild) {
       if (hasCitation) paragraph.className = 'cited has-citations'
@@ -255,6 +279,7 @@ function appendAnswer(
     }
     paragraph = el('p', 'cited')
     claim = undefined
+    endGroup()
     hasCitation = false
   }
 
@@ -266,14 +291,28 @@ function appendAnswer(
       for (let s = 0; s < segments.length; s++) {
         const segment = segments[s]
         if (segment) {
-          const target = ensureClaim()
-          target.appendChild(wrapEmphasis(document.createTextNode(segment), part.strong, part.emphasized))
+          if (groupKeep && /^\s+$/.test(segment)) {
+            groupKeep.appendChild(document.createTextNode(segment))
+          } else {
+            endGroup()
+            const target = ensureClaim()
+            target.appendChild(wrapEmphasis(document.createTextNode(segment), part.strong, part.emphasized))
+          }
         }
         if (s < segments.length - 1) endParagraph()
       }
     } else {
-      const target = ensureClaim()
-      const keep = prepareCitation(target)
+      let target: HTMLElement
+      let keep: HTMLElement
+      if (groupClaim && groupKeep) {
+        target = groupClaim
+        keep = groupKeep
+      } else {
+        target = ensureClaim()
+        keep = prepareCitation(target)
+        groupClaim = target
+        groupKeep = keep
+      }
       const number = part.number
       const button = createCitationButton(number, part.source, function (clicked) {
         onCitation(target, clicked, number)
@@ -289,6 +328,41 @@ function appendAnswer(
   endParagraph()
 }
 
+/** The selection methods of one answer's sources list. */
+interface SourcesSelection {
+  select: (number: number, focus: boolean) => void
+  clear: () => void
+}
+
+/** Keeps one citation, its passage and its source marked across the whole conversation. */
+export interface CitationChoice {
+  choose: (claim: HTMLElement, button: HTMLButtonElement, number: number, sources: SourcesSelection | undefined) => void
+}
+
+/** Creates the shared citation selection of one conversation. */
+export function createCitationChoice(): CitationChoice {
+  let selectedClaim: HTMLElement | undefined
+  let selectedCitation: HTMLButtonElement | undefined
+  let clearSource: (() => void) | undefined
+  return {
+    choose: function (claim, button, number, sources) {
+      if (selectedClaim) setClass(selectedClaim, 'selected', false)
+      if (selectedCitation) selectedCitation.removeAttribute('aria-current')
+      if (clearSource) clearSource()
+      selectedClaim = claim
+      selectedCitation = button
+      setClass(claim, 'selected', true)
+      button.setAttribute('aria-current', 'true')
+      if (sources) {
+        sources.select(number, true)
+        clearSource = function () { sources.clear() }
+      } else {
+        clearSource = undefined
+      }
+    }
+  }
+}
+
 /** The sources of one turn, folded under "Fuentes (N)"; each row can receive focus from its citation. */
 function createSources(
   turn: InquiryTurn,
@@ -296,7 +370,7 @@ function createSources(
   actions: ConversationActions,
   citations: { [number: string]: HTMLButtonElement[] },
   origin: { [number: string]: HTMLButtonElement }
-): { node: HTMLElement; select: (number: number, focus: boolean) => void } {
+): { node: HTMLElement; select: (number: number, focus: boolean) => void; clear: () => void } {
   const listId = 'inquiry-sources-' + turnIndex
   const node = el('section', 'sources inquiry-sources')
   const toggle = el('button', 'sources-toggle inquiry-sources-toggle') as HTMLButtonElement
@@ -365,27 +439,31 @@ function createSources(
   })
   node.appendChild(toggle)
   node.appendChild(list)
+  function clearSelection(): void {
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]
+      if (!item) continue
+      setClass(item, 'selected', false)
+      item.removeAttribute('aria-current')
+    }
+  }
   return {
     node: node,
     select: function (number: number, focus: boolean) {
       setExpanded(toggle, list, true)
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i]
-        if (!item) continue
-        setClass(item, 'selected', false)
-        item.removeAttribute('aria-current')
-      }
+      clearSelection()
       const item = byNumber[String(number)]
       if (!item) return
       setClass(item, 'selected', true)
       item.setAttribute('aria-current', 'true')
       if (focus) item.focus()
-    }
+    },
+    clear: clearSelection
   }
 }
 
 /** One turn's answer: activity first, then the paragraphs and their citations, then the sources. */
-export function createAnswer(turn: InquiryTurn, turnIndex: number, actions: ConversationActions, session: InquirySession): HTMLElement {
+export function createAnswer(turn: InquiryTurn, turnIndex: number, actions: ConversationActions, session: InquirySession, choice?: CitationChoice): HTMLElement {
   const answer = el('div', 'answer inquiry-answer')
   const head = el('div', 'answer-head')
   head.appendChild(createAvatar())
@@ -397,17 +475,10 @@ export function createAnswer(turn: InquiryTurn, turnIndex: number, actions: Conv
   const citations: { [number: string]: HTMLButtonElement[] } = {}
   const origin: { [number: string]: HTMLButtonElement } = {}
   const sourcesView = turn.sources.length > 0 ? createSources(turn, turnIndex, actions, citations, origin) : undefined
-  let selectedClaim: HTMLElement | undefined
-  let selectedCitation: HTMLButtonElement | undefined
+  const selection = choice || createCitationChoice()
   appendAnswer(answer, turn, citations, function (claim, button, number) {
-    if (selectedClaim) setClass(selectedClaim, 'selected', false)
-    if (selectedCitation) selectedCitation.removeAttribute('aria-current')
-    selectedClaim = claim
-    selectedCitation = button
-    setClass(claim, 'selected', true)
-    button.setAttribute('aria-current', 'true')
     origin[String(number)] = button
-    if (sourcesView) sourcesView.select(number, true)
+    selection.choose(claim, button, number, sourcesView)
   })
   if (sourcesView) answer.appendChild(sourcesView.node)
   return answer
@@ -429,6 +500,11 @@ export function createWebPrompt(actions: ConversationActions): HTMLElement {
   node.appendChild(decline)
   node.appendChild(el('p', 'small inquiry-permission-note', INQUIRY_COPY.permissionNote))
   return node
+}
+
+/** The content signature of one step, to update only the one that changed. */
+export function stepSignature(step: InquiryStep): string {
+  return step.kind + '|' + step.state + '|' + (step.query || '') + '|' + (step.result || '') + '|' + String(step.durationMs)
 }
 
 /** One elapsed node of a running step and how long it had already run when last polled. */
