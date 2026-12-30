@@ -290,13 +290,48 @@ describe('editing a pending proposal on the card', () => {
     await settle()
     expect(one<HTMLTextAreaElement>(card(h.root, 'a'), '.field textarea').value).toBe('autor')
     expect(card(h.root, 'a').textContent).toContain('El texto cambió en el documento. No se modificó nada.')
-    expect(card(h.root, 'a').querySelector('.diff-suggested')?.textContent).toBe('gato')
+    expect(card(h.root, 'a').querySelector('.diff-suggested')).toBeNull()
 
     conflict = false
     button(card(h.root, 'a'), 'Guardar propuesta').click()
     await settle()
     expect(one<HTMLTextAreaElement>(card(h.root, 'a'), '.field textarea').value).toBe('autor')
     expect(card(h.root, 'a').textContent).toContain('No se pudo cambiar la propuesta. La sugerencia sigue como estaba.')
+    button(card(h.root, 'a'), 'Cancelar').click()
+    await settle()
+    expect(one(card(h.root, 'a'), '.diff-suggested').textContent).toBe('gato')
+  })
+})
+
+describe('the approved card order', () => {
+  it('draws the normal card as category, original, proposal, initial proposal, reason, actions and more', async function () {
+    const h = mount()
+    await settle()
+    h.push({ phase: 'done', items: [item('a', { initialText: 'gato', origin: 'author' }, { suggestedText: 'nuevo' })] })
+    await settle()
+    const root = card(h.root, 'a')
+    const nodes = root.querySelectorAll('.badges, .diff-original, .diff-suggested, .changed, .card-justification, .card-footer, .more')
+    const order: string[] = []
+    for (let i = 0; i < nodes.length; i++) order.push((nodes[i] as HTMLElement).className.split(' ')[0] as string)
+    expect(order).toEqual(['badges', 'diff-original', 'diff-suggested', 'changed', 'card-justification', 'card-footer', 'more'])
+    expect(one(root, '.card-area').nextElementSibling?.className).toBe('changed')
+  })
+
+  it('draws the editing card as category, original, field and reason, without proposal, initial proposal or actions', async function () {
+    const h = mount()
+    await settle()
+    h.push({ phase: 'done', items: [item('a', { initialText: 'gato', origin: 'author' }, { suggestedText: 'nuevo' })] })
+    await settle()
+    button(card(h.root, 'a'), 'Editar').click()
+    const root = card(h.root, 'a')
+    const nodes = root.querySelectorAll('.badges, .diff-original, .field, .card-justification')
+    const order: string[] = []
+    for (let i = 0; i < nodes.length; i++) order.push((nodes[i] as HTMLElement).className.split(' ')[0] as string)
+    expect(order).toEqual(['badges', 'diff-original', 'field', 'card-justification'])
+    expect(one(root, '.card-area').nextElementSibling?.className).toBe('field')
+    for (const hidden of ['.diff-suggested', '.changed', '.card-footer', '.more', '.card-note']) {
+      expect(root.querySelector(hidden)).toBeNull()
+    }
   })
 })
 

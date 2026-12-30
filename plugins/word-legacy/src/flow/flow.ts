@@ -26,7 +26,7 @@ import type { Meta } from '../../lib/revise/revise.types'
 import type { AnalysisProfileId } from '../domain/hubWire/hubWire.types'
 import { splitText } from '../domain/chunker/chunker'
 import type { FlowState, Ports, Flow } from './flow.types'
-import { snapshotOf, tagOf, proposalText, presentControlIds, restoredItems, hasOpenTracked } from './flow.helpers'
+import { snapshotOf, tagOf, proposalText, resolutionProposal, presentControlIds, restoredItems, hasOpenTracked } from './flow.helpers'
 import { POLL_INTERVAL_MS, AUTHOR, TRACKED_MESSAGE } from './flow.constants'
 import { CONFLICT_UPDATE_MESSAGE } from '../domain/updateMessages/updateMessages.constants'
 import { readAndCompare as readMarkAndCompare, conflictOf as conflictOutcome, recoverEntry, runUpdate } from './flow.update'
@@ -427,6 +427,7 @@ export function createFlow(ports: Ports): Flow {
       const entry = ledger.filter(function (candidate) { return candidate.suggestion.id === suggestionId })[0]
       const current = proposalText(item.suggestion)
       const initial = entry && entry.initialText !== undefined ? entry.initialText : current
+      const reported = resolutionProposal(entry, item.suggestion)
       return readMarkAndCompare(host, item).then(function (result) {
         if (!result.match) {
           conflictOutcome(host, item, result.reading, [current, initial])
@@ -440,7 +441,8 @@ export function createFlow(ports: Ports): Flow {
           publish(state)
           ledger = recordResolution(ledger, suggestionId, action, action === 'accept' ? 'accepted' : 'rejected')
           void persist()
-          return ports.hub.feedback(suggestionId, action, comment).then(undefined, function () {
+          const sent = reported ? ports.hub.feedback(suggestionId, action, comment, reported) : ports.hub.feedback(suggestionId, action, comment)
+          return sent.then(undefined, function () {
             // Feedback never undoes a resolved change.
           })
         })

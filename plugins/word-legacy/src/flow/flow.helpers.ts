@@ -2,6 +2,7 @@ import type { LedgerEntry } from '../domain/ledger/ledger.types'
 import type { Item } from '../domain/item/item.types'
 import type { Suggestion } from '../domain/suggestion/suggestion.types'
 import { suggestionTag } from '@stylistic/core'
+import type { ProposalOrigin } from '@stylistic/core'
 import { RESOLVED_OUTSIDE_NOTE } from '@stylistic/design'
 import type { FlowState, PublishContext } from './flow.types'
 
@@ -136,4 +137,12 @@ export function hasOpenTracked(entries: LedgerEntry[]): boolean {
     if (entry.tracked && isOpen(entry)) return true
   }
   return false
+}
+
+/** What accept or reject reports about a changed proposal, when it is not the initial one. */
+export function resolutionProposal(entry: LedgerEntry | undefined, suggestion: Suggestion): { text: string; origin: ProposalOrigin } | undefined {
+  if (!entry || entry.initialText === undefined) return undefined
+  const text = proposalText(suggestion)
+  if (text === entry.initialText) return undefined
+  return { text: text, origin: entry.origin || 'author' }
 }

@@ -1,5 +1,5 @@
-import { inquiryExcerpt, InquirySession } from '@stylistic/core'
-import type { InquiryAvailability, InquiryDocument, InquiryModel, InquiryStep } from '@stylistic/core'
+import { inquiryExcerpt, InquirySession, sameInquiryCard } from '@stylistic/core'
+import type { InquiryAvailability, InquiryCard, InquiryDocument, InquiryModel, InquiryStep } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
 import type { Item } from '../../domain/item/item.types'
 import type { Suggestion } from '../../domain/suggestion/suggestion.types'
@@ -56,16 +56,11 @@ function canUseAlternative(ctx: AppContext, item: Item): boolean {
   )
 }
 
-/** Whether both cards are the same suggestion for keeping one conversation. */
-export function sameConversationCard(card: Suggestion, candidate: Suggestion): boolean {
-  return (
-    card.id === candidate.id &&
-    card.context === candidate.context &&
-    card.anchor === candidate.anchor &&
-    card.justification === candidate.justification &&
-    card.type === candidate.type &&
-    card.category === candidate.category
-  )
+/** Whether the captured card and the card now are the same suggestion for keeping one conversation. */
+export function sameConversationCard(card: Readonly<InquiryCard>, suggestion: Suggestion, initialText?: string): boolean {
+  if (card.type !== suggestion.type) return false
+  if (sameInquiryCard(card, suggestion)) return true
+  return initialText !== undefined && sameInquiryCard(card, { ...suggestion, initialText: initialText })
 }
 
 /** A new in-memory conversation for one card. */
@@ -85,6 +80,7 @@ function sessionOf(ctx: AppContext, item: Item): InquirySession {
     {
       progress: function () { return ctx.inquiry.progress === true },
       alternatives: function () { return ctx.inquiry.alternatives === true },
+      proposalText: function () { return ctx.inquiry.proposalText === true },
       models: ctx.inquiry.models as readonly InquiryModel[] | undefined,
       defaultModel: ctx.inquiry.defaultModel,
       ...(progressOf ? { progressOf: function (id: string) { return progressOf(id) } } : {}),
@@ -130,6 +126,7 @@ function sessionAfterChange(ctx: AppContext, item: Item, previous: InquirySessio
 /** Brings one held entry up to date with the current card. */
 function refreshEntry(ctx: AppContext, held: InquiryEntry, item: Item, key: string, onBack: () => void, onUseAlternative?: (text: string) => void): InquiryEntry {
   held.suggestion = item.suggestion
+  held.session.setProposal(proposalText(item.suggestion))
   if (held.renderedKey === key) return held
   held.session = sessionAfterChange(ctx, item, held.session)
   held.panel.destroy()
@@ -144,7 +141,7 @@ export function entryOf(ctx: AppContext, item: Item, onBack: () => void, onUseAl
   const entries = ctx.inquiry.entries
   for (let i = 0; i < entries.length; i++) {
     const held = entries[i] as InquiryEntry
-    if (sameConversationCard(held.suggestion, item.suggestion)) return refreshEntry(ctx, held, item, key, onBack, onUseAlternative)
+    if (held.suggestion.id === item.suggestion.id && sameConversationCard(held.session.card, item.suggestion, item.initialText)) return refreshEntry(ctx, held, item, key, onBack, onUseAlternative)
   }
   const session = sessionOf(ctx, item)
   const entry: InquiryEntry = {

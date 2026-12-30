@@ -24,7 +24,7 @@ export function startPane(): void {
     start: function (documentId, body) { return getHub().start(documentId, body) },
     poll: function (id) { return getHub().poll(id) },
     cancel: function (id) { return getHub().cancel(id) },
-    feedback: function (id, action, comment) { return getHub().feedback(id, action, comment) },
+    feedback: function (id, action, comment, proposal) { return getHub().feedback(id, action, comment, proposal) },
     canInquire: function () {
       return Promise.resolve().then(function () { return getHub().canInquire() }).catch(function () { return false })
     },

@@ -22,6 +22,8 @@ export interface InquiryState {
   progress: boolean
   /** The hub announced structured alternatives for the questions of this pane. */
   alternatives: boolean
+  /** The hub announces the current proposal in follow-ups and accepts it in feedback. */
+  proposalText: boolean
   /** The models the hub offers, the usual one first, when it announced any. */
   models?: readonly InquiryModel[]
   /** The model the hub usually uses. */

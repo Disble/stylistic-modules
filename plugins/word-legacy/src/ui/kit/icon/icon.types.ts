@@ -14,6 +14,7 @@ type IconName =
   | 'selection'
   | 'edit'
   | 'arrowUndo'
+  | 'chat'
 
 /** One stroke of an icon. */
 export interface Part {

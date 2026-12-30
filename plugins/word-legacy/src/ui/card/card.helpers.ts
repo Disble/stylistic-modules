@@ -108,25 +108,28 @@ function cardArea(onActivate: () => void): HTMLElement {
   return area
 }
 
-/** What a card says: why it failed, or the suggested change with a button that goes to it in the document. */
-export function appendContent(node: HTMLElement, item: Item, handlers: CardHandlers): void {
+/** What a card says: why it failed, the original and proposal (no proposal while editing), or the comment reason. */
+export function appendContent(node: HTMLElement, item: Item, handlers: CardHandlers, editing: boolean): boolean {
   const suggestion = item.suggestion
   if (item.status === 'failed') {
     node.appendChild(el('div', 'failure-label', failureHeadline(suggestion, item.reason)))
     node.appendChild(el('div', 'card-justification', suggestion.justification))
     const detail = failureDetail(item.reason, item.message)
     if (detail) node.appendChild(el('div', 'failure-detail', detail))
-    return
+    return true
   }
   const area = cardArea(function () { handlers.onNavigate(suggestion.id) })
-  if (suggestion.type !== 'comment-only') {
-    const diff = el('div', 'card-diff')
-    diff.appendChild(el('div', 'diff-original', suggestion.anchor))
-    diff.appendChild(el('div', 'diff-suggested', suggestion.suggestedText || ''))
-    area.appendChild(diff)
+  if (suggestion.type === 'comment-only') {
+    area.appendChild(el('div', 'card-justification', suggestion.justification))
+    node.appendChild(area)
+    return true
   }
-  area.appendChild(el('div', 'card-justification', suggestion.justification))
+  const diff = el('div', 'card-diff')
+  diff.appendChild(el('div', 'diff-original', suggestion.anchor))
+  if (!editing) diff.appendChild(el('div', 'diff-suggested', suggestion.suggestedText || ''))
+  area.appendChild(diff)
   node.appendChild(area)
+  return false
 }
 
 /** The notes under a card: why navigating failed, and how the last resolution ended. */
@@ -167,6 +170,9 @@ function editBlock(view: CardView, handlers: CardHandlers): HTMLElement {
   label.setAttribute('for', inputId)
   field.appendChild(label)
   const blankNote = el('div', 'small field-blank')
+  const startBlank = view.editText.replace(/^\s+|\s+$/g, '').length === 0
+  blankNote.hidden = !startBlank
+  if (startBlank) blankNote.textContent = BLANK_PROPOSAL_MESSAGE
   const textarea = createTextArea({
     id: inputId,
     ariaLabel: PROPOSAL_FIELD_LABEL,
@@ -178,11 +184,11 @@ function editBlock(view: CardView, handlers: CardHandlers): HTMLElement {
       handlers.onEditInput(id, value)
       const blank = value.replace(/^\s+|\s+$/g, '').length === 0
       save.disabled = blank || view.updating
+      blankNote.hidden = !blank
       blankNote.textContent = blank ? BLANK_PROPOSAL_MESSAGE : ''
     }
   })
   field.appendChild(textarea)
-  if (view.editText.replace(/^\s+|\s+$/g, '').length === 0) blankNote.textContent = BLANK_PROPOSAL_MESSAGE
   field.appendChild(blankNote)
   if (view.editNote) {
     const note = el('div', 'small field-note', view.editNote)
@@ -296,7 +302,7 @@ export function footerOf(view: CardView, handlers: CardHandlers): HTMLElement | 
 export function inquireRow(view: Pick<CardView, 'canInquire' | 'resolving' | 'item'>, handlers: Pick<CardHandlers, 'onInquire'>): HTMLElement | undefined {
   if (!view.canInquire || view.resolving || view.item.status !== 'marked') return undefined
   const row = el('div', 'card-inquire')
-  row.appendChild(createButton({ label: INQUIRE_LABEL, variant: 'subtle', onClick: function () { handlers.onInquire(view.item.suggestion.id) } }))
+  row.appendChild(createButton({ label: INQUIRE_LABEL, variant: 'subtle', icon: createIcon({ name: 'chat', size: 20 }), onClick: function () { handlers.onInquire(view.item.suggestion.id) } }))
   return row
 }
 
@@ -329,4 +335,13 @@ function categoryAccent(category: string): string {
   if (startsWith(key, 'puntuac') || startsWith(key, 'punctuation')) return 'punctuation'
   if (startsWith(key, 'estilo') || startsWith(key, 'style')) return 'style'
   return 'neutral'
+}
+
+/** The hidden polite status region of one card. */
+export function appendLive(node: HTMLElement, view: CardView): void {
+  const live = el('div', 'sr-only card-live', view.announcement || '')
+  live.setAttribute('role', 'status')
+  live.setAttribute('aria-live', 'polite')
+  live.setAttribute('aria-atomic', 'true')
+  node.appendChild(live)
 }

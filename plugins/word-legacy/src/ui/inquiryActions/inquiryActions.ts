@@ -1,5 +1,6 @@
 import type { InquiryAvailability } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
+import { proposalText } from '../../flow/flow.helpers'
 import { INQUIRY_RETRY, LIVE_INQUIRY_ENTRIES } from './inquiryActions.constants'
 import { addEntries, cancelInquiryRetry, entryOf, focusEntry, itemWhere, refreshPanels, sameConversationCard, scheduleInquiryRetry } from './inquiryActions.helpers'
 import type { InquiryState } from './inquiryActions.types'
@@ -21,7 +22,7 @@ export function stopAllInquiries(): void {
 
 /** The questions of a pane that has just been opened: none, and no entry until the hub allows it. */
 export function createInquiryState(): InquiryState {
-  return { available: false, progress: false, alternatives: false, entries: [], open: undefined, listScroll: 0 }
+  return { available: false, progress: false, alternatives: false, proposalText: false, entries: [], open: undefined, listScroll: 0 }
 }
 
 /** Asks the hub whether this pane may ask questions and what it announced; a review on screen then gets its entries. */
@@ -51,6 +52,7 @@ export function detectInquiries(ctx: AppContext): void {
     ctx.inquiry.available = false
     ctx.inquiry.progress = false
     ctx.inquiry.alternatives = false
+    ctx.inquiry.proposalText = false
     const entries = ctx.inquiry.entries
     for (let index = 0; index < entries.length; index++) {
       const entry = entries[index]
@@ -69,6 +71,7 @@ export function detectInquiries(ctx: AppContext): void {
     ctx.inquiry.available = true
     ctx.inquiry.progress = availability.progress === true
     ctx.inquiry.alternatives = availability.alternatives === true
+    ctx.inquiry.proposalText = availability.proposalText === true
     ctx.inquiry.models = availability.models
     ctx.inquiry.defaultModel = availability.defaultModel
     addEntries(ctx, function (id) { openInquiry(ctx, id) })
@@ -114,11 +117,10 @@ export function dropPastInquiries(ctx: AppContext): void {
   for (let index = 0; index < state.entries.length; index++) {
     const entry = state.entries[index]
     if (!entry) continue
-    const item = itemWhere(ctx, function (suggestion) {
-      return sameConversationCard(entry.suggestion, suggestion)
-    })
-    if (item) {
+    const item = itemWhere(ctx, function (suggestion) { return suggestion.id === entry.suggestion.id })
+    if (item && sameConversationCard(entry.session.card, item.suggestion, item.initialText)) {
       entry.suggestion = item.suggestion
+      entry.session.setProposal(proposalText(item.suggestion))
       kept.push(entry)
     } else {
       entry.panel.destroy()
