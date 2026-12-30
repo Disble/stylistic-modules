@@ -87,4 +87,67 @@ describe('wordChanges', () => {
     expect(optionOf(runs)).toBe('Uno\ndos tres')
     expect(baseOf(runs).replace(/\s+/g, ' ')).toBe('Uno dos tres')
   })
+
+  it('keeps the base separation when the option drops the space', () => {
+    expect(wordChanges('A mi casa', 'mi casa')).toStrictEqual([
+      { equal: '', removed: 'A', added: '' },
+      { equal: ' mi casa', removed: '', added: '' }
+    ])
+    expect(wordChanges('Ya no, dijo.', 'no, dijo.')).toStrictEqual([
+      { equal: '', removed: 'Ya', added: '' },
+      { equal: ' no, dijo.', removed: '', added: '' }
+    ])
+  })
+
+  it('treats a surrogate pair as one sign', () => {
+    expect(wordChanges('Hola 😀', 'Hola 😁')).toStrictEqual([
+      { equal: 'Hola', removed: '', added: '' },
+      { equal: '', removed: ' 😀', added: ' 😁' }
+    ])
+  })
+
+  it('reconstructs option and base after collapsing spaces and never splits a surrogate pair', () => {
+    const collapse = (text: string): string => text.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '')
+    const hasLoneSurrogate = (text: string): boolean => {
+      for (let index = 0; index < text.length; index += 1) {
+        const code = text.charCodeAt(index)
+        if (code >= 0xd800 && code <= 0xdbff) {
+          const next = text.charCodeAt(index + 1)
+          if (!(next >= 0xdc00 && next <= 0xdfff)) return true
+          index += 1
+        } else if (code >= 0xdc00 && code <= 0xdfff) {
+          return true
+        }
+      }
+      return false
+    }
+    const cases: [string, string][] = [
+      ['El gato duerme.', 'El gato descansa.'],
+      ['Uno\ndos tres', 'Uno\ndos cuatro'],
+      ['Sin espacio', 'Con espacio nuevo'],
+      ['Se quita una palabra del final.', 'Se quita una palabra.'],
+      ['', 'Solo añadido\ncon salto.'],
+      ['Solo quitado\ncon salto.', ''],
+      ['A, B; C.', 'A, X; C.'],
+      ['La tía Bunny estaba borracha.', 'La tía Bunny estaba cansada.'],
+      ['Primero\nsegundo\ntercero', 'Primero\ncambiado\ntercero'],
+      ['Hola,  mundo!', 'Hola, mundo?'],
+      ['Uno dos\ntres', 'Uno\ndos tres'],
+      ['A mi casa', 'mi casa'],
+      ['Ya no, dijo.', 'no, dijo.'],
+      ['Hola 😀', 'Hola 😁']
+    ]
+    for (const entry of cases) {
+      const base = entry[0]
+      const option = entry[1]
+      const runs = wordChanges(base, option)
+      expect(collapse(optionOf(runs))).toBe(collapse(option))
+      expect(collapse(baseOf(runs))).toBe(collapse(base))
+      for (const run of runs) {
+        expect(hasLoneSurrogate(run.equal)).toBe(false)
+        expect(hasLoneSurrogate(run.removed)).toBe(false)
+        expect(hasLoneSurrogate(run.added)).toBe(false)
+      }
+    }
+  })
 })

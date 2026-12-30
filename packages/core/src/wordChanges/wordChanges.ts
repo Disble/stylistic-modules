@@ -36,6 +36,16 @@ interface ChangeBlock {
 
 type Block = EqualBlock | ChangeBlock
 
+function isHighSurrogate(ch: string): boolean {
+  const code = ch.charCodeAt(0)
+  return code >= 0xd800 && code <= 0xdbff
+}
+
+function isLowSurrogate(ch: string): boolean {
+  const code = ch.charCodeAt(0)
+  return code >= 0xdc00 && code <= 0xdfff
+}
+
 /** Splits text into tokens, each carrying the whitespace before it. */
 function tokenize(text: string): Token[] {
   const tokens: Token[] = []
@@ -59,6 +69,8 @@ function tokenize(text: string): Token[] {
     if (WORD_CHAR.test(first)) {
       word = true
       while (index < text.length && WORD_CHAR.test(text.charAt(index))) index += 1
+    } else if (isHighSurrogate(first) && index + 1 < text.length && isLowSurrogate(text.charAt(index + 1))) {
+      index += 2
     } else {
       index += 1
     }
@@ -165,6 +177,18 @@ function equalOptionText(block: EqualBlock): string {
   return text
 }
 
+function equalRunText(block: EqualBlock, afterChange: boolean): string {
+  let text = ''
+  for (let index = 0; index < block.pairs.length; index += 1) {
+    const pair = block.pairs[index] as EqualPair
+    if (index === 0 && afterChange && !SPACE_CHAR.test(pair.option.charAt(0)) && SPACE_CHAR.test(pair.base.charAt(0))) {
+      text += ' '
+    }
+    text += pair.option
+  }
+  return text
+}
+
 /** Joins the two changes when fewer than two words of unchanged text separate them. */
 function joinCloseChanges(blocks: Block[]): Block[] {
   const joined: Block[] = []
@@ -202,7 +226,8 @@ export function wordChanges(base: string, option: string): WordChangeRun[] {
   for (let index = 0; index < blocks.length; index += 1) {
     const block = blocks[index] as Block
     if (block.kind === 'equal') {
-      runs.push({ equal: equalOptionText(block), removed: '', added: '' })
+      const previous = index > 0 ? (blocks[index - 1] as Block) : undefined
+      runs.push({ equal: equalRunText(block, !!previous && previous.kind === 'change'), removed: '', added: '' })
     } else {
       runs.push({ equal: '', removed: block.removed, added: block.added })
     }
