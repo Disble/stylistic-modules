@@ -68,6 +68,7 @@ export function addEntries(ctx: AppContext, onInquire: (id: string) => void): vo
   const cards = ctx.root.querySelectorAll('.card')
   for (let i = 0; i < cards.length; i++) {
     const card = cards[i] as HTMLElement
+    if (card.querySelector('.card-inquire')) continue
     const id = card.getAttribute('data-suggestion-id') as string
     const item = itemWhere(ctx, function (suggestion) { return suggestion.id === id })
     const row = item && inquireRow({ canInquire: true, resolving: !!ctx.s.resolving[id], item: item }, { onInquire: onInquire })

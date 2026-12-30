@@ -1,6 +1,7 @@
 import type { Filter } from '../../domain/results/results.types'
 import type { LocalPreferences, SettingsValues } from '../../domain/preferences/preferences.types'
 import type { WaitingState } from '../../domain/waiting/waiting.types'
+import type { Suggestion } from '../../domain/suggestion/suggestion.types'
 import type { Flow, FlowState } from '../../flow/flow.types'
 import type { Hub } from '@stylistic/hub-client'
 import type { InquiryState } from '../inquiryActions/inquiryActions.types'
@@ -82,8 +83,8 @@ export interface AppState {
   waitingScreen: WaitingScreen | undefined
   lastSelectionText: string | undefined
   drawn: DrawnNodes | undefined
-  /** The review state whose availability was last checked, so redraws do not ask again. */
-  inquiryReview?: FlowState
+  /** The suggestions of the review whose availability was last checked, so decisions and redraws do not ask again. */
+  inquiryReview?: readonly Suggestion[]
   saved: SettingsValues
   draft: SettingsValues
   maxLength: number

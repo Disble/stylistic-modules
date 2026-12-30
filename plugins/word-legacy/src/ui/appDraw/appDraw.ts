@@ -1,4 +1,5 @@
 import type { AppContext } from '../app/app.types'
+import type { Suggestion } from '../../domain/suggestion/suggestion.types'
 import { clear, el } from '../kit/dom/dom'
 import { body } from '../appViews/appViews'
 import { footer, overlays } from '../appChrome/appChrome'
@@ -31,9 +32,33 @@ export function fitBody(ctx: AppContext): void {
 export function render(ctx: AppContext): void {
   const s = ctx.s
   if (s.current.phase === 'done') {
-    if (s.inquiryReview !== s.current) {
-      const firstShowing = s.inquiryReview === undefined
-      s.inquiryReview = s.current
+    const previous = s.inquiryReview
+    let sameReview = previous !== undefined
+    if (previous !== undefined) {
+      for (let index = 0; index < s.current.items.length; index++) {
+        const item = s.current.items[index]
+        if (!item) continue
+        let found = false
+        for (let held = 0; held < previous.length; held++) {
+          if (previous[held] === item.suggestion) {
+            found = true
+            break
+          }
+        }
+        if (!found) {
+          sameReview = false
+          break
+        }
+      }
+    }
+    if (!sameReview) {
+      const firstShowing = previous === undefined
+      const suggestions: Suggestion[] = []
+      for (let index = 0; index < s.current.items.length; index++) {
+        const item = s.current.items[index]
+        if (item) suggestions.push(item.suggestion)
+      }
+      s.inquiryReview = suggestions
       if (!(firstShowing && ctx.inquiry.checking === true)) detectInquiries(ctx)
     }
   } else if (s.inquiryReview !== undefined) {
