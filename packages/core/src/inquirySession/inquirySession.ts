@@ -5,6 +5,8 @@ import { inquiryStepsFromActivity } from './inquirySession.helpers'
 import type {
   AskInquiry,
   InquiryActivity,
+  InquiryAlternative,
+  InquiryAlternatives,
   InquiryModel,
   InquiryModelOption,
   InquiryReply,
@@ -36,6 +38,34 @@ function isValidReply(reply: unknown): reply is InquiryReply {
   return typeof candidate.threadId === 'string' && candidate.threadId.length > 0 && typeof candidate.answer === 'string' && candidate.answer.length > 0
 }
 
+function isRecord(value: unknown): value is { [key: string]: unknown } {
+  return typeof value === 'object' && value !== null
+}
+
+function isNonBlank(value: unknown): value is string {
+  return typeof value === 'string' && /\S/.test(value)
+}
+
+/** Keeps a reply's alternatives only when their shape is the contract's; malformed data is ignored. */
+function cleanAlternatives(value: unknown): InquiryAlternatives | undefined {
+  if (!isRecord(value)) return undefined
+  const title = value.title
+  if (!isNonBlank(title)) return undefined
+  const list = value.options
+  if (!Array.isArray(list)) return undefined
+  const options: InquiryAlternative[] = []
+  for (let index = 0; index < list.length; index += 1) {
+    const entry = list[index]
+    if (!isRecord(entry)) continue
+    const intent = entry.intent
+    const text = entry.text
+    if (!isNonBlank(intent) || !isNonBlank(text)) continue
+    options.push({ intent: intent, text: text })
+  }
+  if (options.length === 0) return undefined
+  return { title: title, options: options }
+}
+
 /** Take only the text around an unambiguous anchor in the card's existing local context. */
 export function inquiryExcerpt(card: InquiryCard): EditorialInquiry['surrounding'] {
   const { context, anchor } = card
@@ -53,6 +83,8 @@ export type ReadInquiryDocument = (
 export interface InquirySessionOptions {
   /** Whether the hub announced progress, or a check of the current announcement; without it no progressId is sent and no poll runs. */
   progress?: boolean | (() => boolean)
+  /** Whether the hub announced alternatives, or a check of the current announcement; without it no alternatives is requested. */
+  alternatives?: boolean | (() => boolean)
   /** The models the hub offers; absent when it announced none. */
   models?: readonly InquiryModel[]
   /** The model the hub usually uses. */
@@ -73,6 +105,7 @@ export class InquirySession {
   private webPending = false
   private resolvedSurrounding?: EditorialInquiry['surrounding']
   private readonly progressSetting: boolean | (() => boolean)
+  private readonly alternativesSetting: boolean | (() => boolean)
   private readonly progressOf?: (progressId: string) => Promise<readonly InquiryStep[]>
   private readonly later?: (run: () => void, ms: number) => () => void
   private readonly now: () => number
@@ -104,6 +137,7 @@ export class InquirySession {
     this.snapshot = captureEditorialInquiry('', source, fitInquirySurrounding(surrounding))
     const settings = options ?? {}
     this.progressSetting = settings.progress === undefined ? false : settings.progress
+    this.alternativesSetting = settings.alternatives === undefined ? false : settings.alternatives
     this.progressOf = settings.progressOf
     this.later = settings.later
     this.now = settings.now ?? function () { return new Date().getTime() }
@@ -128,6 +162,11 @@ export class InquirySession {
   /** Whether the hub that answers now announced progress; polling needs the current announcement. */
   private progressAvailable(): boolean {
     const setting = this.progressSetting
+    return typeof setting === 'function' ? setting() === true : setting === true
+  }
+
+  private alternativesAvailable(): boolean {
+    const setting = this.alternativesSetting
     return typeof setting === 'function' ? setting() === true : setting === true
   }
 
@@ -330,8 +369,8 @@ export class InquirySession {
   /** Sends one question and records its reply, whichever kind of question it is. */
   private submit(
     request:
-      | (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string })
-      | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string },
+      | (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string; alternatives?: true })
+      | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true },
     question: string,
     webAllowed: boolean
   ): Promise<void> | undefined {
@@ -369,15 +408,16 @@ export class InquirySession {
     })
   }
 
-  /** Adds the chosen model and, when announced, the progressId to a question request. */
+  /** Adds the chosen model and, when announced, the progressId and alternatives to a question request. */
   private requestOf(
     request:
-      | (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string })
-      | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string },
+      | (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string; alternatives?: true })
+      | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true },
     progressId: string | undefined
-  ): (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string }) | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string } {
+  ): (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string; alternatives?: true }) | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true } {
     if (progressId !== undefined) request.progressId = progressId
     if (this.chosenModel !== undefined) request.model = this.chosenModel
+    if (this.alternativesAvailable()) request.alternatives = true
     return request
   }
 
@@ -461,6 +501,7 @@ export class InquirySession {
   private addTurn(question: string, reply: InquiryReply, webAllowed: boolean): void {
     const replySources = reply.sources
     const sources: InquirySource[] = Array.isArray(replySources) ? replySources.slice() : []
+    const alternatives = cleanAlternatives(reply.alternatives)
     const replyActivity = reply.activity
     const activity: InquiryActivity[] = Array.isArray(replyActivity) ? replyActivity.slice() : []
     const replySteps = reply.steps
@@ -470,6 +511,7 @@ export class InquirySession {
       question,
       answer: reply.answer,
       sources,
+      ...(alternatives ? { alternatives } : {}),
       activity,
       steps,
       ...(typeof elapsedMs === 'number' && isFinite(elapsedMs) && elapsedMs >= 0 ? { elapsedMs } : {}),

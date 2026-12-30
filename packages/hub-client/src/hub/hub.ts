@@ -10,6 +10,7 @@ interface Announcement {
   key: string
   allowProgress: boolean
   allowModels: boolean
+  allowAlternatives: boolean
 }
 
 /** Shared by every client, because a host may build one for each operation; only the last pair asked is kept. */
@@ -30,8 +31,8 @@ function readAnnouncement(key: string): Announcement | undefined {
 }
 
 /** Remembers what this hub and token announced, replacing any older hub and token. */
-function writeAnnouncement(key: string, allowProgress: boolean, allowModels: boolean): void {
-  lastAnnouncement = { key: key, allowProgress: allowProgress, allowModels: allowModels }
+function writeAnnouncement(key: string, allowProgress: boolean, allowModels: boolean, allowAlternatives: boolean): void {
+  lastAnnouncement = { key: key, allowProgress: allowProgress, allowModels: allowModels, allowAlternatives: allowAlternatives }
 }
 
 /** Hub API v1 client. Every method returns a Promise. */
@@ -92,12 +93,12 @@ export function createHub(options: HubOptions): Hub {
       function (result) {
         const availability = cleanInquiryAvailability(result)
         if (sequence === availabilitySequence) {
-          writeAnnouncement(key, availability.available && availability.progress, availability.available && availability.models !== undefined)
+          writeAnnouncement(key, availability.available && availability.progress, availability.available && availability.models !== undefined, availability.available && availability.alternatives === true)
         }
         return availability
       },
       function () {
-        if (sequence === availabilitySequence) writeAnnouncement(key, false, false)
+        if (sequence === availabilitySequence) writeAnnouncement(key, false, false, false)
         return { available: false, progress: false }
       }
     )
@@ -138,7 +139,7 @@ export function createHub(options: HubOptions): Hub {
     },
     inquire: function (body) {
       const announced = readAnnouncement(key)
-      return call<unknown>('POST', '/inquiries', cleanInquiryRequest(body, announced ? announced.allowProgress : false, announced ? announced.allowModels : false)).then(cleanInquiryReply)
+      return call<unknown>('POST', '/inquiries', cleanInquiryRequest(body, announced ? announced.allowProgress : false, announced ? announced.allowModels : false, announced ? announced.allowAlternatives : false)).then(cleanInquiryReply)
     },
     preferences: function () {
       return call<UserPreferences>('GET', '/preferences')

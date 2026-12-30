@@ -11,6 +11,20 @@ export interface InquirySource {
   excerpt?: string
 }
 
+/** One offered wording for the card's passage. */
+export interface InquiryAlternative {
+  /** One short sentence saying what this option keeps or changes. */
+  intent: string
+  /** Complete wording that can replace the card's passage as it is. */
+  text: string
+}
+
+/** The optional alternatives a reply may carry. */
+export interface InquiryAlternatives {
+  title: string
+  options: InquiryAlternative[]
+}
+
 /** One tool the investigator ran while answering. */
 export interface InquiryActivity {
   tool: string
@@ -49,6 +63,7 @@ export interface InquiryModelOption extends InquiryModel {
 export interface InquiryAvailability {
   available: boolean
   progress: boolean
+  alternatives?: boolean
   models?: readonly InquiryModel[]
   defaultModel?: string | null
 }
@@ -73,8 +88,8 @@ export interface InquirySentContext {
 /** Only the first question sends the captured text; permission is sent only to repeat the last one. */
 export type AskInquiry = (
   request:
-    | (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string })
-    | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string }
+    | (EditorialInquiry & { allowWeb?: true; progressId?: string; model?: string; alternatives?: true })
+    | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true }
 ) => Promise<InquiryReply>
 
 /** What one answer carries besides the thread; an older hub omits all of it. */
@@ -82,6 +97,7 @@ export interface InquiryReply {
   threadId: string
   answer: string
   sources?: InquirySource[]
+  alternatives?: InquiryAlternatives
   activity?: InquiryActivity[]
   steps?: InquiryStep[]
   /** Real time of the question, when the hub reported it; parallel lookups overlap the steps' sum. */
@@ -94,6 +110,7 @@ export interface InquiryTurn {
   question: string
   answer: string
   sources: InquirySource[]
+  alternatives?: InquiryAlternatives
   activity: InquiryActivity[]
   steps: InquiryStep[]
   /** Real time of the question, when the hub reported it. */

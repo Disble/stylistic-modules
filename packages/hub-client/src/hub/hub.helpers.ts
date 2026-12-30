@@ -1,5 +1,5 @@
 import { REQUEST_COUNTER, VERSION_PATTERN } from './hub.constants'
-import type { HubError, HttpRequest, HttpResponse, InquiryActivity, InquiryAvailability, InquiryModel, InquiryReply, InquiryRequest, InquirySource, InquiryStep } from './hub.types'
+import type { HubError, HttpRequest, HttpResponse, InquiryActivity, InquiryAlternative, InquiryAlternatives, InquiryAvailability, InquiryModel, InquiryReply, InquiryRequest, InquirySource, InquiryStep } from './hub.types'
 
 /** Whether `version` is `minimum` or later; a pre-release comes before its release, an unreadable one never qualifies. */
 export function isVersionAtLeast(version: string | undefined, minimum: string): boolean {
@@ -128,10 +128,35 @@ function cleanModels(value: unknown): InquiryModel[] | undefined {
   return kept
 }
 
+/** Whether a value is a string with at least one non-space character. */
+function isNonBlank(value: unknown): value is string {
+  return typeof value === 'string' && /\S/.test(value)
+}
+
+/** One offered wording, or nothing when its shape is not the contract's. */
+function cleanAlternative(value: unknown): InquiryAlternative | undefined {
+  if (!isRecord(value)) return undefined
+  const intent = value.intent
+  const text = value.text
+  if (!isNonBlank(intent) || !isNonBlank(text)) return undefined
+  return { intent: intent, text: text }
+}
+
+/** Keeps the valid alternatives of a reply; a malformed field stays absent. */
+function cleanAlternatives(value: unknown): InquiryAlternatives | undefined {
+  if (!isRecord(value)) return undefined
+  const title = value.title
+  if (!isNonBlank(title)) return undefined
+  const options = cleanList(value.options, cleanAlternative)
+  if (options === undefined || options.length === 0) return undefined
+  return { title: title, options: options }
+}
+
 /** Reads the availability answer at the hub boundary, dropping every field that is not the contract's. */
 export function cleanInquiryAvailability(value: unknown): InquiryAvailability {
   if (!isRecord(value) || value.available !== true) return { available: false, progress: false }
   const availability: InquiryAvailability = { available: true, progress: value.progress === true }
+  if (value.alternatives === true) availability.alternatives = true
   const models = cleanModels(value.models)
   if (models !== undefined) availability.models = models
   if (value.defaultModel === null) availability.defaultModel = null
@@ -165,7 +190,7 @@ export function cleanInquiryProgress(value: unknown): InquiryStep[] {
  * Copies a question request and keeps the newer fields only when this hub announced them. The caller's object is
  * left untouched, and an older hub sees exactly the request it always did.
  */
-export function cleanInquiryRequest(body: InquiryRequest, allowProgress: boolean, allowModels: boolean): InquiryRequest {
+export function cleanInquiryRequest(body: InquiryRequest, allowProgress: boolean, allowModels: boolean, allowAlternatives: boolean): InquiryRequest {
   const copy: { [key: string]: unknown } = {}
   const source = body as unknown as { [key: string]: unknown }
   for (const key in source) {
@@ -173,6 +198,7 @@ export function cleanInquiryRequest(body: InquiryRequest, allowProgress: boolean
   }
   if (!allowProgress) delete copy.progressId
   if (!allowModels) delete copy.model
+  if (!allowAlternatives || copy.alternatives !== true) delete copy.alternatives
   return copy as unknown as InquiryRequest
 }
 
@@ -190,6 +216,8 @@ export function cleanInquiryReply(value: unknown): InquiryReply {
   const reply: InquiryReply = { threadId: threadId, answer: answer }
   const sources = cleanSources(value.sources)
   if (sources !== undefined) reply.sources = sources
+  const alternatives = cleanAlternatives(value.alternatives)
+  if (alternatives !== undefined) reply.alternatives = alternatives
   const activity = cleanList(value.activity, cleanActivity)
   if (activity !== undefined) reply.activity = activity
   const steps = cleanList(value.steps, cleanStep)

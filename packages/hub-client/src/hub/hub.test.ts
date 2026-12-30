@@ -777,3 +777,107 @@ describe('remembering what each hub announced', () => {
     expect(JSON.parse(ask.seen[1]?.body as string)).toStrictEqual(stripped)
   })
 })
+
+describe('structured alternatives', () => {
+  const first = {
+    question: '¿Otra opción?',
+    card: {
+      id: '0123456789abcdef', type: 'track-change' as const, category: 'Style',
+      context: 'La tía Bunny estaba borracha.', anchor: 'borracha', suggestedText: 'ebria', justification: 'Repeated.'
+    },
+    surrounding: { before: '', after: 'Dusk.' },
+    alternatives: true as const
+  }
+  const followUp = { threadId: 't1', question: '¿Y la segunda?', alternatives: true as const }
+
+  function clientWith(url: string, token: string, answer: (request: HttpRequest) => HttpResponse) {
+    const transport = fake(answer)
+    const hub = createHub({ baseUrl: url, token: token, request: transport.request, wait: function () { return Promise.resolve() } })
+    return { hub: hub, seen: transport.seen }
+  }
+
+  it('announces alternatives only when the availability answer carries the literal true', async () => {
+    for (const value of ['true', 1, false, null, undefined]) {
+      const t = hubWith(() => reply(200, { available: true, progress: true, alternatives: value }))
+      const availability = await t.hub.inquiryAvailability!()
+      expect(availability).toStrictEqual({ available: true, progress: true })
+      expect(availability).not.toHaveProperty('alternatives')
+    }
+    const older = hubWith(() => reply(200, { available: true }))
+    expect(await older.hub.inquiryAvailability!()).toStrictEqual({ available: true, progress: false })
+    const announced = hubWith(() => reply(200, { available: true, progress: true, alternatives: true }))
+    expect(await announced.hub.inquiryAvailability!()).toStrictEqual({
+      available: true, progress: true, alternatives: true
+    })
+  })
+
+  it('sends alternatives true in first and follow-up questions only after the announcement', async () => {
+    const url = 'https://hub-alternatives/api/v1'
+    const announced = clientWith(url, 'tok-alternatives', (req) =>
+      req.method === 'GET'
+        ? reply(200, { available: true, progress: true, alternatives: true })
+        : reply(200, { threadId: 't1', answer: 'A' })
+    )
+    await announced.hub.inquiryAvailability!()
+    await announced.hub.inquire(followUp)
+    await announced.hub.inquire(first)
+    expect(announced.seen.slice(1).map((sent) => JSON.parse(sent.body as string))).toStrictEqual([followUp, first])
+
+    const never = clientWith('https://hub-no-alternatives/api/v1', 'tok-never', () =>
+      reply(200, { threadId: 't1', answer: 'A' })
+    )
+    await never.hub.inquire({ threadId: 't1', question: 'Why?', alternatives: true } as never)
+    expect(never.seen[0]?.body).toBe(JSON.stringify({ threadId: 't1', question: 'Why?' }))
+
+    const older = clientWith('https://hub-older-alternatives/api/v1', 'tok-older', (req) =>
+      req.method === 'GET'
+        ? reply(200, { available: true, progress: true })
+        : reply(200, { threadId: 't1', answer: 'A' })
+    )
+    await older.hub.inquiryAvailability!()
+    await older.hub.inquire(followUp)
+    expect(older.seen[1]?.body).toBe(JSON.stringify({ threadId: 't1', question: '¿Y la segunda?' }))
+  })
+
+  it('keeps valid alternatives in the reply and ignores a missing or malformed field', async () => {
+    const valid = {
+      title: 'Otras formas de decirlo',
+      options: [
+        { intent: 'Mantiene el tono coloquial.', text: 'La tía Bunny estaba ebria.' },
+        { intent: 'Usa una palabra más precisa.', text: 'La tía Bunny estaba embriagada.' }
+      ]
+    }
+    const withAlternatives = hubWith(() => reply(200, { threadId: 't1', answer: 'A', alternatives: valid }))
+    expect(await withAlternatives.hub.inquire({ threadId: 't1', question: 'Why?' })).toStrictEqual({
+      threadId: 't1', answer: 'A', alternatives: valid
+    })
+
+    const without = hubWith(() => reply(200, { threadId: 't1', answer: 'A' }))
+    const plain = await without.hub.inquire({ threadId: 't1', question: 'Why?' })
+    expect(plain).toStrictEqual({ threadId: 't1', answer: 'A' })
+    expect(plain).not.toHaveProperty('alternatives')
+
+    const partial = hubWith(() => reply(200, {
+      threadId: 't1', answer: 'A',
+      alternatives: { title: 'Otra', options: [{ intent: 'Válida.', text: 'Texto.' }, { intent: 'Sin texto.' }, null] }
+    }))
+    expect(await partial.hub.inquire({ threadId: 't1', question: 'Why?' })).toStrictEqual({
+      threadId: 't1', answer: 'A', alternatives: { title: 'Otra', options: [{ intent: 'Válida.', text: 'Texto.' }] }
+    })
+
+    const malformed = [
+      'texto', [], {},
+      { options: [{ intent: 'Sin título.', text: 'Texto.' }] },
+      { title: '', options: [{ intent: 'Título vacío.', text: 'Texto.' }] },
+      { title: 'Otra', options: [] },
+      { title: 'Otra', options: [{ intent: 'Sin texto.' }] },
+      { title: 'Otra', options: [{ intent: 'Texto vacío.', text: '' }] }
+    ]
+    for (const alternatives of malformed) {
+      const t = hubWith(() => reply(200, { threadId: 't1', answer: 'A', alternatives: alternatives }))
+      const answer = await t.hub.inquire({ threadId: 't1', question: 'Why?' })
+      expect(answer).toStrictEqual({ threadId: 't1', answer: 'A' })
+      expect(answer).not.toHaveProperty('alternatives')
+    }
+  })
+})

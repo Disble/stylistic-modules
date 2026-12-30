@@ -957,4 +957,54 @@ describe('progress, steps and models in a session', () => {
       expect(inquiryStepsSummary(steps, session.turns[0]?.sources ?? [])).toBe('Consultó 1 fuente · 1,6 s')
     })
   })
+
+  it('sends alternatives true in the first question and follow-ups only when announced', () => {
+    const ask = vi.fn().mockResolvedValue(reply)
+    const without = new InquirySession(card, surrounding, ask)
+    without.edit('Why?')
+    return without.send()!.then(() => {
+      expect(ask.mock.calls[0]?.[0]).not.toHaveProperty('alternatives')
+      without.edit('And?')
+      return without.send()!.then(() => {
+        expect(ask.mock.calls[1]?.[0]).not.toHaveProperty('alternatives')
+        const announcedAsk = vi.fn().mockResolvedValue(reply)
+        const announced = new InquirySession(card, surrounding, announcedAsk, undefined, { alternatives: true })
+        announced.edit('Why?')
+        return announced.send()!.then(() => {
+          expect(announcedAsk.mock.calls[0]?.[0]).toMatchObject({ alternatives: true })
+          announced.edit('And?')
+          return announced.send()!.then(() => {
+            expect(announcedAsk.mock.calls[1]?.[0]).toMatchObject({ alternatives: true })
+          })
+        })
+      })
+    })
+  })
+
+  it('keeps valid alternatives in the completed turn next to sources and ignores malformed ones', () => {
+    const alternatives = {
+      title: 'Otras formas',
+      options: [{ intent: 'Mantiene el tono.', text: 'La tía Bunny estaba ebria.' }]
+    }
+    const firstReply = { ...sourcedReply, alternatives: alternatives }
+    const ask = vi.fn()
+      .mockResolvedValueOnce(firstReply)
+      .mockResolvedValueOnce(reply)
+      .mockResolvedValueOnce({ ...reply, alternatives: { title: 'Sin opciones', options: [] } })
+    const session = new InquirySession(card, surrounding, ask)
+    session.edit('Why?')
+    return session.send()!.then(() => {
+      expect(session.turns[0]?.alternatives).toStrictEqual(alternatives)
+      expect(session.turns[0]).toMatchObject({ sources: sourcedReply.sources, alternatives: alternatives })
+      session.edit('And?')
+      return session.send()!.then(() => {
+        expect(session.turns[1]).not.toHaveProperty('alternatives')
+        session.edit('One more?')
+        return session.send()!.then(() => {
+          expect(session.turns[2]).not.toHaveProperty('alternatives')
+          expect(session.turns[2]?.answer).toBe(reply.answer)
+        })
+      })
+    })
+  })
 })

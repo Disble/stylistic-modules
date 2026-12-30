@@ -44,8 +44,10 @@ export type InquiryRequest =
       progressId?: string
       /** One model of the availability list, sent only when the hub announced models. */
       model?: string
+      /** Sent only when the hub announced alternatives. */
+      alternatives?: true
     }
-  | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string }
+  | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true }
 
 /** One supporting source the investigator consulted. */
 export interface InquirySource {
@@ -56,6 +58,18 @@ export interface InquirySource {
   consultedAt?: string
   /** Literal text the tool returned for this source, up to 280 characters. */
   excerpt?: string
+}
+
+/** One offered wording for the card's passage. */
+export interface InquiryAlternative {
+  intent: string
+  text: string
+}
+
+/** The optional alternatives a reply may carry. */
+export interface InquiryAlternatives {
+  title: string
+  options: InquiryAlternative[]
 }
 
 /** One tool the investigator ran while answering. */
@@ -91,6 +105,7 @@ export interface InquiryModel {
 export interface InquiryAvailability {
   available: boolean
   progress: boolean
+  alternatives?: boolean
   models?: InquiryModel[]
   defaultModel?: string | null
 }
@@ -100,6 +115,7 @@ export interface InquiryReply {
   threadId: string
   answer: string
   sources?: InquirySource[]
+  alternatives?: InquiryAlternatives
   activity?: InquiryActivity[]
   steps?: InquiryStep[]
   /** Real time of the question, when the hub reported it. */
