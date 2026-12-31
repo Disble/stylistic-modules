@@ -1,8 +1,9 @@
 import type { InquiryAvailability } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
 import { proposalText } from '../../flow/flow.helpers'
+import { useAlternative } from '../appActions/appUpdate.helpers'
 import { INQUIRY_RETRY, LIVE_INQUIRY_ENTRIES } from './inquiryActions.constants'
-import { addEntries, cancelInquiryRetry, entryOf, focusEntry, itemWhere, refreshPanels, sameConversationCard, scheduleInquiryRetry } from './inquiryActions.helpers'
+import { addEntries, cancelInquiryRetry, closeInquiry, entryOf, itemWhere, refreshPanels, sameConversationCard, scheduleInquiryRetry } from './inquiryActions.helpers'
 import type { InquiryState } from './inquiryActions.types'
 
 /** Stops every question's polling and timers when the pane is torn down and forgets its entries. */
@@ -74,7 +75,7 @@ export function detectInquiries(ctx: AppContext): void {
     ctx.inquiry.proposalText = availability.proposalText === true
     ctx.inquiry.models = availability.models
     ctx.inquiry.defaultModel = availability.defaultModel
-    addEntries(ctx, function (id) { openInquiry(ctx, id) })
+    addEntries(ctx, function (id) { openInquiry(ctx, id, function (text: string) { useAlternative(ctx, id, text) }) })
     if (ctx.inquiry.open) ctx.inquiry.open.session.resumePolling()
     refreshPanels(ctx)
   }, function () {
@@ -96,18 +97,6 @@ export function openInquiry(ctx: AppContext, id: string, onUseAlternative?: (tex
   ctx.inquiry.open = entry
   ctx.render()
   entry.panel.shown()
-}
-
-/** Goes back to the card, which stays as it was. */
-export function closeInquiry(ctx: AppContext): void {
-  const open = ctx.inquiry.open
-  if (!open) return
-  open.session.pausePolling()
-  ctx.inquiry.open = undefined
-  ctx.render()
-  const list = ctx.root.querySelector('.results-scroll') as HTMLElement | null
-  if (list) list.scrollTop = ctx.inquiry.listScroll
-  focusEntry(ctx.root, open.suggestion.id)
 }
 
 /** Forgets the questions whose review is no longer on screen, and closes the panel if it was one of them. */

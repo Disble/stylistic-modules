@@ -3,7 +3,7 @@ import type { ProposalOrigin } from '@stylistic/core'
 import type { Item } from '../../domain/item/item.types'
 import { proposalText } from '../../flow/flow.helpers'
 import { getFlow } from './appActions'
-import { closeInquiry } from '../inquiryActions/inquiryActions'
+import { closeInquiry } from '../inquiryActions/inquiryActions.helpers'
 import {
   CANCELLED_EDIT_ANNOUNCEMENT,
   CONFLICT_UPDATE_MESSAGE,

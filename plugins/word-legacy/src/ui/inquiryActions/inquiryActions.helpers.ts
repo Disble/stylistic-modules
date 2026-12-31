@@ -184,7 +184,7 @@ export function refreshPanels(ctx: AppContext): void {
 }
 
 /** Puts the focus on the button that opened a card's questions. */
-export function focusEntry(root: HTMLElement, id: string): void {
+function focusEntry(root: HTMLElement, id: string): void {
   const cards = root.querySelectorAll('.card')
   for (let i = 0; i < cards.length; i++) {
     const card = cards[i] as HTMLElement
@@ -192,4 +192,16 @@ export function focusEntry(root: HTMLElement, id: string): void {
     const button = card.querySelector('.card-inquire .btn') as HTMLElement | null
     if (button) button.focus()
   }
+}
+
+/** Goes back to the card, which stays as it was. */
+export function closeInquiry(ctx: AppContext): void {
+  const open = ctx.inquiry.open
+  if (!open) return
+  open.session.pausePolling()
+  ctx.inquiry.open = undefined
+  ctx.render()
+  const list = ctx.root.querySelector('.results-scroll') as HTMLElement | null
+  if (list) list.scrollTop = ctx.inquiry.listScroll
+  focusEntry(ctx.root, open.suggestion.id)
 }

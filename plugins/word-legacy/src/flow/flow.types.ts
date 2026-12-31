@@ -22,6 +22,8 @@ export interface FlowState {
   tracked?: boolean
   /** Whether the analysis covers the selection and not the whole document. */
   selection?: boolean
+  /** Stable identity of the shown review; edits keep it, a new analysis or restore replaces it. */
+  reviewId?: string
   /** How the hub's style profile stands after this analysis, when it said. */
   profile?: string
   /** How many chunks of this analysis came back with an error. */

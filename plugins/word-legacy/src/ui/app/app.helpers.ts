@@ -3,7 +3,7 @@ import { fitBody } from '../appDraw/appDraw'
 import { isWaiting } from '../flowState/flowState.helpers'
 import { deriveWaitingView } from '../../domain/waiting/waiting'
 import { getFlow } from '../appActions/appActions'
-import { closeInquiry } from '../inquiryActions/inquiryActions'
+import { closeInquiry } from '../inquiryActions/inquiryActions.helpers'
 
 /** The dialog traps the keyboard: Esc closes it. In a card's questions Esc goes back to the card. */
 export function watchKeyboard(ctx: AppContext): void {
