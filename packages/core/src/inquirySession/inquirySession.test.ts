@@ -603,7 +603,13 @@ describe('step texts', () => {
       done('search_rae', { durationMs: 3000, query: 'uso' }),
       done('write_answer', { durationMs: 1500 })
     ]
-    expect(inquiryStepsSummary(steps, [])).toBe('Respondió sin fuentes · 6,6 s')
+    expect(inquiryStepsSummary(steps, [])).toBe('Consultó la RAE · Sin citas · 6,6 s')
+    expect(inquiryStepsSummary(steps, [], 11600)).toBe('Consultó la RAE · Sin citas · 11,6 s')
+    expect(inquiryStepsSummary([
+      done('read_card', { durationMs: 2100 }),
+      failed('search_rae', { durationMs: 3000, query: 'uso' }),
+      done('write_answer', { durationMs: 1500 })
+    ], [])).toBe('Respondió sin fuentes · 6,6 s')
     expect(inquiryStepsSummary(steps, [one])).toBe('Consultó 1 fuente · 6,6 s')
     expect(inquiryStepsSummary(steps, [one, two])).toBe('Consultó 2 fuentes · 6,6 s')
     expect(inquiryStepsSummary(steps, [one], 4200)).toBe('Consultó 1 fuente · 4,2 s')

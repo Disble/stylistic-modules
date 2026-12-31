@@ -285,9 +285,17 @@ export function inquiryStepsSummary(steps: readonly InquiryStep[], sources: read
       if (step && typeof step.durationMs === 'number' && isFinite(step.durationMs) && step.durationMs > 0) total += step.durationMs
     }
   }
+  let lookedUpRae = false
+  for (let index = 0; index < steps.length; index++) {
+    const step = steps[index]
+    if (step && step.state === 'ok' && (step.kind === 'search_rae' || step.kind === 'read_rae_entry')) {
+      lookedUpRae = true
+      break
+    }
+  }
   const count = sources ? sources.length : 0
   const head = count === 0
-    ? 'Respondió sin fuentes'
+    ? (lookedUpRae ? 'Consultó la RAE · Sin citas' : 'Respondió sin fuentes')
     : 'Consultó ' + count + (count === 1 ? ' fuente' : ' fuentes')
   return head + ' · ' + inquiryDuration(total)
 }

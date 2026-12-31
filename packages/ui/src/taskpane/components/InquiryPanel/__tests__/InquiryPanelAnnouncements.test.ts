@@ -132,6 +132,25 @@ describe("InquiryPanel live announcements", () => {
     expect(textOf(getByTestId(tree, "inquiry-notice"))).toContain("Se cortó la conexión");
   });
 
+  it("announces the RAE summary when a lookup has no citations", async () => {
+    await open(
+      vi.fn<AskInquiry>().mockResolvedValue({
+        threadId: "t",
+        answer: "Sin citas.",
+        steps: [{ kind: "search_rae", state: "ok", durationMs: 1100, query: "palabra" }],
+        elapsedMs: 11600,
+      })
+    );
+    await ask("¿Por qué?");
+    const tree = render().current;
+    expect(textOf(getByTestId(tree, "inquiry-activity-toggle"))).toBe(
+      "Consultó la RAE · Sin citas · 11,6 s"
+    );
+    expect(textOf(getByTestId(tree, "inquiry-announcer"))).toBe(
+      "Consultó la RAE · Sin citas · 11,6 s"
+    );
+  });
+
   it("announces the web permission in the polite status", async () => {
     await open(vi.fn<AskInquiry>().mockResolvedValue(SOURCED_REPLY));
     await ask("¿Por qué?");

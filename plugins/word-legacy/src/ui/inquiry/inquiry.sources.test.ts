@@ -284,7 +284,7 @@ describe('activity', () => {
       })
     })
   })
-  it('maps an older reply with activity into step lines and shows "Respondió sin fuentes"', () => {
+  it('maps an older reply with activity into step lines and shows the RAE summary with no citations', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
       return settle().then(function () {
@@ -299,7 +299,7 @@ describe('activity', () => {
         ]
       }).then(function () {
         const toggle = one<HTMLButtonElement>(h, '.inquiry-activity .summary')
-        expect(toggle.textContent).toBe('Respondió sin fuentes · 1,4 s')
+        expect(toggle.textContent).toBe('Consultó la RAE · Sin citas · 1,4 s')
         toggle.click()
         const lines = h.root.querySelectorAll('.inquiry-steps .step-line')
         expect(lines.length).toBe(2)
