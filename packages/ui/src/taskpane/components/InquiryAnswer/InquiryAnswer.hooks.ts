@@ -16,5 +16,7 @@ export function useInquiryAnswer(): InquiryAnswerClasses {
     citation: styles.citation,
     citationHover: styles.citationHover,
     citationSelected: styles.citationSelected,
+    declinedLine: styles.declinedLine,
+    declinedIcon: styles.declinedIcon,
   };
 }

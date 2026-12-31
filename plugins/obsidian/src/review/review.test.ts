@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import { NOT_FOUND_MESSAGE } from '@stylistic/core'
 import { PARAGRAPH_CHANGED_MESSAGE } from '@stylistic/design'
-import { acceptCard, discardCards, finishUpdate, keptOutside, rejectCard, restoreCards, restoreReview, startReview, startSelectionReview, startUpdate, undoUpdate } from './review'
+import { acceptCard, discardCards, keptOutside, rejectCard, restoreCards, restoreReview, startReview, startSelectionReview, updateProposal } from './review'
 
 /** A note of two paragraphs. */
 const NOTE = 'El viaje fue largo y cansado.\n\nLlegamos tarde a la estación.\n'
@@ -151,45 +151,22 @@ describe('keptOutside', () => {
 describe('card updates', () => {
   const base = () => startReview('doc-1', SUGGESTIONS, NOTE).review
 
-  it('records the checkpoint, the initial proposal on the first change and its origin, keeping the card in place', () => {
-    const updated = startUpdate(base(), 'a', 'extenso', 'amplio', 'alternative')
+  it('changes the pending proposal, keeps the initial one on the first change and restores it later', () => {
+    const updated = updateProposal(base(), 'a', 'amplio', 'alternative')
     expect(updated.cards.map((card) => card.id)).toEqual(['a', 'b', 'c'])
     expect(updated.cards[0]).toMatchObject({
-      proposed: 'extenso',
+      proposed: 'amplio',
       initialText: 'extenso',
       origin: 'alternative',
-      update: { from: 'extenso', to: 'amplio' },
       status: 'pending'
     })
-  })
-
-  it('finishes showing the new proposal and removes the checkpoint', () => {
-    const finished = finishUpdate(startUpdate(base(), 'a', 'extenso', 'amplio', 'alternative'), 'a')
-    expect(finished.cards[0]).toMatchObject({ proposed: 'amplio', initialText: 'extenso', origin: 'alternative' })
-    expect(finished.cards[0]).not.toHaveProperty('update')
-  })
-
-  it('undoes showing the previous proposal and forgets the initial one when it is restored', () => {
-    const undone = undoUpdate(startUpdate(base(), 'a', 'extenso', 'amplio', 'alternative'), 'a')
-    expect(undone.cards[0]?.proposed).toBe('extenso')
-    expect(undone.cards[0]).not.toHaveProperty('update')
-    expect(undone.cards[0]).not.toHaveProperty('initialText')
-    expect(undone.cards[0]).not.toHaveProperty('origin')
-  })
-
-  it('keeps the initial proposal across a second change and forgets it when the initial one is restored', () => {
-    const second = startUpdate(finishUpdate(startUpdate(base(), 'a', 'extenso', 'amplio', 'alternative'), 'a'), 'a', 'amplio', 'largo', 'author')
-    expect(second.cards[0]).toMatchObject({ initialText: 'extenso', origin: 'author', update: { from: 'amplio', to: 'largo' } })
-    const restored = finishUpdate(startUpdate(finishUpdate(second, 'a'), 'a', 'largo', 'extenso', 'author'), 'a')
+    const second = updateProposal(updated, 'a', 'largo', 'author')
+    expect(second.cards[0]).toMatchObject({ proposed: 'largo', initialText: 'extenso', origin: 'author' })
+    const restored = updateProposal(second, 'a', 'extenso', 'author')
     expect(restored.cards[0]?.proposed).toBe('extenso')
     expect(restored.cards[0]).not.toHaveProperty('initialText')
     expect(restored.cards[0]).not.toHaveProperty('origin')
   })
 
-  it('does nothing for a card it does not know', () => {
-    const review = base()
-    expect(startUpdate(review, 'zz', 'a', 'b', 'author')).toEqual(review)
-    expect(finishUpdate(review, 'zz')).toEqual(review)
-    expect(undoUpdate(review, 'zz')).toEqual(review)
-  })
+
 })

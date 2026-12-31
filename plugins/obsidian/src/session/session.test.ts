@@ -429,19 +429,19 @@ describe('session pending proposal updates', () => {
     expect(note.replaced).toEqual([])
   })
 
-  it('returns conflict without writes when the mark, proposal or original text is not what the card says', async () => {
+  it('changes only its record even when the note or mark changed outside', async () => {
     const saved: { review?: Review } = {}
     const { session, note, saves } = await analysed({}, saved)
     note.handle.removeMark('a')
-    expect(await session.update('a', 'extenso', 'amplio', 'author')).toEqual({ status: 'conflict' })
-    await session.restore()
+    expect(await session.update('a', 'extenso', 'amplio', 'author')).toEqual({ status: 'updated' })
+    expect(saves).toEqual(['a.md'])
+    expect(note.replaced).toEqual([])
+    expect(saved.review?.cards[0]).toMatchObject({ proposed: 'amplio', initialText: 'extenso', origin: 'author' })
+
     saves.length = 0
-    expect(await session.update('a', 'otra', 'amplio', 'author')).toEqual({ status: 'conflict' })
-    const start = NOTE_TEXT.indexOf('largo')
-    note.setText(NOTE_TEXT.replace('largo', 'amplio'))
-    note.handle.setMarks([{ id: 'a', from: start, to: start + 'amplio'.length }])
-    expect(await session.update('a', 'extenso', 'amplio', 'alternative')).toEqual({ status: 'conflict', text: 'amplio' })
-    expect(saves).toEqual([])
+    note.setText(NOTE_TEXT.replace('largo', 'otro'))
+    expect(await session.update('a', 'amplio', 'distinto', 'alternative')).toEqual({ status: 'updated' })
+    expect(saved.review?.cards[0]).toMatchObject({ proposed: 'distinto', initialText: 'extenso', origin: 'alternative' })
     expect(note.replaced).toEqual([])
   })
 
@@ -493,67 +493,29 @@ describe('session pending proposal updates', () => {
   })
 })
 
-describe('session resolution conflicts', () => {
-  const SUGGESTION = change('a', 'El viaje fue largo y cansado.', 'largo', 'extenso')
-  const CONFLICT = 'El texto cambió en el documento. No se modificó nada.'
+describe('session consulted data', () => {
+  const SUGGESTION = change('a', 'El viaje fue largo', 'largo', 'extenso')
 
-  /** A note whose text can be changed externally, recording every replacement the session writes. */
-  function mutableNote(initial: string) {
-    let text = initial
-    const marks: Mark[] = []
-    const replaced: string[] = []
-    const handle: NoteHandle = {
-      path: 'a.md', title: 'a', text: () => text, selection: () => undefined,
-      replace: (from, to, replacement) => {
-        replaced.push(replacement)
-        text = text.slice(0, from) + replacement + text.slice(to)
-      },
-      markRange: (id) => marks.find((mark) => mark.id === id),
-      setMarks: (next) => void marks.splice(0, marks.length, ...next),
-      removeMark: (id) => void marks.splice(0, marks.length, ...marks.filter((mark) => mark.id !== id)),
-      reveal: () => undefined
-    }
-    return { handle, marks, replaced, text: () => text, setText: (next: string) => void (text = next) }
-  }
+  it('keeps consulted across reopening and sends it with the feedback when the hub announced proposal text', async () => {
+    const saved: { review?: Review } = {}
+    const sent: unknown[][] = []
+    const note = fakeNote(NOTE_TEXT)
+    const session = createSession(portsWith(saved, { present: true }, {
+      note: () => note.handle,
+      analyse: async () => ({ ok: true, suggestions: [SUGGESTION] }),
+      feedback: (...args) => void sent.push(args)
+    }))
+    await session.analyse()
+    await session.markConsulted('a')
+    expect(saved.review?.cards[0]?.consulted).toBe(true)
 
-  it('keeps the pending review, mark and external text with zero feedback when accept or reject conflicts', async () => {
-    for (const action of ['accept', 'reject'] as const) {
-      const saved: { review?: Review } = {}
-      const note = mutableNote(NOTE_TEXT)
-      const feedback = vi.fn()
-      const saves: string[] = []
-      const session = createSession(portsWith(saved, { present: true }, {
-        note: () => note.handle,
-        analyse: async () => ({ ok: true, suggestions: [SUGGESTION] }),
-        feedback,
-        store: {
-          loadReview: async () => saved.review,
-          saveReview: async (path, review) => {
-            saves.push(path)
-            saved.review = review
-          },
-          moveReview: async () => undefined
-        }
-      }) as SessionPorts)
-      await session.analyse()
-      await session.update('a', 'extenso', 'amplio', 'alternative')
-      const start = NOTE_TEXT.indexOf('largo')
-      note.setText(NOTE_TEXT.replace('largo', 'corto'))
-      note.handle.setMarks([{ id: 'a', from: start, to: start + 'corto'.length }])
-      saves.length = 0
-      feedback.mockClear()
-      const reviewBefore = structuredClone(saved.review)
-      const marksBefore = structuredClone(note.marks)
-
-      await expect(action === 'accept' ? session.accept('a', 'Bien.') : session.reject('a', 'No.')).rejects.toThrow(CONFLICT)
-
-      expect(saved.review).toEqual(reviewBefore)
-      expect(session.state().review).toEqual(reviewBefore)
-      expect(note.marks).toEqual(marksBefore)
-      expect(note.text()).toBe(NOTE_TEXT.replace('largo', 'corto'))
-      expect(saves).toEqual([])
-      expect(note.replaced).toEqual([])
-      expect(feedback).not.toHaveBeenCalled()
-    }
+    const reopened = createSession(portsWith(saved, { present: true }, {
+      note: () => note.handle,
+      feedback: (...args) => void sent.push(args)
+    }))
+    await reopened.restore()
+    await reopened.update('a', 'extenso', 'amplio', 'alternative')
+    await reopened.accept('a', 'Bien.')
+    expect(sent).toEqual([['a', 'accept', 'Bien.', { text: 'amplio', origin: 'alternative' }, true]])
   })
 })

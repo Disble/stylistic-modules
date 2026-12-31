@@ -18,9 +18,7 @@ function item(id: string, status: Item['status'] = 'marked'): Item {
   }
 }
 /** A finished review with the cards given. */
-function review(...items: Item[]): FlowState {
-  return { phase: 'done', items: items }
-}
+function review(...items: Item[]): FlowState { return { phase: 'done', items: items } }
 /** One question the fake hub received, answered by hand. */
 interface Asked {
   body: InquiryRequest
@@ -34,9 +32,7 @@ interface Harness {
   asked: Asked[]
 }
 /** Lets the pending promises finish. */
-function settle(): Promise<void> {
-  return new Promise<void>(function (resolve) { setTimeout(resolve, 0) })
-}
+function settle(): Promise<void> { return new Promise<void>(function (resolve) { setTimeout(resolve, 0) }) }
 /** Mounts the real pane over a fake flow and a fake inquiry transport; resolves once it is ready. */
 function mount(): Promise<Harness> {
   const root = document.createElement('div')
@@ -75,21 +71,17 @@ function mount(): Promise<Harness> {
 }
 /** The element the selector finds; fails the test when there is none. */
 function one<T extends HTMLElement>(h: Harness, selector: string): T {
-  const node = h.root.querySelector(selector)
-  if (!node) throw new Error('nothing matches ' + selector)
+  const node = h.root.querySelector(selector); if (!node) throw new Error('nothing matches ' + selector)
   return node as T
 }
 /** The texts of the elements the selector finds. */
 function texts(h: Harness, selector: string): string[] {
-  const out: string[] = []
-  const nodes = h.root.querySelectorAll(selector)
+  const out: string[] = []; const nodes = h.root.querySelectorAll(selector)
   for (let i = 0; i < nodes.length; i++) out.push((nodes[i] as HTMLElement).textContent || '')
   return out
 }
 /** Clicks "Consultar" on a card. */
-function open(h: Harness, id: string): void {
-  one(h, '[data-suggestion-id="' + id + '"] .card-inquire .btn').click()
-}
+function open(h: Harness, id: string): void { one(h, '[data-suggestion-id="' + id + '"] .card-inquire .btn').click() }
 /** The question box. */
 function box(h: Harness): HTMLTextAreaElement {
   return one<HTMLTextAreaElement>(h, '.inquiry textarea')
@@ -345,6 +337,13 @@ describe('the web permission', () => {
         expect(h.asked.length).toBe(1)
         expect(box(h).value).toBe('Kept draft')
         expect(document.activeElement).toBe(box(h))
+        const answers = h.root.querySelectorAll('.inquiry-answer')
+        const declined = answers[answers.length - 1] as HTMLElement
+        expect(declined.querySelector('.inquiry-web-declined')?.textContent).toBe('No se buscó en la web')
+        expect(declined.querySelector('.inquiry-web-declined .dismiss')).not.toBeNull()
+        expect(declined.querySelector('.cited')?.textContent).toBe('De acuerdo. Me quedo con las fuentes de confianza.')
+        expect(texts(h, '.inquiry-mine')).toEqual(['Tú: Synthetic question?'])
+        expect(one(h, '.inquiry-status').textContent).toBe('No se buscó en la web.')
       })
       })
     })
@@ -370,16 +369,19 @@ describe('the web permission', () => {
         expect(texts(h, '.step-line.live .live-label')).toEqual(['Escribiendo la respuesta…'])
         expect(texts(h, '.inquiry-mine')).toEqual(['Tú: Synthetic question?'])
         expect(box(h).value).toBe(' Keep me ')
-        expect(box(h).readOnly).toBe(true)
+        expect(box(h).readOnly).toBe(false)
         expect(document.activeElement).toBe(box(h))
+        expect(h.root.querySelector('[aria-label="Detener respuesta"]')).not.toBeNull()
         return (h.asked[1] as Asked).fail({ code: 'no_model' })
       }).then(function () {
-        expect(texts(h, '.inquiry-error[role="alert"]')).toEqual(['Selecciona un modelo para las consultas en Stylistic Hub.'])
+        expect(texts(h, '.notice .notice-title')).toEqual(['Selecciona un modelo para las consultas en Stylistic Hub.'])
+        expect(h.root.querySelector('.inquiry-error')).toBeNull()
         expect(texts(h, '.step-line.live')).toEqual([])
         expect(box(h).value).toBe(' Keep me ')
         expect(box(h).readOnly).toBe(false)
-        expect(h.root.querySelector('.inquiry-permission')).not.toBeNull()
-        permissionButtons(h)[0]?.click()
+        expect(h.root.querySelector('.inquiry-permission')).toBeNull()
+        expect(texts(h, '.inquiry-allowed')).toEqual(['Permitiste buscar en la web para esta pregunta.'])
+        one<HTMLButtonElement>(h, '.notice [data-notice-action="retry"]').click()
         expect(h.asked.length).toBe(3)
         expect((h.asked[2] as Asked).body).toStrictEqual({ threadId: 't1', question: 'Synthetic question?', allowWeb: true })
         return (h.asked[2] as Asked).answer({
@@ -421,6 +423,7 @@ describe('the web permission', () => {
         expect(h.root.querySelector('.inquiry-permission')).not.toBeNull()
         ask(h, 'Another question?')
         expect(h.root.querySelector('.inquiry-permission')).toBeNull()
+        expect(one(h, '.inquiry-web-skipped').textContent).toBe('Seguiste sin buscar en la web.')
         expect((h.asked[1] as Asked).body).toMatchObject({ threadId: 't1', question: 'Another question?' })
       })
       })

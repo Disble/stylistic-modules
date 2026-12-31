@@ -1,4 +1,5 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
+import { buttonBaseStyle } from "../InquiryPanel/InquiryPanel.styles";
 
 /** Shared style for keyboard focus inside this component. */
 const FOCUS_VISIBLE = {
@@ -35,12 +36,6 @@ export const useInquiryComposerStyles = makeStyles({
     overflow: "hidden",
     clipPath: "inset(50%)",
     whiteSpace: "nowrap",
-  },
-  error: {
-    margin: 0,
-    color: tokens.colorPaletteRedForeground1,
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: tokens.lineHeightBase200,
   },
   textarea: {
     display: "block",
@@ -150,6 +145,50 @@ export const useInquiryComposerStyles = makeStyles({
     "@media (prefers-reduced-motion: reduce)": {
       transitionProperty: "none",
     },
+  },
+  stop: {
+    ...buttonBaseStyle,
+    width: "32px",
+    paddingTop: "5px",
+    paddingRight: "5px",
+    paddingBottom: "5px",
+    paddingLeft: "5px",
+    flex: "none",
+    marginLeft: "auto",
+    border: `1px solid ${tokens.colorNeutralStroke1}`,
+    color: tokens.colorNeutralForeground1,
+  },
+  scope: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "0 4px",
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+    color: tokens.colorNeutralForeground3,
+  },
+  scopeText: {
+    fontSize: "inherit",
+    lineHeight: "inherit",
+    color: "inherit",
+  },
+  link: {
+    minHeight: "24px",
+    paddingTop: 0,
+    paddingRight: "2px",
+    paddingBottom: 0,
+    paddingLeft: "2px",
+    border: 0,
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: "transparent",
+    color: tokens.colorBrandForeground2,
+    fontFamily: "inherit",
+    fontSize: "inherit",
+    lineHeight: "inherit",
+    textDecorationLine: "underline",
+    textUnderlineOffset: "2px",
+    cursor: "pointer",
+    ":focus-visible": FOCUS_VISIBLE,
   },
   icon: {
     width: "20px",

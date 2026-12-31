@@ -88,9 +88,17 @@ export function createTaskpaneComposition(): TaskpaneComposition {
     new WordCustomXmlReviewLedgerAdapter(),
     new WordPendingSuggestionArtifactsAdapter()
   );
+  const feedbackWithConsulted: IFeedbackPort = {
+    sendFeedback: async (payload) => {
+      const entry = await reviewLedgerRepository.entry(payload.suggestionId);
+      await feedbackPort.sendFeedback(
+        entry?.consulted === true ? { ...payload, consulted: true } : payload
+      );
+    },
+  };
   const reviewSessionMediator = new ReviewSessionMediator(
     documentPort,
-    feedbackPort,
+    feedbackWithConsulted,
     async (suggestionId) => proposalOfEntry(await reviewLedgerRepository.entry(suggestionId))
   );
   const recordingResolver = new ReviewLedgerRecordingResolver(
@@ -143,7 +151,12 @@ export function createTaskpaneComposition(): TaskpaneComposition {
             .canInquire()
             .then((available) => ({ available: available === true, progress: false })),
     inquiryProgress: (progressId: string) =>
-      hub.inquiryProgress ? hub.inquiryProgress(progressId) : Promise.resolve([]),
+      hub.inquiryProgress ? hub.inquiryProgress(progressId) : Promise.resolve({ steps: [] }),
+    inquiryStop: (progressId: string) =>
+      hub.inquiryStop ? hub.inquiryStop(progressId) : Promise.resolve(),
+    noteConsulted: (cardId: string) => {
+      void reviewLedgerRepository.recordConsulted(cardId);
+    },
     inquire: (request: Parameters<Hub["inquire"]>[0]) => hub.inquire(request),
     readInquiry: (_cardId: string, card: InquiryCard) => inquiryReader.read(card),
     openExternal: (url: string) => {

@@ -306,6 +306,8 @@ describe("InquiryPanel sources and web permission", () => {
     expect(inquire).toHaveBeenCalledTimes(1);
     const after = render().current;
     expect(findByTestId(after, "inquiry-web-prompt")).toHaveLength(0);
+    expect(textOf(getByTestId(after, "inquiry-web-declined"))).toBe("No se buscó en la web");
+    expect(textOf(after)).toContain("De acuerdo. Me quedo con las fuentes de confianza.");
     expect(getByTestId(after, "inquiry-question").props.value).toBe(" borrador ");
     expect(getResultsPanelState().inquiry?.canAllowWeb).toBe(false);
   });
@@ -339,7 +341,6 @@ describe("InquiryPanel sources and web permission", () => {
     expect(findByTestId(pending, "inquiry-waiting")).toHaveLength(0);
     expect(findByTestId(pending, "inquiry-live-step")).toHaveLength(1);
     expect(getByTestId(pending, "inquiry-question").props).toMatchObject({
-      readOnly: true,
       value: " borrador ",
     });
     expect(findByTestId(pending, "inquiry-asked")).toHaveLength(1);
@@ -389,7 +390,7 @@ describe("InquiryPanel sources and web permission", () => {
     expect(inquire).toHaveBeenCalledTimes(1);
   });
 
-  it("offers the web prompt again after a failed search without losing the draft", async () => {
+  it("retries a failed web search from its notice with the permission and keeps the draft", async () => {
     const inquire = vi
       .fn<AskInquiry>()
       .mockResolvedValueOnce(SOURCED_REPLY)
@@ -403,15 +404,13 @@ describe("InquiryPanel sources and web permission", () => {
     await flushPromises();
     const failed = render().current;
 
-    expect(getByTestId(failed, "inquiry-error").props.children).toBe(
-      "Selecciona un modelo para las consultas en Stylistic Hub."
-    );
-    expect(findByTestId(failed, "inquiry-web-prompt")).toHaveLength(1);
+    const notice = getByTestId(failed, "inquiry-notice");
+    expect(textOf(notice)).toContain("Selecciona un modelo para las consultas en Stylistic Hub.");
+    expect(findByTestId(failed, "inquiry-web-prompt")).toHaveLength(0);
     expect(getByTestId(failed, "inquiry-question").props.value).toBe(" borrador ");
     expect(inquire).toHaveBeenCalledTimes(2);
 
-    const retry = render();
-    getByTestId(retry.current, "inquiry-allow-web").props.onClick();
+    getByTestId(failed, "inquiry-retry").props.onClick();
     await flushPromises();
     expect(inquire).toHaveBeenCalledTimes(3);
     expect(inquire.mock.calls[2]).toStrictEqual([

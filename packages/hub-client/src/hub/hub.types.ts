@@ -6,6 +6,27 @@ import type {
 } from '@stylistic/hub-contract'
 import type { HubApplyFailureBody as ApplyFailureBody } from '@stylistic/hub-contract'
 
+import type {
+  InquiryActivity,
+  InquiryAlternatives,
+  InquiryModel,
+  InquiryProgress,
+  InquirySource,
+  InquiryStep
+} from '@stylistic/core'
+
+export type {
+  InquiryActivity,
+  InquiryAlternative,
+  InquiryAlternatives,
+  InquiryModel,
+  InquiryProgress,
+  InquirySource,
+  InquiryStep,
+  InquiryStepKind,
+  InquiryStepState
+} from '@stylistic/core'
+
 /** `GET /status` response. */
 export type HubStatus = ContractStatus
 
@@ -49,58 +70,6 @@ export type InquiryRequest =
     }
   | { threadId: string; question: string; allowWeb?: true; progressId?: string; model?: string; alternatives?: true; currentText?: string }
 
-/** One supporting source the investigator consulted. */
-export interface InquirySource {
-  number: number
-  title: string
-  url: string
-  kind: 'specialist' | 'web'
-  consultedAt?: string
-  /** Literal text the tool returned for this source, up to 280 characters. */
-  excerpt?: string
-}
-
-/** One offered wording for the card's passage. */
-export interface InquiryAlternative {
-  intent: string
-  text: string
-}
-
-/** The optional alternatives a reply may carry. */
-export interface InquiryAlternatives {
-  title: string
-  options: InquiryAlternative[]
-}
-
-/** One tool the investigator ran while answering. */
-export interface InquiryActivity {
-  tool: string
-  query: string
-  outcome: 'ok' | 'error'
-  durationMs: number
-}
-
-/** The parts a question goes through, as the hub reports them. */
-export type InquiryStepKind = 'read_card' | 'search_rae' | 'read_rae_entry' | 'search_web' | 'write_answer'
-
-/** Whether a step is still running or ended well or badly. */
-export type InquiryStepState = 'running' | 'ok' | 'error'
-
-/** One step of a question and its duration so far. */
-export interface InquiryStep {
-  kind: InquiryStepKind
-  state: InquiryStepState
-  durationMs: number
-  query?: string
-  result?: string
-}
-
-/** One model the signed-in providers offer; `id` is `provider/model`. */
-export interface InquiryModel {
-  id: string
-  name: string
-}
-
 /** `GET /inquiries/availability`: access and the newer capabilities this hub announced. */
 export interface InquiryAvailability {
   available: boolean
@@ -126,7 +95,7 @@ export interface InquiryReply {
 
 /** A request the client sends. */
 export interface HttpRequest {
-  method: 'GET' | 'POST' | 'PUT'
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE'
   url: string
   headers: { [name: string]: string }
   body?: string
@@ -163,15 +132,23 @@ export interface Hub {
   poll(analysisId: string): Promise<HubAnalysis>
   cancel(analysisId: string): Promise<void>
   /** The author's comment is trimmed and left out when empty; the contract allows 4000 characters. */
-  feedback(suggestionId: string, action: 'accept' | 'reject', comment?: string, proposal?: { text: string; origin: 'alternative' | 'author' }): Promise<void>
+  feedback(
+    suggestionId: string,
+    action: 'accept' | 'reject',
+    comment?: string,
+    proposal?: { text: string; origin: 'alternative' | 'author' },
+    consulted?: boolean
+  ): Promise<void>
   /** Asks about a suggestion without resolving it. One request, never retried: each one spends a model call. Needs the `inquiries` scope. */
   inquire(body: InquiryRequest): Promise<InquiryReply>
   /** Whether this caller has inquiry access on this server; not a model readiness check. */
   canInquire(): Promise<boolean>
   /** The availability details of this hub, including whether it announces progress and models. */
   inquiryAvailability?(): Promise<InquiryAvailability>
-  /** Reads the live steps of one question; an unknown id answers an empty list. */
-  inquiryProgress?(progressId: string): Promise<InquiryStep[]>
+  /** Reads the live steps and partial text of one question; an unknown id answers an empty list. */
+  inquiryProgress?(progressId: string): Promise<InquiryProgress>
+  /** Stops one question on the hub; its result is ignored by the panel. */
+  inquiryStop?(progressId: string): Promise<void>
   /** Reads the user's preferences. Needs the `preferences` scope. */
   preferences(): Promise<UserPreferences>
   /** Saves the correction instructions (null clears them) and returns what the hub kept. */

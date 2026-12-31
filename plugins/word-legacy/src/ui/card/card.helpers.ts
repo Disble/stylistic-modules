@@ -16,6 +16,7 @@ import {
   INITIAL_PROPOSAL_PREFIX,
   PROPOSAL_FIELD_LABEL,
   RESTORE_PROPOSAL_LABEL,
+  RESTORE_PROPOSAL_ARIA_LABEL,
   SAVE_PROPOSAL_LABEL,
   TRACKED_EDIT_NOTE
 } from '../../domain/updateMessages/updateMessages.constants'
@@ -137,7 +138,6 @@ export function appendNotes(node: HTMLElement, view: CardView): void {
   if (view.navigationNote) node.appendChild(el('div', 'card-note', view.navigationNote))
   const note = view.resolutionNote || (view.item.status === 'closed' ? view.item.message : undefined)
   if (note) node.appendChild(el('div', 'card-note', note))
-  if (view.item.updateNotice) node.appendChild(el('div', 'card-note', view.item.updateNotice))
   if (view.item.status === 'marked' && view.state.tracked && view.item.suggestion.type === 'track-change') {
     node.appendChild(el('div', 'card-note', TRACKED_EDIT_NOTE))
   }
@@ -151,6 +151,7 @@ export function changedBlock(view: CardView, handlers: CardHandlers): HTMLElemen
   box.appendChild(el('span', 'small', INITIAL_PROPOSAL_PREFIX + item.initialText))
   const restore = createButton({
     label: RESTORE_PROPOSAL_LABEL,
+    ariaLabel: RESTORE_PROPOSAL_ARIA_LABEL,
     variant: 'subtle',
     icon: createIcon({ name: 'arrowUndo', size: 20 }),
     onClick: function () { handlers.onRestore(item.suggestion.id) }
@@ -276,7 +277,10 @@ function resolveFooter(view: CardView, handlers: CardHandlers): HTMLElement {
   toggle.setAttribute('aria-expanded', view.feedbackOpen ? 'true' : 'false')
   actions.appendChild(toggle)
   footer.appendChild(actions)
-  if (view.feedbackOpen) footer.appendChild(feedbackBox(id, view.feedbackComment, handlers))
+  if (view.feedbackOpen) {
+    footer.appendChild(feedbackBox(id, view.feedbackComment, handlers))
+    footer.appendChild(el('p', 'small card-feedback-note', 'No cambia la propuesta ni abre una consulta.'))
+  }
   return footer
 }
 

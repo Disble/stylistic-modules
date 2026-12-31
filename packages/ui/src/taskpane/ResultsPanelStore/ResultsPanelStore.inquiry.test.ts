@@ -10,6 +10,7 @@ import {
   refreshResultsPanelInquiries,
   resetResultsPanelState,
   restoreResultsPanel,
+  retryResultsPanelInquiry,
   sendResultsPanelInquiry,
   setResultsPanelInquiryModel,
 } from "./ResultsPanelStore";
@@ -368,7 +369,7 @@ describe("progress, steps, models and excerpts", () => {
     expect(getResultsPanelState().inquiry).toMatchObject({ pendingSteps: [], turns: [] });
   });
 
-  it("keeps a 409 no_model draft, conversation and chosen model without switching automatically", async () => {
+  it("keeps the conversation and chosen model after a 409 no_model and retries without switching automatically", async () => {
     const inquiry = vi
       .fn<AskInquiry>()
       .mockResolvedValueOnce(REPLY)
@@ -396,12 +397,15 @@ describe("progress, steps, models and excerpts", () => {
     await sendResultsPanelInquiry();
 
     expect(getResultsPanelState().inquiry).toMatchObject({
-      draft: "¿Y si?",
-      error: "Selecciona un modelo para las consultas en Stylistic Hub.",
+      draft: "",
       selectedModel: "a/one",
+      history: [
+        { kind: "turn" },
+        { kind: "attempt", attempt: { failure: { kind: "other", code: "no_model" } } },
+      ],
     });
     expect(getResultsPanelState().inquiry?.turns).toHaveLength(1);
-    await sendResultsPanelInquiry();
+    await retryResultsPanelInquiry();
     expect((inquiry.mock.calls[2]?.[0] as { model?: string }).model).toBe("a/one");
   });
 

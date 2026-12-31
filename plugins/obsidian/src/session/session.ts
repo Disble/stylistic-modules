@@ -1,9 +1,9 @@
 import { REVIEW_CLOSED_MESSAGE, buildDiscardToastMessage } from '@stylistic/design'
-import { acceptCard, discardCards, finishUpdate, keptOutside, rejectCard, restoreCards, restoreReview, startUpdate } from '../review/review'
+import { acceptCard, discardCards, keptOutside, markConsulted, rejectCard, restoreCards, restoreReview, updateProposal } from '../review/review'
 import type { AnalysisResult } from '../analysis/analysis.types'
-import type { RemovedCard, Review, Selection } from '../review/review.types'
-import { conflictTextOf, isAccepted, markedText, markConflict, placeSuggestions, proposalOf, settleMark } from './session.helpers'
-import { CONFLICT_UPDATE_MESSAGE, NO_NOTE_MESSAGE, SELECTION_PREVIEW_LENGTH, UNDO_DURATION_MS } from './session.constants'
+import type { Card, RemovedCard, Review, Selection } from '../review/review.types'
+import { isAccepted, markedText, placeSuggestions, proposalOf, settleMark } from './session.helpers'
+import { NO_NOTE_MESSAGE, SELECTION_PREVIEW_LENGTH, UNDO_DURATION_MS } from './session.constants'
 import type { NoteHandle, PendingQuery, SelectionPreview, Session, SessionPorts, SessionState } from './session.types'
 
 /** Ties the review of the open note to its editor: analyse, restore, accept, reject. */
@@ -106,6 +106,21 @@ export function createSession(ports: SessionPorts): Session {
     set(result.retry ? { failure: { message: result.message, retry: result.retry.kind } } : { message: result.message })
   }
 
+
+  /** Sends feedback with the proposal and consulted data only when the card carries them. */
+  function sendFeedback(
+    action: 'accept' | 'reject',
+    id: string,
+    comment: string | undefined,
+    proposal: { text: string; origin: 'alternative' | 'author' } | undefined,
+    card: Card | undefined
+  ): void {
+    const consulted = card?.consulted === true ? true : undefined
+    if (proposal && consulted) ports.feedback(id, action, comment, proposal, true)
+    else if (proposal) ports.feedback(id, action, comment, proposal)
+    else if (consulted) ports.feedback(id, action, comment, undefined, true)
+    else ports.feedback(id, action, comment)
+  }
   /** What the author has selected in the open note, if anything. */
   function selected(): SelectionPreview | undefined {
     const selection = ports.note()?.selection()
@@ -144,19 +159,13 @@ export function createSession(ports: SessionPorts): Session {
       await keep(note.path, review)
       set({ message: undefined })
     },
-    async update(id, from, to, origin) {
+    async update(id, _from, to, origin) {
       const review = state.review
       const path = state.path
       if (!review || !path) return { status: 'failed' }
       const card = review.cards.find((candidate) => candidate.id === id && candidate.status === 'pending')
       if (!card || card.type !== 'track-change') return { status: 'failed' }
-      const note = shown()
-      const marked = markedText(note, id)
-      if (!note || !marked || markConflict(card, marked) || (card.proposed ?? '') !== from) {
-        const text = marked ? conflictTextOf(marked.text, from, to, card.initialText) : undefined
-        return text === undefined ? { status: 'conflict' } : { status: 'conflict', text }
-      }
-      const changed = finishUpdate(startUpdate(review, id, from, to, origin), id)
+      const changed = updateProposal(review, id, to, origin)
       try {
         await ports.store.saveReview(path, changed)
       } catch {
@@ -165,32 +174,36 @@ export function createSession(ports: SessionPorts): Session {
       set({ path, review: changed })
       return { status: 'updated' }
     },
+    async markConsulted(id) {
+      const review = state.review
+      const path = state.path
+      if (!review || !path) return
+      const changed = markConsulted(review, id)
+      if (changed === review || changed.cards.every((card, index) => card === review.cards[index])) return
+      set({ path, review: changed })
+      await ports.store.saveReview(path, changed)
+    },
     async accept(id, comment) {
       if (!state.review || !state.path) return
       const card = state.review.cards.find((candidate) => candidate.id === id && candidate.status === 'pending')
       const note = shown()
       const marked = markedText(note, id)
-      if (card && markConflict(card, marked)) throw new Error(CONFLICT_UPDATE_MESSAGE)
       const proposal = proposalOf(card)
       const { review, replacement } = acceptCard(state.review, id, marked?.text)
       settleMark(note, marked, id, replacement)
       await keep(state.path, review)
       if (card && isAccepted(review, id)) {
-        if (proposal) ports.feedback(id, 'accept', comment, proposal)
-        else ports.feedback(id, 'accept', comment)
+        sendFeedback('accept', id, comment, proposal, card)
       }
     },
     async reject(id, comment) {
       if (!state.review || !state.path) return
       const card = state.review.cards.find((candidate) => candidate.id === id && candidate.status === 'pending')
-      const marked = markedText(shown(), id)
-      if (card && markConflict(card, marked)) throw new Error(CONFLICT_UPDATE_MESSAGE)
       const proposal = proposalOf(card)
       shown()?.removeMark(id)
       await keep(state.path, rejectCard(state.review, id))
       if (card) {
-        if (proposal) ports.feedback(id, 'reject', comment, proposal)
-        else ports.feedback(id, 'reject', comment)
+        sendFeedback('reject', id, comment, proposal, card)
       }
     },
     discard: discardCardsOf,

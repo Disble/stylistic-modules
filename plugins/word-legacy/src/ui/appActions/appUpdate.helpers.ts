@@ -1,12 +1,11 @@
 import type { AppContext } from '../app/app.types'
-import type { ProposalOrigin } from '@stylistic/core'
+import type { ProposalOrigin, UpdateOutcome } from '@stylistic/core'
 import type { Item } from '../../domain/item/item.types'
 import { proposalText } from '../../flow/flow.helpers'
 import { getFlow } from './appActions'
-import { closeInquiry } from '../inquiryActions/inquiryActions'
+import { closeInquiry } from '../inquiryActions/inquiryActions.helpers'
 import {
   CANCELLED_EDIT_ANNOUNCEMENT,
-  CONFLICT_UPDATE_MESSAGE,
   FAILED_UPDATE_MESSAGE,
   RESTORED_PROPOSAL_ANNOUNCEMENT,
   SAVED_PROPOSAL_ANNOUNCEMENT
@@ -103,7 +102,7 @@ export function restoreProposal(ctx: AppContext, id: string): void {
 }
 
 /** Writes the outcome of one update and its focus into the pane. */
-function finishUpdate(ctx: AppContext, id: string, text: string, restored: boolean, outcome: { status: string; text?: string }): void {
+function finishUpdate(ctx: AppContext, id: string, text: string, restored: boolean, outcome: UpdateOutcome): void {
   delete ctx.s.updating[id]
   if (outcome.status === 'updated') {
     delete ctx.s.editing[id]
@@ -112,7 +111,7 @@ function finishUpdate(ctx: AppContext, id: string, text: string, restored: boole
     focusEditButton(ctx.root, id)
     return
   }
-  const note = outcome.status === 'conflict' ? CONFLICT_UPDATE_MESSAGE : FAILED_UPDATE_MESSAGE
+  const note = FAILED_UPDATE_MESSAGE
   const edit = ctx.s.editing[id]
   if (edit) ctx.s.editing[id] = { text: text, origin: edit.origin, note: note }
   else ctx.s.resolutionNotes[id] = note

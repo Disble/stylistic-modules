@@ -82,13 +82,15 @@ describe('cardsMatchPanel', () => {
 })
 
 describe('update fields in the Obsidian cards', () => {
-  it('carries the update fields into the shared ledger and compares them when keeping the panel', () => {
-    const [entry] = toLedgerEntries([card('a', { proposed: 'turquesa', initialText: 'celeste', origin: 'alternative', update: { from: 'celeste', to: 'turquesa' } })])
-    expect(entry).toMatchObject({ initialText: 'celeste', origin: 'alternative', update: { from: 'celeste', to: 'turquesa' } })
+  it('carries the saved proposal fields and consulted data into the shared ledger and compares them', () => {
+    const [entry] = toLedgerEntries([card('a', { proposed: 'turquesa', initialText: 'celeste', origin: 'alternative', consulted: true })])
+    expect(entry).toMatchObject({ initialText: 'celeste', origin: 'alternative', consulted: true })
     const [old] = toLedgerEntries([card('b')])
     expect(old).not.toHaveProperty('initialText')
-    const changed = card('a', { initialText: 'celeste', origin: 'alternative' })
-    expect(cardsMatchPanel([changed], [panelCard('a', 'pending', { initialText: 'celeste', origin: 'author' })])).toBe(false)
-    expect(cardsMatchPanel([changed], [panelCard('a', 'pending', { initialText: 'celeste', origin: 'alternative' })])).toBe(true)
+    expect(old).not.toHaveProperty('consulted')
+    const changed = card('a', { initialText: 'celeste', origin: 'alternative', consulted: true })
+    expect(cardsMatchPanel([changed], [panelCard('a', 'pending', { initialText: 'celeste', origin: 'author', consulted: true })])).toBe(false)
+    expect(cardsMatchPanel([changed], [panelCard('a', 'pending', { initialText: 'celeste', origin: 'alternative', consulted: true })])).toBe(true)
+    expect(cardsMatchPanel([changed], [panelCard('a', 'pending', { initialText: 'celeste', origin: 'alternative' })])).toBe(false)
   })
 })

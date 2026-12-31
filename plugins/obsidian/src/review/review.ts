@@ -74,42 +74,26 @@ export function rejectCard(review: Review, id: string): Review {
   return withCard(review, id, (card) => ({ ...card, status: 'rejected' }))
 }
 
-/** Records an update before the note changes: checkpoint, initial proposal on first change and origin. */
-export function startUpdate(review: Review, id: string, from: string, to: string, origin: ProposalOrigin): Review {
-  return withCard(review, id, (card) => ({
-    ...card,
-    update: { from, to },
-    initialText: card.initialText ?? from,
-    origin
-  }))
-}
-
-/** Removes the checkpoint once the card shows the new proposal. */
-export function finishUpdate(review: Review, id: string): Review {
+/** Changes the record's pending proposal, keeping the initial one on first change and its origin. */
+export function updateProposal(review: Review, id: string, to: string, origin: ProposalOrigin): Review {
   return withCard(review, id, (card) => {
-    if (!card.update) return card
-    const to = card.update.to
+    const initialText = card.initialText !== undefined ? card.initialText : (card.proposed ?? '')
     const changed: Card = { ...card, proposed: to }
-    delete changed.update
-    if (changed.initialText !== undefined && to === changed.initialText) {
+    if (to === initialText) {
       delete changed.initialText
       delete changed.origin
+      return changed
     }
+    changed.initialText = initialText
+    changed.origin = origin
     return changed
   })
 }
 
-/** Removes the checkpoint once the card shows the previous proposal again. */
-export function undoUpdate(review: Review, id: string): Review {
-  return withCard(review, id, (card) => {
-    if (!card.update) return card
-    const from = card.update.from
-    const changed: Card = { ...card, proposed: from }
-    delete changed.update
-    if (changed.initialText !== undefined && from === changed.initialText) {
-      delete changed.initialText
-      delete changed.origin
-    }
-    return changed
-  })
+/** Marks a card as consulted once a question about it was answered; only data for metrics. */
+export function markConsulted(review: Review, id: string): Review {
+  return {
+    documentId: review.documentId,
+    cards: review.cards.map((card) => card.id === id && card.status === 'pending' && card.consulted !== true ? { ...card, consulted: true } : card)
+  }
 }

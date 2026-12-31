@@ -11,6 +11,7 @@ import { flushPromises, renderHook } from "../../../__tests__/HookRuntimeTestHel
 import { openResultsPanelInquiry, restoreResultsPanel } from "../../../ResultsPanelStore";
 import type { ResultsPanelDeps } from "../../../SuggestionCardRenderer";
 import { InquiryActivity } from "../../InquiryActivity";
+import { InquiryAttempt } from "../../InquiryAttempt";
 import { InquiryAlternatives } from "../../InquiryAlternatives";
 import { InquiryAnswer } from "../../InquiryAnswer";
 import { InquiryComposer } from "../../InquiryComposer";
@@ -114,6 +115,11 @@ function expandComponent(value: unknown): unknown {
   }
   if (value.type === InquiryTurn) {
     return expandComponent(InquiryTurn(value.props as React.ComponentProps<typeof InquiryTurn>));
+  }
+  if (value.type === InquiryAttempt) {
+    return expandComponent(
+      InquiryAttempt(value.props as React.ComponentProps<typeof InquiryAttempt>)
+    );
   }
   if (value.type === InquiryAnswer) {
     return expandComponent(

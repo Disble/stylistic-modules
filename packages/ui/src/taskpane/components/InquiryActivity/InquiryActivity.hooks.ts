@@ -16,6 +16,8 @@ export function useInquiryActivity(): InquiryActivityClasses {
     liveLabel: styles.liveLabel,
     elapsed: styles.elapsed,
     check: styles.check,
+    dismiss: styles.dismiss,
+    plainSummary: styles.plainSummary,
     chevron: styles.chevron,
     chevronOpen: styles.chevronOpen,
     stepDetail: styles.stepDetail,

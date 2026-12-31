@@ -25,11 +25,13 @@ export class HubFeedbackAdapter implements IFeedbackPort {
   async sendFeedback(payload: FeedbackPayload): Promise<void> {
     try {
       const proposal = (payload as FeedbackPayload & { proposal?: FeedbackProposal }).proposal;
-      if (proposal) {
-        await this.hub.feedback(payload.suggestionId, payload.action, payload.comment, proposal);
-      } else {
-        await this.hub.feedback(payload.suggestionId, payload.action, payload.comment);
-      }
+      await this.hub.feedback(
+        payload.suggestionId,
+        payload.action,
+        payload.comment,
+        proposal,
+        payload.consulted
+      );
     } catch (error) {
       console.error(`[HubFeedbackAdapter] Feedback not sent: ${readHubErrorDetail(error)}`);
     }

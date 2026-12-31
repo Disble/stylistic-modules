@@ -1,6 +1,6 @@
 import type { AskInquiry, InquiryReply } from "@stylistic/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { findElements, getByTestId } from "../../../__tests__/ElementTreeTestHelper";
+import { findByTestId, findElements, getByTestId } from "../../../__tests__/ElementTreeTestHelper";
 
 vi.mock("@fluentui/react-components", () => ({
   makeStyles: () => () =>
@@ -120,15 +120,16 @@ describe("InquiryPanel live announcements", () => {
     );
   });
 
-  it("announces an error once and leaves the alert as the visible message", async () => {
+  it("announces an interruption with its notice and keeps the notice visible without an error line", async () => {
     await open(() => Promise.reject(new Error("offline")));
     await ask("¿Por qué?");
     const tree = render().current;
 
     expect(textOf(getByTestId(tree, "inquiry-announcer"))).toBe(
-      "No se pudo obtener la respuesta. Puedes volver a intentarlo."
+      "Se cortó la conexión. Puedes reintentar."
     );
-    expect(getByTestId(tree, "inquiry-error").props["aria-live"]).toBe("off");
+    expect(findByTestId(tree, "inquiry-error")).toHaveLength(0);
+    expect(textOf(getByTestId(tree, "inquiry-notice"))).toContain("Se cortó la conexión");
   });
 
   it("announces the web permission in the polite status", async () => {

@@ -121,6 +121,13 @@ export class ReviewLedger {
     });
   }
 
+  /** Records that a question about one suggestion was answered; only data for metrics. */
+  markConsulted(suggestionId: string): ReviewLedger {
+    return this.withEntry(suggestionId, (entry) =>
+      entry.consulted === true ? entry : { ...entry, consulted: true }
+    );
+  }
+
   /**
    * Removes the not-applied entries the author discarded. Only apply failures
    * can be discarded: every other entry still has marks in Word or a history
@@ -196,8 +203,12 @@ export class ReviewLedger {
       return this;
     }
     const current = this.items[index] as LedgerEntry;
+    const changed = change(current);
+    if (changed === current) {
+      return this;
+    }
     const entries = [...this.items];
-    entries[index] = change(current);
+    entries[index] = changed;
     return new ReviewLedger(entries);
   }
 }

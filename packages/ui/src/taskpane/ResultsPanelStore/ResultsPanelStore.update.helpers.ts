@@ -131,31 +131,6 @@ function applyProposal(card: MutableCard, from: string, to: string, origin: Prop
   card.origin = origin;
 }
 
-/** Applies the text the document carried on a conflict when it is a known proposal. */
-function applyConflictText(
-  card: MutableCard,
-  from: string,
-  to: string,
-  origin: ProposalOrigin,
-  text: string
-): boolean {
-  if (card.initialText !== undefined && text === card.initialText) {
-    card.suggestion = { ...card.suggestion, suggestedText: text };
-    delete card.initialText;
-    delete card.origin;
-    return true;
-  }
-  if (text === to) {
-    card.suggestion = { ...card.suggestion, suggestedText: text };
-    applyProposal(card, from, to, origin);
-    return true;
-  }
-  if (text === from) {
-    return false;
-  }
-  return false;
-}
-
 /** Applies the host outcome to the card, keeping or closing the field as the spec says. */
 function applyOutcome(
   cardId: string,
@@ -181,11 +156,8 @@ function applyOutcome(
       proposalChanged = true;
       return;
     }
-    copy.updateProblem = outcome.status === "conflict" ? "conflict" : "failed";
+    copy.updateProblem = "failed";
     delete copy.updateAnnouncement;
-    if (outcome.status === "conflict" && typeof outcome.text === "string") {
-      proposalChanged = applyConflictText(copy, from, to, origin, outcome.text);
-    }
     if (kind === "restore") {
       copy.editFocus = (copy.editFocus ?? 0) + 1;
     }
@@ -255,23 +227,4 @@ export function saveResultsPanelSuggestion(cardId: string): Promise<void> {
 /** Restores the initial proposal through the same queued operation. */
 export function restoreResultsPanelSuggestion(cardId: string): Promise<void> {
   return requestUpdate(cardId, "restore");
-}
-
-/** Applies the existing update-conflict path to a resolution conflict, adopting only a known proposal. */
-export function applyResolutionConflict(cardId: string, text: string | undefined): void {
-  let proposalChanged = false;
-  changeCard(cardId, (copy) => {
-    copy.isUpdating = false;
-    copy.updateProblem = "conflict";
-    delete copy.updateAnnouncement;
-    if (typeof text === "string") {
-      const before = copy.suggestion.suggestedText;
-      const from = before ?? "";
-      applyConflictText(copy, from, from, copy.origin ?? "author", text);
-      proposalChanged = copy.suggestion.suggestedText !== before;
-    }
-  });
-  if (proposalChanged) {
-    syncProposal(cardId);
-  }
 }

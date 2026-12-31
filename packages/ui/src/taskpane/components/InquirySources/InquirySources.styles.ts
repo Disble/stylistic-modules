@@ -1,4 +1,5 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
+import { buttonBaseStyle } from "../InquiryPanel/InquiryPanel.styles";
 
 /** Shared style for keyboard focus inside this component. */
 const FOCUS_VISIBLE = {
@@ -132,38 +133,13 @@ export const useInquirySourcesStyles = makeStyles({
     gap: "4px",
   },
   sourceButton: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "6px",
-    boxSizing: "border-box",
-    minHeight: "32px",
+    ...buttonBaseStyle,
     paddingTop: "5px",
     paddingRight: "8px",
     paddingBottom: "5px",
     paddingLeft: "8px",
     border: `1px solid ${tokens.colorNeutralStroke1}`,
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground1,
     color: tokens.colorNeutralForeground1,
-    fontFamily: "inherit",
-    fontSize: tokens.fontSizeBase300,
-    lineHeight: tokens.lineHeightBase300,
-    fontWeight: tokens.fontWeightSemibold,
-    cursor: "pointer",
-    transitionProperty: "background-color",
-    transitionDuration: tokens.durationFaster,
-    transitionTimingFunction: tokens.curveEasyEase,
-    ":hover": {
-      backgroundColor: tokens.colorNeutralBackground1Hover,
-    },
-    ":active": {
-      backgroundColor: tokens.colorNeutralBackground1Pressed,
-    },
-    ":focus-visible": FOCUS_VISIBLE,
-    "@media (prefers-reduced-motion: reduce)": {
-      transitionProperty: "none",
-    },
   },
   sourceButtonSubtle: {
     border: "1px solid transparent",

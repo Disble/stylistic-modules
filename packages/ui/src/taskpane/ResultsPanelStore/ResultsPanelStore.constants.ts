@@ -41,7 +41,6 @@ export const SUGGESTION_UPDATE_COPY = {
   saved: "Propuesta guardada. La sugerencia sigue pendiente.",
   restored: "Propuesta inicial restaurada. La sugerencia sigue pendiente.",
   cancelled: "Edición cancelada. Se conserva la propuesta anterior.",
-  conflict: "El texto cambió en el documento. No se modificó nada.",
   failed: "No se pudo cambiar la propuesta. La sugerencia sigue como estaba.",
   blank: "Escribe un texto para poder guardarlo.",
   initialPrefix: "Propuesta inicial: ",

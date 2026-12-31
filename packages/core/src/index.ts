@@ -56,16 +56,32 @@ export {
   inquiryStepsSummary,
   splitCitations
 } from './inquirySession/inquirySession.helpers'
+export {
+  INQUIRY_CONTINUITY_COPY,
+  inquiryAttemptSummary,
+  inquiryCutStepLabel,
+  inquiryInterruptedAnnouncement,
+  inquiryModelGroups,
+  inquiryNotice,
+  inquiryRetryWillUseAnnouncement,
+  inquiryTitleLine
+} from './inquirySession/inquirySession.notice'
+export type { InquiryModelChoice, InquiryModelGroup, InquiryNotice, InquiryNoticeAction } from './inquirySession/inquirySession.notice'
 export type {
   AskInquiry,
   InquiryActivity,
   InquiryAlternative,
   InquiryAlternatives,
   InquiryAnswerPart,
+  InquiryAttempt,
   InquiryAvailability,
   InquiryDetailPair,
+  InquiryFailure,
+  InquiryFailureKind,
+  InquiryHistoryItem,
   InquiryModel,
   InquiryModelOption,
+  InquiryProgress,
   InquiryReply,
   InquirySentContext,
   InquirySource,
@@ -79,8 +95,7 @@ export type { WordChangeSegment } from './wordChanges/wordChanges.types'
 export { captureEditorialInquiry, sameInquiryCard } from './editorialInquiry/editorialInquiry'
 export { INQUIRY_SURROUNDING_MAX_LENGTH, inquirySurrounding } from './editorialInquiry/inquirySurrounding'
 export type { EditorialInquiry, InquiryCard, InquiryDocument, InquiryDocumentPlace } from './editorialInquiry/editorialInquiry.types'
-export { decideRecovery } from './suggestionUpdate/suggestionUpdate'
-export type { ProposalOrigin, UpdateCheckpoint, UpdateOutcome } from './suggestionUpdate/suggestionUpdate.types'
+export type { ProposalOrigin, UpdateOutcome } from './suggestionUpdate/suggestionUpdate.types'
 
 export { escapeText, parseXml, serialize } from './wordOoxml/xml/xml'
 export { W } from './wordOoxml/package/package.constants'

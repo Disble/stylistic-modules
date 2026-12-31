@@ -7,16 +7,10 @@ export function copyEntry(entry: LedgerEntry): LedgerEntry {
   if (entry.target) copy.target = entry.target
   if (entry.initialText !== undefined) copy.initialText = entry.initialText
   if (entry.origin !== undefined) copy.origin = entry.origin
-  if (entry.update !== undefined) copy.update = entry.update
+  if (entry.consulted !== undefined) copy.consulted = entry.consulted
   return copy
 }
 
-/** An entry showing `text` as its proposal, with every other field kept. */
-export function withProposal(entry: LedgerEntry, text: string): LedgerEntry {
-  const copy = copyEntry(entry)
-  copy.suggestion = { ...entry.suggestion, suggestedText: text }
-  return copy
-}
 
 /** The entries with one suggestion's review replaced. */
 export function withReview(entries: LedgerEntry[], suggestionId: string, review: LedgerReview): LedgerEntry[] {

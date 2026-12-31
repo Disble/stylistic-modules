@@ -1,19 +1,25 @@
 import * as React from "react";
-import { inquiryStepLabel, inquiryStepsSummary } from "@stylistic/core";
 import {
   allowResultsPanelInquiryWeb,
   closeResultsPanelInquiry,
   declineResultsPanelInquiryWeb,
   editResultsPanelInquiry,
   openResultsPanelSource,
+  retryResultsPanelInquiry,
   sendResultsPanelInquiry,
   setResultsPanelInquiryModel,
+  stopResultsPanelInquiry,
   useResultsPanelStore,
   useResultsPanelAlternative,
 } from "../../ResultsPanelStore";
-import { INQUIRY_LIVE_CLOCK_MS, INQUIRY_PANEL_COPY } from "./InquiryPanel.constants";
+import { INQUIRY_LIVE_CLOCK_MS } from "./InquiryPanel.constants";
+import { inquiryPanelAnnouncement, settleWaitFocus } from "./InquiryPanel.helpers";
 import { useInquiryPanelStyles } from "./InquiryPanel.styles";
-import type { InquiryPanelDisclosures, InquiryPanelViewModel } from "./InquiryPanel.types";
+import type {
+  InquiryFocusState,
+  InquiryPanelDisclosures,
+  InquiryPanelViewModel,
+} from "./InquiryPanel.types";
 
 /** Reads the open conversation and answers the panel's buttons and keys. */
 export function useInquiryPanel(): InquiryPanelViewModel {
@@ -21,9 +27,14 @@ export function useInquiryPanel(): InquiryPanelViewModel {
   const canInquire = useResultsPanelStore((state) => state.canInquire);
   const canUpdate = useResultsPanelStore((state) => state.canUpdate === true);
   const styles = useInquiryPanelStyles();
-  const hasTurns = inquiry !== undefined && inquiry.turns.length > 0;
+  const hasHistory =
+    inquiry !== undefined && (inquiry.history.length > 0 || inquiry.turns.length > 0);
   const isPending = inquiry?.pending === true;
-  const [referenceOpen, setReferenceOpen] = React.useState(!hasTurns && !isPending);
+  const lastHistory =
+    inquiry !== undefined && inquiry.history.length > 0
+      ? inquiry.history[inquiry.history.length - 1]
+      : undefined;
+  const [referenceOpen, setReferenceOpen] = React.useState(!hasHistory && !isPending);
   const [disclosures, setDisclosures] = React.useState<InquiryPanelDisclosures>({
     sources: {},
     activity: {},
@@ -33,15 +44,14 @@ export function useInquiryPanel(): InquiryPanelViewModel {
   const [focusTarget] = React.useState<{ element: HTMLTextAreaElement | null }>(() => ({
     element: null,
   }));
-  const [focusState] = React.useState<{
-    pendingFocused: boolean;
-    pendingWasWaiting: boolean;
-    summaryElement: HTMLButtonElement | null;
-    restoreSummary: boolean;
-  }>(() => ({
+  const [focusState] = React.useState<InquiryFocusState>(() => ({
+    bodyElement: null,
+    modelSelect: null,
     pendingFocused: false,
     pendingWasWaiting: false,
+    retryElement: null,
     summaryElement: null,
+    restoreRetry: false,
     restoreSummary: false,
   }));
   const [citationElements] = React.useState<{
@@ -88,86 +98,25 @@ export function useInquiryPanel(): InquiryPanelViewModel {
     return () => clearInterval(timer);
   }, [isPending, canInquire, paneVisible]);
 
-  const lastTurn =
-    inquiry !== undefined && inquiry.turns.length > 0
-      ? inquiry.turns[inquiry.turns.length - 1]
-      : undefined;
+  const pendingPartial = isPending && inquiry !== undefined ? inquiry.pendingPartial : "";
 
   React.useEffect(() => {
-    if (isPending && inquiry !== undefined) {
-      focusState.pendingWasWaiting = true;
-      focusState.restoreSummary = false;
-      return;
+    if (!isPending || !pendingPartial) return;
+    const body = focusState.bodyElement;
+    if (!body) return;
+    if (body.scrollHeight - body.scrollTop - body.clientHeight < 40) {
+      body.scrollTop = body.scrollHeight;
     }
-    const wasWaiting = focusState.pendingWasWaiting;
-    focusState.pendingWasWaiting = false;
-    if (!wasWaiting || !focusState.pendingFocused || inquiry === undefined) {
-      focusState.pendingFocused = false;
-      focusState.restoreSummary = false;
-      return;
-    }
-    focusState.pendingFocused = false;
-    const doc = typeof document !== "undefined" ? document : undefined;
-    const active = doc?.activeElement;
-    if (
-      doc &&
-      active &&
-      active !== doc.body &&
-      active !== doc.documentElement &&
-      active.isConnected !== false
-    ) {
-      focusState.restoreSummary = false;
-      return;
-    }
-    if (!inquiry.error && lastTurn !== undefined && lastTurn.steps.length > 0) {
-      if (focusState.summaryElement) {
-        focusState.summaryElement.focus();
-      } else {
-        focusState.restoreSummary = true;
-      }
-      return;
-    }
-    focusTarget.element?.focus();
-  }, [isPending, inquiry, lastTurn, focusState, focusTarget]);
-  let announceKey = "";
-  let announceText = "";
-  let announceTurnId: number | undefined;
-  if (inquiry !== undefined) {
-    if (isPending) {
-      const steps = inquiry.pendingSteps;
-      let runningIndex = -1;
-      for (let index = steps.length - 1; index >= 0; index -= 1) {
-        const candidate = steps[index];
-        if (candidate !== undefined && candidate.state === "running") {
-          runningIndex = index;
-          break;
-        }
-      }
-      if (runningIndex >= 0) {
-        const running = steps[runningIndex];
-        if (running !== undefined) {
-          announceKey = `pending:${pendingStartedAt}:${runningIndex}:${running.kind}:${running.query ?? ""}`;
-          announceText = inquiryStepLabel(running);
-        }
-      } else if (steps.length === 0) {
-        announceKey = `pending:${pendingStartedAt}:waiting`;
-        announceText = inquiryStepLabel({ kind: "write_answer", state: "running", durationMs: 0 });
-      }
-    } else if (inquiry.error) {
-      announceKey = `error:${inquiry.error}`;
-      announceText = inquiry.error;
-    } else if (lastTurn !== undefined) {
-      const summary =
-        lastTurn.steps.length > 0
-          ? inquiryStepsSummary(lastTurn.steps, lastTurn.sources, lastTurn.elapsedMs)
-          : INQUIRY_PANEL_COPY.answerReady;
-      announceKey = `turn:${lastTurn.id}:${inquiry.canAllowWeb ? "permission" : "done"}`;
-      announceText = inquiry.canAllowWeb
-        ? `${summary}. ${INQUIRY_PANEL_COPY.webQuestion}`
-        : summary;
-      announceTurnId = lastTurn.id;
-    }
-  }
+  }, [isPending, pendingPartial, focusState]);
+
+  React.useEffect(() => {
+    settleWaitFocus(focusState, inquiry, isPending, lastHistory, focusTarget);
+  }, [isPending, inquiry, lastHistory, focusState, focusTarget]);
+
+  const nextAnnouncement = inquiryPanelAnnouncement(inquiry, isPending, pendingStartedAt);
+  const announceKey = nextAnnouncement.key;
+  const announceText = nextAnnouncement.text;
+  const announceTurnId = nextAnnouncement.turnId;
   const [announcer] = React.useState<{ key: string; text: string; seenTurn: number }>(() => ({
     key: announceKey,
     text: announceText,
@@ -217,6 +166,31 @@ export function useInquiryPanel(): InquiryPanelViewModel {
     [focusState]
   );
 
+  const onRetryRef = React.useCallback(
+    (element: HTMLButtonElement | null) => {
+      focusState.retryElement = element;
+      if (element && focusState.restoreRetry) {
+        focusState.restoreRetry = false;
+        element.focus();
+      }
+    },
+    [focusState]
+  );
+
+  const onBodyRef = React.useCallback(
+    (element: HTMLDivElement | null) => {
+      focusState.bodyElement = element;
+    },
+    [focusState]
+  );
+
+  const onModelSelectRef = React.useCallback(
+    (element: HTMLSelectElement | null) => {
+      focusState.modelSelect = element;
+    },
+    [focusState]
+  );
+
   const keepFocus = (): void => {
     focusTarget.element?.focus();
   };
@@ -244,6 +218,7 @@ export function useInquiryPanel(): InquiryPanelViewModel {
       log: styles.log,
       sr: styles.sr,
       mine: styles.mine,
+      partial: styles.partial,
       permission: styles.permission,
       permissionQuestion: styles.permissionQuestion,
       permissionActions: styles.permissionActions,
@@ -253,7 +228,7 @@ export function useInquiryPanel(): InquiryPanelViewModel {
     inquiry,
     isReferenceOpen: !isPending && referenceOpen,
     isSourcesOpen: (turnId) => disclosures.sources[turnId] === true,
-    isActivityOpen: (turnId) => disclosures.activity[turnId] === true,
+    isActivityOpen: (owner) => disclosures.activity[owner] === true,
     isAlternativeOpen: (turnId, optionIndex) =>
       disclosures.alternatives[`${turnId}:${optionIndex}`]?.open === true,
     alternativeBase: (turnId, optionIndex) =>
@@ -302,6 +277,20 @@ export function useInquiryPanel(): InquiryPanelViewModel {
       keepFocus();
     },
     onBack: closeResultsPanelInquiry,
+    onBodyRef,
+    onChangeModel: () => {
+      const select = focusState.modelSelect;
+      if (!select) return;
+      select.focus();
+      const picker = (select as HTMLSelectElement & { showPicker?: () => void }).showPicker;
+      if (typeof picker === "function") {
+        try {
+          picker.call(select);
+        } catch {
+          // The host may not allow opening the picker here; the selector still has the focus.
+        }
+      }
+    },
     onCitationRef: (turnId, number, citationKey, element) => {
       const citationId = `${turnId}:${citationKey}`;
       const sourceId = `${turnId}:${number}`;
@@ -321,6 +310,7 @@ export function useInquiryPanel(): InquiryPanelViewModel {
     },
     onDraftChange: editResultsPanelInquiry,
     onModelChange: setResultsPanelInquiryModel,
+    onModelSelectRef,
     onOpenCitation: (turnId, number, citationKey) => {
       setDisclosures((current) => ({
         ...current,
@@ -347,6 +337,11 @@ export function useInquiryPanel(): InquiryPanelViewModel {
       }
     },
     onQuestionRef,
+    onRetry: () => {
+      keepFocus();
+      void retryResultsPanelInquiry();
+    },
+    onRetryRef,
     onReturnToPassage: (turnId, number) => {
       const sourceId = `${turnId}:${number}`;
       const current = disclosures.selection;
@@ -360,13 +355,17 @@ export function useInquiryPanel(): InquiryPanelViewModel {
       citationElements.byCitation[`${turnId}:${citationKey}`]?.focus();
     },
     onSend: () => send(true),
+    onStop: () => {
+      stopResultsPanelInquiry();
+      keepFocus();
+    },
     onSummaryRef,
-    onToggleActivity: (turnId) => {
+    onToggleActivity: (owner) => {
       setDisclosures((current) => ({
         ...current,
         activity: {
           ...current.activity,
-          [turnId]: current.activity[turnId] !== true,
+          [owner]: current.activity[owner] !== true,
         },
       }));
     },

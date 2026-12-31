@@ -33,13 +33,3 @@ export function proposalOf(card: Card | undefined): { text: string; origin: Prop
   if (text === card.initialText) return undefined
   return { text, origin: card.origin ?? 'author' }
 }
-
-/** The text the note has at a conflicting mark, when it is one of the proposals the card knows. */
-export function conflictTextOf(text: string, from: string, to: string, initialText?: string): string | undefined {
-  return text === from || text === to || (initialText !== undefined && text === initialText) ? text : undefined
-}
-
-/** Whether a track-change card's mark no longer covers its original text. */
-export function markConflict(card: Card, marked: ReturnType<typeof markedText>): boolean {
-  return card.type === 'track-change' && (card.original === undefined || marked === undefined || marked.text !== card.original)
-}

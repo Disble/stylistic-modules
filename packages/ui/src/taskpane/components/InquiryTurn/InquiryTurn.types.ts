@@ -5,7 +5,7 @@ import type { ClassSlots } from "../../ClassSlots";
 import type { InquiryAlternativeBase } from "../InquiryAlternatives";
 
 /** Griffel class slots consumed by one exchange of the conversation. */
-export type InquiryTurnClasses = ClassSlots<"question" | "allowed">;
+export type InquiryTurnClasses = ClassSlots<"question" | "allowed" | "skipped">;
 
 /** Props of one exchange in the visible conversation. */
 export type InquiryTurnProps = Readonly<{

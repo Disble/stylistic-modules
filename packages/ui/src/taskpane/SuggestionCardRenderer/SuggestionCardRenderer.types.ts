@@ -1,4 +1,12 @@
-import type { AskInquiry, InquiryCard, ProposalOrigin, UpdateOutcome } from "@stylistic/core";
+import type {
+  AskInquiry,
+  InquiryAvailability,
+  InquiryCard,
+  InquiryProgress,
+  InquiryStep,
+  ProposalOrigin,
+  UpdateOutcome,
+} from "@stylistic/core";
 import type { DiscardedLedgerEntry } from "../../domain/review/ReviewLedger";
 import type {
   Suggestion,
@@ -15,6 +23,12 @@ export type ResultsPanelInquiries = {
   cardOf?: (cardId: string) => (InquiryCard & { proposed?: string }) | undefined;
   /** Opens an http or https link in the system browser from the host's own window. */
   openExternal?: (url: string) => void;
+  /** What the hub announced about access and its newer capabilities. */
+  inquiryAvailability?: () => Promise<InquiryAvailability>;
+  inquiryProgress?: (progressId: string) => Promise<InquiryProgress | readonly InquiryStep[]>;
+  inquiryStop?: (progressId: string) => Promise<void>;
+  /** Records once that a question about the suggestion was answered; only data for metrics. */
+  noteConsulted?: (cardId: string) => void;
 };
 
 /** Business-layer capabilities needed to render and interact with cards. */

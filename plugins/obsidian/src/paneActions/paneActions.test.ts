@@ -145,9 +145,9 @@ describe('the questions about a card', () => {
       models: [{ id: 'a/one', name: 'Uno' }],
       defaultModel: 'a/one'
     })
-    expect(await inquiries?.inquiryProgress?.('p-1')).toEqual([
-      { kind: 'read_card', state: 'running', durationMs: 10 }
-    ])
+    expect(await inquiries?.inquiryProgress?.('p-1')).toEqual({
+      steps: [{ kind: 'read_card', state: 'running', durationMs: 10 }]
+    })
     expect(seen).toEqual([
       'GET /hub-proof',
       'GET /api/v1/inquiries/availability',
@@ -163,7 +163,20 @@ describe('the questions about a card', () => {
       }
     }
     expect(await inquiries?.inquiryAvailability?.()).toEqual({ available: true, progress: false })
-    expect(await inquiries?.inquiryProgress?.('p-1')).toEqual([])
+    expect(await inquiries?.inquiryProgress?.('p-1')).toEqual({ steps: [] })
+  })
+
+  it('stops a question through the guarded hub', async () => {
+    const seen: string[] = []
+    const send = async (request: HttpRequest) => {
+      const url = new URL(request.url)
+      seen.push(request.method + ' ' + url.pathname)
+      const proof = url.pathname === '/hub-proof' ? await expectedProof('token', url.searchParams.get('nonce') ?? '') : undefined
+      return { status: request.method === 'DELETE' ? 204 : 200, body: url.pathname === '/hub-proof' ? JSON.stringify({ proof }) : request.method === 'DELETE' ? '' : JSON.stringify({ available: true }) }
+    }
+    const { inquiries } = setup({}, createHubAccess(send).hubFor('token')).actions.deps
+    await inquiries?.inquiryStop?.('p-1')
+    expect(seen).toEqual(['GET /hub-proof', 'DELETE /api/v1/inquiries/progress/p-1'])
   })
 
   it('asks about the card of the review itself, with its own proposal and located text', () => {

@@ -1,4 +1,4 @@
-import type { ProposalOrigin, UpdateCheckpoint } from '@stylistic/core'
+import type { ProposalOrigin } from '@stylistic/core'
 import type { Suggestion } from '../suggestion/suggestion.types'
 
 /** What the author did with a suggestion. */
@@ -44,8 +44,8 @@ export interface LedgerEntry {
   initialText?: string
   /** Where the current proposal came from, when it is not the initial one. */
   origin?: ProposalOrigin
-  /** The checkpoint of an update in progress, removed when the document matches it. */
-  update?: UpdateCheckpoint
+  /** Whether a question about this suggestion was answered while the proposal could be sent. */
+  consulted?: boolean
 }
 
 /** The ledger as stored: its version and entries. */

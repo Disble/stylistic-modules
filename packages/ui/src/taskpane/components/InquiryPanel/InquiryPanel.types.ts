@@ -14,12 +14,20 @@ type InquiryPanelClasses = ClassSlots<
   | "log"
   | "sr"
   | "mine"
+  | "partial"
   | "permission"
   | "permissionQuestion"
   | "permissionActions"
   | "permissionAction"
   | "webNote"
 >;
+
+/** What the polite region announces next: a stable key, its text and the turn it belongs to, if any. */
+export type InquiryPanelAnnouncement = Readonly<{
+  key: string;
+  text: string;
+  turnId?: number;
+}>;
 
 /** The source the author just opened from a citation. */
 export type InquiryPanelSelection = Readonly<{
@@ -56,7 +64,7 @@ export type InquiryPanelViewModel = Readonly<{
   inquiry: ResultsPanelInquiry | undefined;
   isReferenceOpen: boolean;
   isSourcesOpen: (turnId: number) => boolean;
-  isActivityOpen: (turnId: number) => boolean;
+  isActivityOpen: (owner: number) => boolean;
   isAlternativeOpen: (turnId: number, optionIndex: number) => boolean;
   alternativeBase: (turnId: number, optionIndex: number) => InquiryAlternativeBase | undefined;
   canUseAlternative: boolean;
@@ -73,6 +81,8 @@ export type InquiryPanelViewModel = Readonly<{
   pendingStartedAt: number;
   onAllowWeb: () => void;
   onBack: () => void;
+  onBodyRef: (element: HTMLDivElement | null) => void;
+  onChangeModel: () => void;
   onCitationRef: (
     turnId: number,
     number: number,
@@ -82,13 +92,17 @@ export type InquiryPanelViewModel = Readonly<{
   onDeclineWeb: () => void;
   onDraftChange: (draft: string) => void;
   onModelChange: (model: string | undefined) => void;
+  onModelSelectRef: (element: HTMLSelectElement | null) => void;
   onOpenCitation: (turnId: number, number: number, citationKey: string) => void;
   onOpenOriginal: (url: string) => void;
   onPanelKeyDown: (event: React.KeyboardEvent) => void;
   onQuestionKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   onQuestionRef: (element: HTMLTextAreaElement | null) => void;
+  onRetry: () => void;
+  onRetryRef: (element: HTMLButtonElement | null) => void;
   onReturnToPassage: (turnId: number, number: number) => void;
   onSend: () => void;
+  onStop: () => void;
   onToggleActivity: (turnId: number) => void;
   onToggleDetail: (owner: InquiryPanelStepOwner, index: number) => void;
   onToggleReference: () => void;
@@ -98,3 +112,15 @@ export type InquiryPanelViewModel = Readonly<{
   /** Keeps the summary button of the latest turn as a focus target. */
   onSummaryRef: (element: HTMLButtonElement | null) => void;
 }>;
+
+/** The mutable focus bookkeeping shared by the panel's refs and its waiting effect. */
+export type InquiryFocusState = {
+  bodyElement: HTMLDivElement | null;
+  modelSelect: HTMLSelectElement | null;
+  pendingFocused: boolean;
+  pendingWasWaiting: boolean;
+  retryElement: HTMLButtonElement | null;
+  summaryElement: HTMLButtonElement | null;
+  restoreRetry: boolean;
+  restoreSummary: boolean;
+};

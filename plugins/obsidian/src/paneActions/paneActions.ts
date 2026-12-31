@@ -22,8 +22,16 @@ export function createPaneActions({ session, hub, store, profile, setProfile }: 
     },
     inquiryProgress: async (progressId: string) => {
       const found = hub()
-      if (!found || !found.inquiryProgress) return []
+      if (!found || !found.inquiryProgress) return { steps: [] }
       return found.inquiryProgress(progressId)
+    },
+    inquiryStop: async (progressId: string) => {
+      const found = hub()
+      if (!found || !found.inquiryStop) return
+      return found.inquiryStop(progressId)
+    },
+    noteConsulted: (cardId: string) => {
+      void session.markConsulted(cardId)
     },
     inquire: async (request: Parameters<Hub['inquire']>[0]) => hubOrRefuse().inquire(request),
     cardOf,

@@ -13,6 +13,8 @@ export interface FeedbackPayload {
 
   /** Optional free-text comment from the user. */
   comment?: string;
+  /** Whether a question about this suggestion was answered; only data for metrics. */
+  consulted?: true;
 }
 
 /** Ordered phases emitted by the resolution workflow for observability. */

@@ -30,15 +30,14 @@ describe('moveReview', () => {
 })
 
 
-describe('stored reviews with update fields', () => {
-  it('keeps initialText, origin and update across a save and load, and loads a review without them as before', () => {
+describe('stored reviews with proposal fields', () => {
+  it('keeps initialText, origin and consulted across a save and load, and loads a review without them as before', () => {
     const updated = {
       documentId: 'doc-1',
       cards: [
         {
           id: 'x', category: 'estilo', type: 'track-change' as const, context: 'c', anchor: 'a', proposed: 'nuevo',
-          justification: 'j', status: 'pending' as const, initialText: 'viejo', origin: 'alternative' as const,
-          update: { from: 'viejo', to: 'nuevo' }
+          justification: 'j', status: 'pending' as const, initialText: 'viejo', origin: 'alternative' as const, consulted: true as const
         }
       ]
     }

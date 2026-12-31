@@ -22,6 +22,9 @@ export const FAILURE_REASON_TEXT: Partial<Record<SuggestionApplicationFailureRea
   "unsupported-paragraph-edit": "Los cambios entre párrafos aún no se pueden aplicar.",
 };
 
+/** The note under the feedback field. */
+export const FEEDBACK_HINT = "No cambia la propuesta ni abre una consulta.";
+
 /** Style slot that tints the outer card for each visual state. */
 export const CARD_STATE_CLASS_SLOTS: CardStateClassSlots = {
   pending: "cardStatePending",

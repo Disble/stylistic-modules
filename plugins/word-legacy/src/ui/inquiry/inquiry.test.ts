@@ -18,9 +18,7 @@ function item(id: string, status: Item['status'] = 'marked', suggestion: Partial
 }
 
 /** A finished review with the cards given. */
-function review(...items: Item[]): FlowState {
-  return { phase: 'done', items: items }
-}
+function review(...items: Item[]): FlowState { return { phase: 'done', items: items } }
 
 /** One question the fake hub received, answered by hand. */
 interface Asked {
@@ -42,9 +40,7 @@ interface Harness {
 }
 
 /** Lets the pending promises finish. */
-function settle(): Promise<void> {
-  return new Promise<void>(function (resolve) { setTimeout(resolve, 0) })
-}
+function settle(): Promise<void> { return new Promise<void>(function (resolve) { setTimeout(resolve, 0) }) }
 
 /** Mounts the real pane over a fake flow and a fake inquiry transport; resolves once it is ready. */
 function mount(available: boolean | Promise<boolean> = true): Promise<Harness> {
@@ -89,48 +85,35 @@ function mount(available: boolean | Promise<boolean> = true): Promise<Harness> {
 
 /** The element the selector finds; fails the test when there is none. */
 function one<T extends HTMLElement>(h: Harness, selector: string): T {
-  const node = h.root.querySelector(selector)
-  if (!node) throw new Error('nothing matches ' + selector)
+  const node = h.root.querySelector(selector); if (!node) throw new Error('nothing matches ' + selector)
   return node as T
 }
 
 /** The texts of the elements the selector finds. */
 function texts(h: Harness, selector: string): string[] {
-  const out: string[] = []
-  const nodes = h.root.querySelectorAll(selector)
+  const out: string[] = []; const nodes = h.root.querySelectorAll(selector)
   for (let i = 0; i < nodes.length; i++) out.push((nodes[i] as HTMLElement).textContent || '')
   return out
 }
 
 /** Clicks "Consultar" on a card. */
-function open(h: Harness, id: string): void {
-  one(h, '[data-suggestion-id="' + id + '"] .card-inquire .btn').click()
-}
+function open(h: Harness, id: string): void { one(h, '[data-suggestion-id="' + id + '"] .card-inquire .btn').click() }
 
 /** The question box. */
-function box(h: Harness): HTMLTextAreaElement {
-  return one<HTMLTextAreaElement>(h, '.inquiry textarea')
-}
+function box(h: Harness): HTMLTextAreaElement { return one<HTMLTextAreaElement>(h, '.inquiry textarea') }
 
 /** Types a question. */
 function type(h: Harness, text: string): void {
-  box(h).value = text
-  box(h).dispatchEvent(new Event('input'))
+  box(h).value = text; box(h).dispatchEvent(new Event('input'))
 }
 
 /** The "Enviar" button. */
-function sendButton(h: Harness): HTMLButtonElement {
-  return one<HTMLButtonElement>(h, '.inquiry-composer .btn-primary')
-}
+function sendButton(h: Harness): HTMLButtonElement { return one<HTMLButtonElement>(h, '.inquiry-composer .btn-primary') }
 
 /** Presses a key in the question box; returns whether the pane let the browser handle it. */
-function press(h: Harness, keyCode: number, shiftKey = false): boolean {
-  return box(h).dispatchEvent(new KeyboardEvent('keydown', { keyCode: keyCode, shiftKey: shiftKey, bubbles: true, cancelable: true }))
-}
+function press(h: Harness, keyCode: number, shiftKey = false): boolean { return box(h).dispatchEvent(new KeyboardEvent('keydown', { keyCode: keyCode, shiftKey: shiftKey, bubbles: true, cancelable: true })) }
 
-beforeEach(function () {
-  ;(window as unknown as { requestAnimationFrame: unknown }).requestAnimationFrame = function () { return 0 }
-})
+beforeEach(function () { ;(window as unknown as { requestAnimationFrame: unknown }).requestAnimationFrame = function () { return 0 } })
 
 afterEach(function () {
   document.body.innerHTML = ''
@@ -380,15 +363,18 @@ describe('the conversation', () => {
       return settle().then(function () { open(h, 'a')
       type(h, '  Why? ')
       expect(sendButton(h).disabled).toBe(false)
-      sendButton(h).click()
-      sendButton(h).click()
+      const send = sendButton(h)
+      send.click()
+      send.click()
       expect(h.asked.length).toBe(1)
       expect((h.asked[0] as Asked).body).toStrictEqual({ question: 'Why?', card: { id: 'a', type: 'track-change', category: 'Style', severity: 'high', context: 'The a ship.', anchor: 'a', suggestedText: 'new a', justification: 'Why a' }, surrounding: { before: 'The ', after: ' ship.' } })
       expect(texts(h, '.inquiry-mine')).toEqual(['Tú: Why?'])
       expect(texts(h, '.step-line.live .live-label')).toEqual(['Escribiendo la respuesta…'])
       expect(one(h, '.step-line.live .live-dot')).toBeDefined()
       expect(box(h).value).toBe('')
-      expect(box(h).readOnly).toBe(true)
+      expect(box(h).readOnly).toBe(false)
+      expect(h.root.querySelector('[aria-label="Detener respuesta"]')).not.toBeNull()
+      expect(h.root.querySelector('.inquiry-composer .btn-primary')).toBeNull()
       expect(document.activeElement).toBe(box(h))
       expect(one(h, '.inquiry-toggle').getAttribute('aria-expanded')).toBe('false')
       return (h.asked[0] as Asked).answer({ threadId: 't1', answer: 'Because <b>so</b>.\nReally.' }).then(function () {
@@ -426,31 +412,44 @@ describe('the conversation', () => {
     })
   })
 
-  it('says why it failed and gives the exact draft back, to be sent again by hand', () => {
+  it('keeps the next draft, shows interrupted attempts and retries the same question in the conversation', () => {
     return mount().then(function (h) {
       h.push(review(item('a')))
-      return settle().then(function () { open(h, 'a')
-      type(h, ' Why?\n ')
-      sendButton(h).click()
-      return (h.asked[0] as Asked).fail({ code: 'no_model' }).then(function () {
-        expect(texts(h, '.inquiry-error[role="alert"]')).toEqual(['Selecciona un modelo para las consultas en Stylistic Hub.'])
-        expect(box(h).value).toBe(' Why?\n ')
-        expect(box(h).readOnly).toBe(false)
-        expect(h.root.querySelector('.inquiry-mine')).toBeNull()
-        expect(h.asked.length).toBe(1)
+      return settle().then(function () {
+        open(h, 'a')
+        type(h, ' Why?\n ')
         sendButton(h).click()
-        expect(h.root.querySelector('.inquiry-error')).toBeNull()
+        expect(box(h).value).toBe('')
+        expect(box(h).readOnly).toBe(false)
+        type(h, 'Next draft')
+        return (h.asked[0] as Asked).fail({ code: 'no_model' })
+      }).then(function () {
+        expect(one(h, '.notice .notice-title').textContent).toBe('Selecciona un modelo para las consultas en Stylistic Hub.')
+        expect(texts(h, '.inquiry-mine')).toEqual(['Tú: Why?'])
+        expect(texts(h, '.inquiry-attempt .inquiry-summary-plain .summary-label')).toEqual(['Sin respuesta'])
+        expect(h.root.querySelector('.notice [data-notice-action="retry"]')).not.toBeNull()
+        expect(box(h).value).toBe('Next draft')
+        expect(box(h).readOnly).toBe(false)
+        one<HTMLButtonElement>(h, '.notice [data-notice-action="retry"]').click()
+        expect(h.root.querySelector('.notice')).toBeNull()
+        expect(h.asked.length).toBe(2)
+        expect((h.asked[1] as Asked).body).toMatchObject({ question: 'Why?', card: { id: 'a' } })
         return (h.asked[1] as Asked).fail(new Error('offline'))
       }).then(function () {
-        expect(texts(h, '.inquiry-error')).toEqual(['No se pudo obtener la respuesta. Puedes volver a intentarlo.'])
+        expect(one(h, '.notice .notice-title').textContent).toBe('Se cortó la conexión')
+        expect(one(h, '.notice .notice-help').textContent).toBe('Comprueba la red y que el Hub siga abierto.')
+        expect(box(h).value).toBe('Next draft')
         type(h, 'Why not?')
-        expect(h.root.querySelector('.inquiry-error')).toBeNull()
         sendButton(h).click()
+        expect(h.root.querySelector('.notice')).toBeNull()
+        expect(one(h, '.notice-line').textContent).toBe('Se cortó la conexión.')
+        expect(texts(h, '.inquiry-mine')).toEqual(['Tú: Why?', 'Tú: Why not?'])
+        expect(h.asked.length).toBe(3)
         return (h.asked[2] as Asked).answer({ threadId: 't1', answer: 'Yes.' })
       }).then(function () {
         expect(texts(h, '.answer .cited')).toEqual(['Yes.'])
         expect(box(h).value).toBe('')
-      })
+        expect(one(h, '.notice-line').textContent).toBe('Se cortó la conexión.')
       })
     })
   })

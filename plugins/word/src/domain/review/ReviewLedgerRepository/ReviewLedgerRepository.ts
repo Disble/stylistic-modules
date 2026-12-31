@@ -114,6 +114,11 @@ export class ReviewLedgerRepository {
     return this.mutate((ledger) => ledger.recordResolution(resolution));
   }
 
+  /** Records once that a question about one suggestion was answered. */
+  recordConsulted(suggestionId: string): Promise<void> {
+    return this.mutate((ledger: ReviewLedger) => ledger.markConsulted(suggestionId));
+  }
+
   /**
    * Removes the not-applied entries the author discarded and resolves with what
    * was removed (empty when nothing was discardable or the ledger is blocked).

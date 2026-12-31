@@ -1,5 +1,6 @@
 import * as React from "react";
-import { inquiryStepsSummary } from "@stylistic/core";
+import { DismissRegular } from "@fluentui/react-icons";
+import { INQUIRY_CONTINUITY_COPY, inquiryStepsSummary } from "@stylistic/core";
 import { InquiryActivity } from "../InquiryActivity";
 import { InquiryAlternatives } from "../InquiryAlternatives";
 import { InquiryAnswer } from "../InquiryAnswer";
@@ -41,7 +42,7 @@ export function InquiryTurn({
 
   return (
     <>
-      {turn.webAllowed ? (
+      {turn.webDeclined ? null : turn.webAllowed ? (
         <p className={classes.allowed} data-testid="inquiry-web-allowed" ref={revealQuestion}>
           {INQUIRY_TURN_COPY.webAllowed}
         </p>
@@ -65,7 +66,12 @@ export function InquiryTurn({
               <path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" />
             </svg>
           </span>
-          {turn.steps.length > 0 ? (
+          {turn.webDeclined ? (
+            <div className={answerClasses.declinedLine} data-testid="inquiry-web-declined">
+              <DismissRegular className={answerClasses.declinedIcon} aria-hidden="true" />
+              <span>{INQUIRY_CONTINUITY_COPY.webDeclinedActivity}</span>
+            </div>
+          ) : turn.steps.length > 0 ? (
             <InquiryActivity
               isOpen={isActivityOpen}
               onToggle={onToggleActivity}
@@ -109,6 +115,11 @@ export function InquiryTurn({
           />
         ) : null}
         {permission}
+        {turn.webSkipped ? (
+          <p className={classes.skipped} data-testid="inquiry-web-skipped">
+            {INQUIRY_CONTINUITY_COPY.webSkippedLine}
+          </p>
+        ) : null}
       </div>
     </>
   );

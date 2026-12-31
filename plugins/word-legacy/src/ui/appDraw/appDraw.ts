@@ -34,21 +34,27 @@ export function render(ctx: AppContext): void {
   const s = ctx.s
   if (s.current.phase === 'done') {
     const previous = s.inquiryReview
-    let sameReview = previous !== undefined
-    if (previous !== undefined) {
-      for (let index = 0; index < s.current.items.length; index++) {
-        const item = s.current.items[index]
-        if (!item) continue
-        let found = false
-        for (let held = 0; held < previous.length; held++) {
-          if (previous[held] === item.suggestion) {
-            found = true
+    const reviewId = s.current.reviewId
+    let sameReview: boolean
+    if (reviewId !== undefined) {
+      sameReview = s.inquiryReviewId === reviewId
+    } else {
+      sameReview = previous !== undefined
+      if (previous !== undefined) {
+        for (let index = 0; index < s.current.items.length; index++) {
+          const item = s.current.items[index]
+          if (!item) continue
+          let found = false
+          for (let held = 0; held < previous.length; held++) {
+            if (previous[held] === item.suggestion) {
+              found = true
+              break
+            }
+          }
+          if (!found) {
+            sameReview = false
             break
           }
-        }
-        if (!found) {
-          sameReview = false
-          break
         }
       }
     }
@@ -60,10 +66,12 @@ export function render(ctx: AppContext): void {
         if (item) suggestions.push(item.suggestion)
       }
       s.inquiryReview = suggestions
+      s.inquiryReviewId = reviewId
       if (!(firstShowing && ctx.inquiry.checking === true)) detectInquiries(ctx)
     }
   } else if (s.inquiryReview !== undefined) {
     s.inquiryReview = undefined
+    s.inquiryReviewId = undefined
     cancelInquiryRetry()
   }
   dropPastInquiries(ctx)

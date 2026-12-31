@@ -160,6 +160,7 @@ describe('the task pane', () => {
     return h.settle().then(function () {
       h.push({ phase: 'done', items: [item('m', 'marked')] })
       click(h.root, '[data-suggestion-id="m"] .btn-icon')
+      expect(h.root.querySelector('.card-feedback-note')?.textContent).toBe('No cambia la propuesta ni abre una consulta.')
       const box = h.root.querySelector('.textarea-compact') as HTMLTextAreaElement
       box.value = '  demasiado seco  '
       box.dispatchEvent(new Event('input'))

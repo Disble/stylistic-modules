@@ -118,6 +118,9 @@ describe("ResultSuggestionCard", () => {
 
     expect(textarea.props.value).toBe("Ya");
     expect(getByTestId(view, "card-feedback-toggle").props["aria-label"]).toBe("Cerrar feedback");
+    expect(textOf(getByTestId(view, "card-feedback-note"))).toBe(
+      "No cambia la propuesta ni abre una consulta."
+    );
     expect(onFeedbackCommentChange).toHaveBeenCalledWith("s1", "Ya lo vi");
   });
 
@@ -298,7 +301,6 @@ describe("ResultSuggestionCard proposal updates", () => {
       editOpen: true,
       editText: "turquesa",
       initialText: "celeste",
-      updateProblem: "conflict",
       updateAnnouncement: "Propuesta guardada. La sugerencia sigue pendiente.",
     });
     const { view, update } = withUpdate(card);
@@ -334,9 +336,6 @@ describe("ResultSuggestionCard proposal updates", () => {
     expect(update.onCancel).toHaveBeenCalledWith("s1");
     expect(findByTestId(view, "card-initial-text")).toHaveLength(0);
     expect(findByTestId(view, "card-restore-proposal")).toHaveLength(0);
-    expect(textOf(getByTestId(view, "card-update-problem"))).toBe(
-      "El texto cambió en el documento. No se modificó nada."
-    );
     const status = getByTestId(view, "card-announcement");
     expect(status.props).toMatchObject({ "aria-live": "polite", role: "status" });
     expect(textOf(status)).toBe("Propuesta guardada. La sugerencia sigue pendiente.");

@@ -191,15 +191,19 @@ describe("createTaskpaneComposition", () => {
     expect(doubles.readInquiry).toHaveBeenCalledWith(SUGGESTION);
   });
 
-  it("gives the cards the hub's inquiry availability and progress reads", () => {
+  it("gives the cards the hub's inquiry reads, stop, consulted and feedback wiring", () => {
     const { bootstrapRuntime } = createTaskpaneComposition();
 
     const inquiries = bootstrapRuntime.cardRendererDeps.inquiries as unknown as {
       inquiryAvailability?: unknown;
       inquiryProgress?: unknown;
+      inquiryStop?: unknown;
+      noteConsulted?: unknown;
     };
     expect(typeof inquiries.inquiryAvailability).toBe("function");
     expect(typeof inquiries.inquiryProgress).toBe("function");
+    expect(typeof inquiries.inquiryStop).toBe("function");
+    expect(typeof inquiries.noteConsulted).toBe("function");
   });
 
   it("gives the cards a reject that goes through the recording resolver with the comment", async () => {

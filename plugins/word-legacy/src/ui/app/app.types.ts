@@ -59,7 +59,7 @@ export interface AppState {
   resolutionNotes: { [id: string]: string }
   feedbackOpen: { [id: string]: boolean }
   feedbackComments: { [id: string]: string }
-  /** The card whose proposal field is open, its text and the last conflict or failure note. */
+  /** The card whose proposal field is open, its text and the last failure note. */
   editing: { [id: string]: { text: string; origin?: ProposalOrigin; note?: string } }
   /** Cards whose proposal operation is waiting for Word. */
   updating: { [id: string]: boolean }
@@ -94,6 +94,8 @@ export interface AppState {
   drawn: DrawnNodes | undefined
   /** The suggestions of the review whose availability was last checked, so decisions and redraws do not ask again. */
   inquiryReview?: readonly Suggestion[]
+  /** Stable identity of that review, when the flow provides one. */
+  inquiryReviewId?: string
   saved: SettingsValues
   draft: SettingsValues
   maxLength: number

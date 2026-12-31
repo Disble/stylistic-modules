@@ -76,6 +76,8 @@ export interface Session {
   restore(): Promise<void>
   /** Changes a pending proposal in the stored review, without touching the note. */
   update(id: string, from: string, to: string, origin: ProposalOrigin): Promise<UpdateOutcome>
+  /** Marks a card as consulted when a question about it was answered, and saves the review. */
+  markConsulted(id: string): Promise<void>
   /** Accepts a card; the optional comment goes to the hub with the accept. */
   accept(id: string, comment?: string): Promise<void>
   /** Rejects a card; the optional comment goes to the hub with the reject. */

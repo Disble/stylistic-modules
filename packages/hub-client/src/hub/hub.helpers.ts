@@ -1,5 +1,5 @@
 import { REQUEST_COUNTER, VERSION_PATTERN } from './hub.constants'
-import type { HubError, HttpRequest, HttpResponse, InquiryActivity, InquiryAlternative, InquiryAlternatives, InquiryAvailability, InquiryModel, InquiryReply, InquiryRequest, InquirySource, InquiryStep } from './hub.types'
+import type { HubError, HttpRequest, HttpResponse, InquiryActivity, InquiryAlternative, InquiryAlternatives, InquiryAvailability, InquiryModel, InquiryProgress, InquiryReply, InquiryRequest, InquirySource, InquiryStep } from './hub.types'
 
 /** Whether `version` is `minimum` or later; a pre-release comes before its release, an unreadable one never qualifies. */
 export function isVersionAtLeast(version: string | undefined, minimum: string): boolean {
@@ -114,7 +114,9 @@ function cleanModel(value: unknown): InquiryModel | undefined {
   const id = value.id
   const name = value.name
   if (typeof id !== 'string' || !id || typeof name !== 'string' || !name) return undefined
-  return { id: id, name: name }
+  const model: InquiryModel = { id: id, name: name }
+  if (isNonBlank(value.provider)) model.provider = value.provider
+  return model
 }
 
 /** Keeps the valid models of the availability answer; a malformed list stays absent. */
@@ -180,11 +182,13 @@ function cleanStep(value: unknown): InquiryStep | undefined {
   return step
 }
 
-/** Reads a progress answer at the hub boundary; anything malformed is an empty list. */
-export function cleanInquiryProgress(value: unknown): InquiryStep[] {
-  if (!isRecord(value)) return []
+/** Reads a progress answer at the hub boundary; anything malformed is an empty progress. */
+export function cleanInquiryProgress(value: unknown): InquiryProgress {
+  if (!isRecord(value)) return { steps: [] }
   const steps = cleanList(value.steps, cleanStep)
-  return steps === undefined ? [] : steps
+  const progress: InquiryProgress = { steps: steps === undefined ? [] : steps }
+  if (typeof value.partial === 'string') progress.partial = value.partial
+  return progress
 }
 
 /**

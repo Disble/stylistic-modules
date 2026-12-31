@@ -7,5 +7,6 @@ export function useInquiryTurn(): InquiryTurnClasses {
   return {
     question: styles.question,
     allowed: styles.allowed,
+    skipped: styles.skipped,
   };
 }

@@ -32,6 +32,7 @@ import {
   sendResultsPanelInquiry,
 } from "../../../ResultsPanelStore";
 import { InquiryActivity } from "../../InquiryActivity";
+import { InquiryAttempt } from "../../InquiryAttempt";
 import { InquiryAnswer } from "../../InquiryAnswer";
 import { InquiryComposer } from "../../InquiryComposer";
 import { InquirySources } from "../../InquirySources";
@@ -49,6 +50,9 @@ function expand(value: unknown): unknown {
   }
   if (value.type === InquiryTurn) {
     return expand(InquiryTurn(value.props as React.ComponentProps<typeof InquiryTurn>));
+  }
+  if (value.type === InquiryAttempt) {
+    return expand(InquiryAttempt(value.props as React.ComponentProps<typeof InquiryAttempt>));
   }
   if (value.type === InquiryAnswer) {
     return expand(InquiryAnswer(value.props as React.ComponentProps<typeof InquiryAnswer>));

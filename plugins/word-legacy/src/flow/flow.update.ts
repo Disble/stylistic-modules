@@ -1,2 +1,2 @@
-// The public surface of the proposal update and recovery helpers.
-export { readMarking, conflictOf, recoverEntry, runUpdate } from './flow.update.helpers'
+// The public surface of the proposal update helper.
+export { runUpdate } from './flow.update.helpers'

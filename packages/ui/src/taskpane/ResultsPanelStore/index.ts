@@ -23,6 +23,8 @@ export {
   openResultsPanelInquiry,
   editResultsPanelInquiry,
   sendResultsPanelInquiry,
+  stopResultsPanelInquiry,
+  retryResultsPanelInquiry,
   allowResultsPanelInquiryWeb,
   declineResultsPanelInquiryWeb,
   openResultsPanelSource,

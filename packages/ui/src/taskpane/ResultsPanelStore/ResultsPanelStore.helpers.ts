@@ -27,12 +27,7 @@ import {
   setTaskpaneDisableTrackChangesCtaVisible,
   showTaskpaneStatus,
 } from "../TaskpaneShellStore";
-import {
-  SUGGESTION_UPDATE_COPY,
-  RESULTS_PANEL_SESSION,
-  useResultsPanelStore,
-} from "./ResultsPanelStore.constants";
-import { applyResolutionConflict } from "./ResultsPanelStore.update.helpers";
+import { RESULTS_PANEL_SESSION, useResultsPanelStore } from "./ResultsPanelStore.constants";
 import type { SuggestionProgressSummaryModel } from "../SuggestionProgressSummary";
 import {
   checkInquiryAccess,
@@ -89,15 +84,13 @@ export function createCardsFromLedger(entries: readonly LedgerEntry[]): ResultsP
         break;
       case "closed":
         card =
-          review.status === "proposal-conflict"
-            ? createProcessedCard(suggestion, "error", SUGGESTION_UPDATE_COPY.conflict)
-            : review.status === "resolved-outside-stylistic"
-              ? createProcessedCard(suggestion, "unobservable", RESOLVED_OUTSIDE_NOTE)
-              : createProcessedCard(
-                  suggestion,
-                  mapResultStatusToState(review.status),
-                  getResolutionNote(mapResultStatusToState(review.status), review.status)
-                );
+          review.status === "resolved-outside-stylistic"
+            ? createProcessedCard(suggestion, "unobservable", RESOLVED_OUTSIDE_NOTE)
+            : createProcessedCard(
+                suggestion,
+                mapResultStatusToState(review.status),
+                getResolutionNote(mapResultStatusToState(review.status), review.status)
+              );
         break;
     }
 
@@ -110,13 +103,14 @@ function cardWithLedgerUpdate(
   card: ResultsPanelCardState,
   entry: LedgerEntry
 ): ResultsPanelCardState {
-  if (entry.initialText === undefined && entry.origin === undefined) {
+  if (entry.initialText === undefined && entry.origin === undefined && entry.consulted !== true) {
     return card;
   }
   return {
     ...card,
     ...(entry.initialText !== undefined ? { initialText: entry.initialText } : {}),
     ...(entry.origin !== undefined ? { origin: entry.origin } : {}),
+    ...(entry.consulted === true ? { consulted: true } : {}),
   };
 }
 
@@ -391,18 +385,6 @@ export function resolveResultsPanelSuggestion(
   );
 }
 
-/** Reads the structural conflict raised by a host resolution guard, without adopting unknown text. */
-function resolutionConflict(error: unknown): { text?: string } | undefined {
-  if (typeof error !== "object" || error === null) {
-    return undefined;
-  }
-  const candidate = error as { status?: unknown; text?: unknown };
-  if (candidate.status !== "conflict") {
-    return undefined;
-  }
-  return typeof candidate.text === "string" ? { text: candidate.text } : {};
-}
-
 /** Runs one accept or reject through the mediator and settles the card with Word's certified outcome. */
 async function certifyResolution(
   deps: NonNullable<ResultsPanelContext["deps"]>,
@@ -429,26 +411,6 @@ async function certifyResolution(
         : await deps.rejectSuggestion(card.suggestion, feedbackComment);
   } catch (error) {
     if (isStale()) {
-      return;
-    }
-    const conflict = resolutionConflict(error);
-    if (conflict) {
-      showTaskpaneStatus(SUGGESTION_UPDATE_COPY.conflict, "error");
-      updateResultsPanelCards((cards) =>
-        returnToOrigin(cards, cardId, origin).map((entry) =>
-          entry.suggestion.id === cardId
-            ? {
-                ...entry,
-                cardGroup: previousGroup,
-                hideActions: false,
-                isResolving: false,
-                resolutionNote: undefined,
-                state: "pending",
-              }
-            : entry
-        )
-      );
-      applyResolutionConflict(cardId, conflict.text);
       return;
     }
     const message = error instanceof Error ? error.message : String(error);

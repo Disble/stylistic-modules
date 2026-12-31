@@ -1,5 +1,5 @@
 import { inquiryExcerpt, InquirySession } from "@stylistic/core";
-import type { InquiryStep } from "@stylistic/core";
+import type { InquiryProgress, InquiryStep } from "@stylistic/core";
 import { buildDiscardToastMessage, UNDO_DISCARD_LABEL } from "@stylistic/design";
 import type { ProfileStatus } from "../../domain/analysis/Analysis.types";
 import type { ApplySuggestionsResult } from "../../domain/DocumentApplication.types";
@@ -263,7 +263,12 @@ export function openResultsPanelInquiry(cardId: string): void {
   const readInquiry = host.readInquiry;
   const progressOf = host.inquiryProgress
     ? (progressId: string) =>
-        (host.inquiryProgress as (id: string) => Promise<readonly InquiryStep[]>)(progressId)
+        (host.inquiryProgress as (id: string) => Promise<InquiryProgress | readonly InquiryStep[]>)(
+          progressId
+        )
+    : undefined;
+  const stopOf = host.inquiryStop
+    ? (progressId: string) => host.inquiryStop!(progressId)
     : undefined;
   let session: InquirySession | undefined = context.inquiries.get(cardId);
   if (!session) {
@@ -282,6 +287,15 @@ export function openResultsPanelInquiry(cardId: string): void {
         models: availability?.models,
         defaultModel: availability?.defaultModel,
         ...(progressOf ? { progressOf } : {}),
+        ...(stopOf ? { stopOf } : {}),
+        onAnswered: () => {
+          host.noteConsulted?.(cardId);
+          updateResultsPanelCards((cards) =>
+            cards.map((entry) =>
+              entry.suggestion.id === cardId ? { ...entry, consulted: true } : entry
+            )
+          );
+        },
         later: (run, ms) => {
           const timer = setTimeout(run, ms);
           return () => clearTimeout(timer);
@@ -329,6 +343,31 @@ export async function sendResultsPanelInquiry(): Promise<void> {
   }
   syncOpenInquiry(session);
   await sent;
+  syncOpenInquiry(session);
+}
+
+/** Stops the waiting question at once and ignores its late reply. */
+export function stopResultsPanelInquiry(): void {
+  const session = findOpenInquiry();
+  if (!session) {
+    return;
+  }
+  session.stop();
+  syncOpenInquiry(session);
+}
+
+/** Repeats the last failed attempt with the selected model; current access is checked first. */
+export async function retryResultsPanelInquiry(): Promise<void> {
+  const session = findOpenInquiry();
+  if (!session || !useResultsPanelStore.getState().canInquire) {
+    return;
+  }
+  const retried = session.retry();
+  if (!retried) {
+    return;
+  }
+  syncOpenInquiry(session);
+  await retried;
   syncOpenInquiry(session);
 }
 

@@ -1,4 +1,4 @@
-import type { InquiryActivity, InquiryAnswerPart, InquiryDetailPair, InquirySentContext, InquirySource, InquiryStep, InquiryStepKind } from './inquirySession.types'
+import type { InquiryActivity, InquiryAnswerPart, InquiryDetailPair, InquiryModel, InquiryModelOption, InquirySentContext, InquirySource, InquiryStep, InquiryStepKind } from './inquirySession.types'
 
 interface FormatToken {
   start: number
@@ -351,4 +351,46 @@ export function inquiryStepsFromActivity(activity: readonly InquiryActivity[]): 
     })
   }
   return steps
+}
+
+
+/** The offered models, the usual one first and marked, and the usual model's id. */
+interface InquiryModelSetup {
+  defaultModel?: string
+  options: InquiryModelOption[]
+}
+
+/** Orders the offered models and keeps the provider display names the hub announced. */
+export function inquiryModelOptions(
+  models: readonly InquiryModel[] | undefined,
+  defaultModel: string | null | undefined
+): InquiryModelSetup {
+  const offered = models ? models.slice() : []
+  const wanted = defaultModel ?? undefined
+  let foundDefault: InquiryModel | undefined
+  for (let index = 0; index < offered.length; index++) {
+    const model = offered[index]
+    if (model && model.id === wanted) foundDefault = model
+  }
+  const ordered: InquiryModel[] = []
+  if (foundDefault) ordered.push(foundDefault)
+  for (let index = 0; index < offered.length; index++) {
+    const model = offered[index]
+    if (model && model !== foundDefault) ordered.push(model)
+  }
+  const options: InquiryModelOption[] = []
+  for (let index = 0; index < ordered.length; index++) {
+    const model = ordered[index]
+    if (!model) continue
+    const option: InquiryModelOption = {
+      id: model.id,
+      name: model.name,
+      isDefault: foundDefault ? model.id === foundDefault.id : false
+    }
+    if (model.provider !== undefined) option.provider = model.provider
+    options.push(option)
+  }
+  const setup: InquiryModelSetup = { options }
+  if (foundDefault) setup.defaultModel = foundDefault.id
+  return setup
 }

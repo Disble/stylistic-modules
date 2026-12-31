@@ -1,5 +1,3 @@
-/** Said when the document changed under a proposal and nothing was written. */
-export const CONFLICT_UPDATE_MESSAGE = 'El texto cambió en el documento. No se modificó nada.'
 /** Said when Word did not accept the new proposal. */
 export const FAILED_UPDATE_MESSAGE = 'No se pudo cambiar la propuesta. La sugerencia sigue como estaba.'
 /** The card's action that opens the proposal field. */
@@ -12,8 +10,10 @@ export const PROPOSAL_FIELD_LABEL = 'Tu propuesta'
 export const SAVE_PROPOSAL_LABEL = 'Guardar propuesta'
 /** The cancel action of the proposal field. */
 export const CANCEL_EDIT_LABEL = 'Cancelar'
-/** The action that puts the initial proposal back. */
-export const RESTORE_PROPOSAL_LABEL = 'Restaurar propuesta inicial'
+/** The visible action that puts the initial proposal back. */
+export const RESTORE_PROPOSAL_LABEL = 'Restaurar'
+/** The accessible name of the restore action. */
+export const RESTORE_PROPOSAL_ARIA_LABEL = 'Restaurar propuesta inicial'
 /** Prefix of the line that shows the initial proposal. */
 export const INITIAL_PROPOSAL_PREFIX = 'Propuesta inicial: '
 /** Said under an empty proposal field. */

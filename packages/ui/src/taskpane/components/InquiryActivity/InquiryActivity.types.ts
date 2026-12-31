@@ -1,4 +1,4 @@
-import type { InquirySentContext, InquiryStep } from "@stylistic/core";
+import type { InquiryAttempt, InquirySentContext, InquiryStep } from "@stylistic/core";
 import type { ClassSlots } from "../../ClassSlots";
 
 /** One step shown while the hub has not reported any; announces the answer being written. */
@@ -32,6 +32,8 @@ export type InquiryActivityClasses = ClassSlots<
   | "liveLabel"
   | "elapsed"
   | "check"
+  | "dismiss"
+  | "plainSummary"
   | "chevron"
   | "chevronOpen"
   | "stepDetail"
@@ -61,4 +63,6 @@ export type InquiryActivityProps = Readonly<{
   summaryRef?: (element: HTMLButtonElement | null) => void;
   /** Present only while the answer is pending. */
   pending?: InquiryPendingTiming;
+  /** Present only for an interrupted attempt. */
+  attempt?: InquiryAttempt;
 }>;

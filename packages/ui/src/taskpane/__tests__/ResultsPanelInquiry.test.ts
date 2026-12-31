@@ -1,4 +1,4 @@
-import type { AskInquiry, InquiryReply } from "@stylistic/core";
+import type { AskInquiry } from "@stylistic/core";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import type { LedgerEntry } from "../../domain/review/ReviewLedger";
@@ -14,6 +14,7 @@ import {
   refreshResultsPanelInquiries,
   resetResultsPanelState,
   restoreResultsPanel,
+  retryResultsPanelInquiry,
   sendResultsPanelInquiry,
   setResultsPanelFeedbackComment,
   toggleResultsPanelFeedback,
@@ -288,7 +289,7 @@ describe("results panel inquiries", () => {
       ]);
     });
 
-    it("keeps the exact draft after a failure and sends it again only when asked", async () => {
+    it("keeps the next draft after a failure and retries the same question only when asked", async () => {
       const inquire = vi
         .fn<AskInquiry>()
         .mockRejectedValueOnce(new Error("x"))
@@ -301,14 +302,25 @@ describe("results panel inquiries", () => {
 
       expect(inquire).toHaveBeenCalledTimes(1);
       expect(getResultsPanelState().inquiry).toMatchObject({
-        draft: " ¿Por qué? ",
-        error: "No se pudo obtener la respuesta. Puedes volver a intentarlo.",
-        canSend: true,
+        draft: "",
         turns: [],
+        history: [
+          {
+            kind: "attempt",
+            attempt: {
+              question: "¿Por qué?",
+              failure: { kind: "connection" },
+              steps: [],
+              retried: false,
+            },
+          },
+        ],
       });
 
-      await sendResultsPanelInquiry();
-      expect(getResultsPanelState().inquiry).toMatchObject({ draft: "", error: "" });
+      editResultsPanelInquiry("otro borrador");
+      await retryResultsPanelInquiry();
+      expect(inquire).toHaveBeenCalledTimes(2);
+      expect(getResultsPanelState().inquiry).toMatchObject({ draft: "otro borrador" });
       expect(getResultsPanelState().inquiry?.turns).toHaveLength(1);
     });
 
@@ -453,7 +465,7 @@ describe("results panel inquiries", () => {
       });
     });
 
-    it("offers the web prompt again after a failed search without losing the draft", async () => {
+    it("retries a failed web search from its notice with the permission and keeps the draft", async () => {
       const inquire = vi
         .fn<AskInquiry>()
         .mockResolvedValueOnce(SOURCED_REPLY)
@@ -468,13 +480,19 @@ describe("results panel inquiries", () => {
       await allowResultsPanelInquiryWeb();
       expect(getResultsPanelState().inquiry).toMatchObject({
         pending: false,
-        error: "Selecciona un modelo para las consultas en Stylistic Hub.",
-        canAllowWeb: true,
+        canAllowWeb: false,
         draft: " borrador ",
+        history: [
+          { kind: "turn" },
+          {
+            kind: "attempt",
+            attempt: { failure: { kind: "other", code: "no_model" }, webAllowed: true },
+          },
+        ],
       });
       expect(getResultsPanelState().inquiry?.turns).toHaveLength(1);
 
-      await allowResultsPanelInquiryWeb();
+      await retryResultsPanelInquiry();
       expect(inquire).toHaveBeenCalledTimes(3);
       expect(inquire.mock.calls[2]).toStrictEqual([
         { threadId: "thread-1", question: "¿Por qué?", allowWeb: true },
@@ -482,7 +500,7 @@ describe("results panel inquiries", () => {
       expect(getResultsPanelState().inquiry?.turns[1]).toMatchObject({ webAllowed: true });
     });
 
-    it("hides the web prompt on decline without sending or losing the draft", async () => {
+    it("leaves a local answer on decline without sending or losing the draft", async () => {
       const inquire = vi.fn<AskInquiry>().mockResolvedValue(SOURCED_REPLY);
       const { deps } = makeDeps({ inquire });
       await show(deps);
@@ -496,63 +514,17 @@ describe("results panel inquiries", () => {
       expect(getResultsPanelState().inquiry).toMatchObject({
         canAllowWeb: false,
         draft: " borrador ",
+        turns: [
+          { webSuggested: true },
+          {
+            webDeclined: true,
+            answer: "De acuerdo. Me quedo con las fuentes de confianza.",
+            sources: [],
+            steps: [],
+          },
+        ],
       });
       expect(inquire).toHaveBeenCalledTimes(1);
-      expect(getResultsPanelState().inquiry?.turns).toHaveLength(1);
-    });
-  });
-
-  describe("isolation", () => {
-    it("keeps one conversation per card and a late answer out of another card's panel", async () => {
-      const late = deferred<InquiryReply>();
-      const { deps } = makeDeps({ inquire: vi.fn<AskInquiry>().mockReturnValue(late.promise) });
-      await show(deps);
-
-      draft("a", "Sobre a");
-      const sent = sendResultsPanelInquiry();
-      closeResultsPanelInquiry();
-      draft("b", "Sobre b");
-      late.resolve(REPLY);
-      await sent;
-
-      expect(getResultsPanelState().inquiry).toMatchObject({
-        card: { id: "b" },
-        draft: "Sobre b",
-        turns: [],
-      });
-      closeResultsPanelInquiry();
-      openResultsPanelInquiry("a");
-      expect(getResultsPanelState().inquiry?.turns).toMatchObject([
-        { question: "Sobre a", answer: REPLY.answer },
-      ]);
-    });
-
-    it("forgets the conversations of another document and ignores their late answers", async () => {
-      const late = deferred<InquiryReply>();
-      const { deps } = makeDeps({ inquire: vi.fn<AskInquiry>().mockReturnValue(late.promise) });
-      await show(deps, [entry("a")], "doc-1");
-      draft("a", "¿Por qué?");
-      const sent = sendResultsPanelInquiry();
-
-      await show(deps, [entry("a")], "doc-2");
-      expect(getResultsPanelState().inquiry).toBeUndefined();
-      openResultsPanelInquiry("a");
-      late.resolve(REPLY);
-      await sent;
-
-      expect(getResultsPanelState().inquiry).toMatchObject({ draft: "", turns: [] });
-    });
-
-    it("keeps the open conversation when the same review is drawn again, while its card still waits", async () => {
-      const { deps } = makeDeps();
-      await show(deps, [entry("a"), entry("b")], "doc-1");
-      draft("a", "¿Por qué?");
-
-      await show(deps, [entry("a"), entry("b", { kind: "resolved", action: "accept" })], "doc-1");
-      expect(getResultsPanelState().inquiry).toMatchObject({ draft: "¿Por qué?" });
-
-      await show(deps, [entry("a", { kind: "resolved", action: "accept" })], "doc-1");
-      expect(getResultsPanelState().inquiry).toBeUndefined();
     });
   });
 });

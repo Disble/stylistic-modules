@@ -12,7 +12,7 @@ export function toLedgerEntries(cards: ReadonlyArray<Card>): LedgerEntry[] {
     review: reviewRecordOf(card),
     ...(card.initialText !== undefined ? { initialText: card.initialText } : {}),
     ...(card.origin !== undefined ? { origin: card.origin } : {}),
-    ...(card.update !== undefined ? { update: card.update } : {})
+    ...(card.consulted === true ? { consulted: true } : {})
   }))
 }
 
@@ -46,7 +46,8 @@ export function cardsMatchPanel(cards: ReadonlyArray<Card>, panel: ReadonlyArray
     return (
       panelCard.suggestion.suggestedText === suggestion.suggestedText &&
       panelCard.initialText === card.initialText &&
-      panelCard.origin === card.origin
+      panelCard.origin === card.origin &&
+      panelCard.consulted === card.consulted
     )
   })
 }

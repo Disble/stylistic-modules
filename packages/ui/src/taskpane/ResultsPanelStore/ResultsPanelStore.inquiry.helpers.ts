@@ -6,8 +6,10 @@ import {
 } from "./ResultsPanelStore.constants";
 import type {
   ResultsPanelCardState,
+  ResultsPanelHistoryItem,
   ResultsPanelInquiry,
   ResultsPanelInquiryHost,
+  ResultsPanelInquiryTurn,
 } from "./ResultsPanelStore.types";
 
 /** Whether the card still waits for the author's decision. */
@@ -135,8 +137,22 @@ export function findOpenInquiry(): InquirySession | undefined {
 
 /** Copies what a session holds, so the pane sees each change as a new value. */
 export function viewInquiry(session: InquirySession): ResultsPanelInquiry {
-  const { card, draft, pending, error } = session;
-  const turns = session.turns.map((turn, id) => ({ ...turn, id }));
+  const { card, draft, pending } = session;
+  const turns: ResultsPanelInquiryTurn[] = [];
+  const history: ResultsPanelHistoryItem[] = [];
+  for (const item of session.history) {
+    if (item.kind === "turn") {
+      const turn = { ...item.turn, id: item.id };
+      turns.push(turn);
+      history.push({ kind: "turn", id: item.id, turn });
+    } else {
+      history.push({
+        kind: "attempt",
+        id: item.id,
+        attempt: { ...item.attempt, steps: item.attempt.steps.slice() },
+      });
+    }
+  }
   // A revoked or undecided hub answers no question, whatever the session itself would allow.
   const canInquire = useResultsPanelStore.getState().canInquire;
   const canSend = session.canSend && canInquire;
@@ -149,7 +165,8 @@ export function viewInquiry(session: InquirySession): ResultsPanelInquiry {
     initialCard: card,
     draft,
     pending,
-    error,
+    pendingQuestion: session.pendingQuestion,
+    pendingPartial: session.pendingPartial,
     canSend,
     canAllowWeb,
     pendingWeb,
@@ -159,6 +176,7 @@ export function viewInquiry(session: InquirySession): ResultsPanelInquiry {
     models,
     ...(session.selectedModel !== undefined ? { selectedModel: session.selectedModel } : {}),
     turns,
+    history,
   };
 }
 
