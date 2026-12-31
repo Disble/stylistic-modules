@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { inquiryActivityLabel, inquiryExcerpt, InquirySession, splitCitations } from '../index'
+import {
+  inquiryActivityLabel,
+  inquiryAttemptSummary,
+  inquiryCutStepLabel,
+  inquiryExcerpt,
+  inquiryInterruptedAnnouncement,
+  inquiryNotice,
+  InquirySession,
+  splitCitations
+} from '../index'
 
 const card = {
   id: '0123456789abcdef', type: 'track-change' as const, category: 'Style',
@@ -49,7 +58,7 @@ describe('InquirySession', () => {
     })
   })
 
-  it('preserves the exact failed draft and turns for a manual retry on the same card', () => {
+  it('keeps the next draft and retries the failed question on the same card', () => {
     const ask = vi.fn().mockResolvedValueOnce(reply).mockRejectedValueOnce({ code: 'no_model' }).mockResolvedValue(reply)
     const session = new InquirySession(card, surrounding, ask)
     session.edit('Why?')
@@ -57,16 +66,20 @@ describe('InquirySession', () => {
       session.edit(' Next? ')
       return session.send()!.then(() => {
         expect(session.pending).toBe(false)
-        expect(session.error).toContain('modelo')
-        expect(session.draft).toBe(' Next? ')
+        expect(session.draft).toBe('')
         expect(session.turns).toStrictEqual([
           { question: 'Why?', answer: reply.answer, sources: [], activity: [], steps: [], webSuggested: false, webAllowed: false }
         ])
+        expect(session.history[1]).toMatchObject({
+          kind: 'attempt',
+          attempt: { question: 'Next?', failure: { kind: 'other', code: 'no_model' } }
+        })
         expect(ask).toHaveBeenCalledTimes(2)
-        return session.send()!.then(() => {
+        session.edit(' next draft ')
+        return session.retry()!.then(() => {
           expect(ask.mock.calls[2]).toStrictEqual([{ threadId: 'thread', question: 'Next?' }])
-          expect(session.error).toBe('')
           expect(session.turns).toHaveLength(2)
+          expect(session.draft).toBe(' next draft ')
         })
       })
     })
@@ -159,7 +172,7 @@ describe('InquirySession', () => {
     })
   })
 
-  it('leaves the web suggestion available after a failure, without touching the draft', () => {
+  it('keeps the draft and retries a failed web search with its permission', () => {
     const ask = vi.fn()
       .mockResolvedValueOnce(sourcedReply)
       .mockRejectedValueOnce({ code: 'no_model' })
@@ -174,16 +187,17 @@ describe('InquirySession', () => {
     }).then(() => {
       expect(session.pending).toBe(false)
       expect(session.pendingWeb).toBe(false)
-      expect(session.error).toContain('modelo')
-      expect(session.canAllowWeb).toBe(true)
+      expect(session.history[session.history.length - 1]).toMatchObject({
+        kind: 'attempt',
+        attempt: { failure: { kind: 'other', code: 'no_model' }, webAllowed: true }
+      })
       expect(session.turns).toHaveLength(1)
       expect(session.draft).toBe(' keep me ')
-      return session.allowWeb()!
+      return session.retry()!
     }).then(() => {
       expect(ask).toHaveBeenCalledTimes(3)
       expect(ask.mock.calls[1]).toStrictEqual([{ threadId: 'thread', question: 'Why?', allowWeb: true }])
       expect(ask.mock.calls[2]).toStrictEqual([{ threadId: 'thread', question: 'Why?', allowWeb: true }])
-      expect(session.error).toBe('')
       expect(session.turns).toHaveLength(2)
       expect(session.turns[1]?.webAllowed).toBe(true)
       expect(session.draft).toBe(' keep me ')
@@ -206,9 +220,10 @@ describe('InquirySession', () => {
       expect(session.canAllowWeb).toBe(false)
       return sent!
     }).then(() => {
-      expect(session.turns).toHaveLength(2)
-      expect(session.turns[1]?.webAllowed).toBe(false)
-      expect(session.turns[1]?.webSuggested).toBe(true)
+      expect(session.turns).toHaveLength(3)
+      expect(session.turns[1]).toMatchObject({ webDeclined: true, answer: 'De acuerdo. Me quedo con las fuentes de confianza.' })
+      expect(session.turns[2]?.webAllowed).toBe(false)
+      expect(session.turns[2]?.webSuggested).toBe(true)
       expect(session.canAllowWeb).toBe(true)
       expect(ask).toHaveBeenCalledTimes(2)
     })
@@ -225,9 +240,10 @@ describe('InquirySession', () => {
       expect(session.canAllowWeb).toBe(false)
       return sent!.then(() => {
         expect(session.pending).toBe(false)
-        expect(session.error).toContain('modelo')
+        expect(session.history[session.history.length - 1]).toMatchObject({ kind: 'attempt', attempt: { failure: { kind: 'other', code: 'no_model' } } })
         expect(session.canAllowWeb).toBe(false)
         expect(session.turns).toHaveLength(1)
+        expect(session.turns[0]?.webSkipped).toBe(true)
       })
     })
   })
@@ -299,8 +315,8 @@ describe('reading the document around the card', () => {
     session.edit('Why?')
     return session.send()!.then(() => {
       expect(session.pending).toBe(false)
-      expect(session.draft).toBe('Why?')
-      return session.send()!
+      expect(session.history[session.history.length - 1]).toMatchObject({ kind: 'attempt', attempt: { question: 'Why?' } })
+      return session.retry()!
     }).then(() => {
       expect(reader).toHaveBeenCalledTimes(1)
       expect(ask.mock.calls[1]?.[0]).toMatchObject({
@@ -880,7 +896,7 @@ describe('progress, steps and models in a session', () => {
     })
   })
 
-  it('keeps the draft, conversation and chosen model after a 409 no_model and never switches by itself', () => {
+  it('keeps the conversation and chosen model after a 409 no_model and retries with it without switching', () => {
     const ask = vi.fn()
       .mockRejectedValueOnce({ code: 'no_model' })
       .mockResolvedValue(reply)
@@ -891,11 +907,11 @@ describe('progress, steps and models in a session', () => {
     session.chooseModel('a/one')
     session.edit('Why?')
     return session.send()!.then(() => {
-      expect(session.error).toBe('Selecciona un modelo para las consultas en Stylistic Hub.')
-      expect(session.draft).toBe('Why?')
+      expect(session.history[session.history.length - 1]).toMatchObject({ kind: 'attempt', attempt: { failure: { kind: 'other', code: 'no_model' } } })
+      expect(session.draft).toBe('')
       expect(session.turns).toEqual([])
       expect(session.selectedModel).toBe('a/one')
-      return session.send()!
+      return session.retry()!
     }).then(() => {
       expect((ask.mock.calls[1]?.[0] as { model?: string }).model).toBe('a/one')
       expect(session.turns).toHaveLength(1)
@@ -924,10 +940,9 @@ describe('progress, steps and models in a session', () => {
       session.edit('Why?')
       return session.send()!.then(function () {
         expect(session.pending).toBe(false)
-        expect(session.error).toBe('No se pudo obtener la respuesta. Puedes volver a intentarlo.')
-        expect(session.draft).toBe('Why?')
+        expect(session.history[session.history.length - 1]).toMatchObject({ kind: 'attempt', attempt: { failure: { kind: 'other' } } })
         expect(session.turns).toEqual([])
-        return session.send()!.then(function () {
+        return session.retry()!.then(function () {
           expect(session.turns).toHaveLength(1)
           expect(session.draft).toBe('')
         })
@@ -1051,4 +1066,230 @@ describe('the current proposal in a session', () => {
       })
     })
   })
+})
+
+describe('continuity of an inquiry', () => {
+  const modelOptions = [
+    { id: 'a/uno', name: 'Uno', provider: 'Proveedor A', isDefault: true },
+    { id: 'b/dos', name: 'Dos', provider: 'Proveedor B', isDefault: false }
+  ]
+
+  it('stops immediately, calls the hub without waiting and ignores the late reply and its failure', () => {
+    const late = deferredReply()
+    const stopOf = vi.fn().mockRejectedValue(new Error('stop failed'))
+    const ask = vi.fn().mockReturnValue(late.promise)
+    const session = new InquirySession(card, surrounding, ask, undefined, {
+      progress: true,
+      stopOf,
+      later: () => () => undefined
+    })
+    session.edit('¿Por qué?')
+    const sent = session.send()!
+    expect(session.draft).toBe('')
+    session.edit('Siguiente borrador')
+    const progressId = (ask.mock.calls[0]?.[0] as { progressId?: string }).progressId
+    session.stop()
+    expect(session.pending).toBe(false)
+    expect(session.draft).toBe('Siguiente borrador')
+    expect(stopOf).toHaveBeenCalledWith(progressId)
+    expect(session.history).toHaveLength(1)
+    expect(session.history[0]).toMatchObject({
+      kind: 'attempt',
+      attempt: { question: '¿Por qué?', failure: { kind: 'stopped' }, steps: [], retried: false }
+    })
+    const stopped = session.history[0]
+    expect(stopped?.kind === 'attempt' ? inquiryNotice(stopped.attempt.failure, undefined, []) : undefined)
+      .toMatchObject({ kind: 'stopped', title: 'Detuviste la respuesta' })
+    late.resolve(reply)
+    return sent.then(() => {
+      expect(session.history).toHaveLength(1)
+      expect(session.turns).toEqual([])
+    })
+  })
+
+  it('reads the partial text without marks or citation numbers while waiting and keeps it on interruption', () => {
+    const scheduler = fakeScheduler()
+    const pending = deferredReply()
+    const progress = vi.fn().mockResolvedValue({
+      steps: [{ kind: 'write_answer', state: 'running', durationMs: 300 }],
+      partial: 'Texto **escrito** con [1] cita.'
+    })
+    const session = new InquirySession(card, surrounding, vi.fn().mockReturnValue(pending.promise), undefined, {
+      progress: true,
+      progressOf: progress,
+      later: (run, ms) => scheduler.later(run, ms)
+    })
+    session.edit('¿Por qué?')
+    const sent = session.send()!
+    scheduler.runNext(500)
+    return ticks(4).then(() => {
+      expect(session.pendingPartial).toBe('Texto escrito con cita.')
+      session.stop()
+      const stopped = session.history[session.history.length - 1]
+      expect(stopped).toMatchObject({
+        kind: 'attempt',
+        attempt: {
+          partial: 'Texto escrito con cita.',
+          steps: [{ kind: 'write_answer', state: 'running', durationMs: 300 }]
+        }
+      })
+      if (stopped?.kind === 'attempt') {
+        expect(inquiryCutStepLabel(stopped.attempt.steps[0]!)).toBe('Escribiendo la respuesta · sin terminar')
+        expect(inquiryAttemptSummary(stopped.attempt)).toBe('Sin terminar · 0,3 s')
+        const notice = inquiryNotice(stopped.attempt.failure, undefined, [])
+        expect(inquiryInterruptedAnnouncement(stopped.attempt, notice)).toBe(
+          'Detuviste la respuesta. La respuesta quedó incompleta. Puedes reintentar.'
+        )
+      }
+      pending.resolve(reply)
+      return sent
+    })
+  })
+
+  it('records each failure kind, offers the right notice and retries the same question with its web permission', () => {
+    const firstReply = { ...sourcedReply, webSuggested: true }
+    const ask = vi
+      .fn()
+      .mockResolvedValueOnce(firstReply)
+      .mockRejectedValueOnce(new Error('sin respuesta'))
+      .mockResolvedValueOnce(reply)
+      .mockRejectedValueOnce({ code: 'quota' })
+      .mockRejectedValueOnce({ code: 'no_model' })
+    const session = new InquirySession(card, surrounding, ask, undefined, {
+      models: modelOptions,
+      defaultModel: 'a/uno',
+      progress: false
+    })
+    session.edit('¿Por qué?')
+    return session.send()!.then(() => {
+      session.edit('Siguiente borrador')
+      return session.allowWeb()!
+    }).then(() => {
+      const connection = session.history[session.history.length - 1]
+      expect(connection?.kind === 'attempt' ? connection.attempt.failure : undefined)
+        .toMatchObject({ kind: 'connection', model: 'a/uno', provider: 'Proveedor A' })
+      const notice = inquiryNotice(
+        connection?.kind === 'attempt' ? connection.attempt.failure : { kind: 'other' },
+        'a/uno',
+        modelOptions
+      )
+      expect(notice).toMatchObject({
+        kind: 'warning',
+        title: 'Se cortó la conexión',
+        help: 'Comprueba la red y que el Hub siga abierto.',
+        actions: [{ id: 'retry', label: 'Reintentar', primary: true }]
+      })
+      expect(connection?.kind === 'attempt' ? inquiryInterruptedAnnouncement(connection.attempt, notice) : '')
+        .toBe('Se cortó la conexión. Puedes reintentar.')
+      session.chooseModel('b/dos')
+      expect(inquiryNotice(connection?.kind === 'attempt' ? connection.attempt.failure : { kind: 'other' }, 'b/dos', modelOptions).actions[0])
+        .toMatchObject({ id: 'retry', label: 'Reintentar con Dos', primary: true })
+      const retried = session.retry()!
+      expect(session.pending).toBe(true)
+      expect(session.pendingWeb).toBe(true)
+      expect(session.draft).toBe('Siguiente borrador')
+      expect(ask.mock.calls[2]).toMatchObject([{ threadId: 'thread', question: '¿Por qué?', allowWeb: true, model: 'b/dos' }])
+      return retried
+    }).then(() => {
+      expect(session.history[session.history.length - 1]).toMatchObject({ kind: 'turn', turn: { webAllowed: true, answer: reply.answer } })
+      session.chooseModel('a/uno')
+      session.edit('Otra pregunta')
+      return session.send()!
+    }).then(() => {
+      const quota = session.history[session.history.length - 1]
+      expect(quota?.kind === 'attempt' ? quota.attempt.failure.kind : undefined).toBe('quota')
+      const failure = quota?.kind === 'attempt' ? quota.attempt.failure : { kind: 'other' as const }
+      const quotaNotice = inquiryNotice(failure, 'a/uno', modelOptions)
+      expect(quotaNotice).toMatchObject({
+        title: 'Cuota de Proveedor A agotada',
+        help: 'Elige un modelo de otro proveedor para esta consulta o cambia el predeterminado en el Hub.'
+      })
+      expect(quotaNotice.actions).toEqual([
+        { id: 'change-model', label: 'Cambiar modelo', primary: true },
+        { id: 'retry', label: 'Reintentar', primary: false }
+      ])
+      expect(inquiryNotice(failure, 'b/dos', modelOptions)).toMatchObject({
+        title: 'Cuota de Proveedor A agotada',
+        actions: [{ id: 'retry', label: 'Reintentar con Dos', primary: true }]
+      })
+      expect(inquiryNotice(failure, 'b/dos', modelOptions).help).toBeUndefined()
+      return session.retry()!
+    }).then(() => {
+      const other = session.history[session.history.length - 1]
+      expect(other?.kind === 'attempt' ? other.attempt.failure : undefined).toMatchObject({ kind: 'other', code: 'no_model' })
+      const failure = other?.kind === 'attempt' ? other.attempt.failure : { kind: 'other' as const }
+      expect(inquiryNotice(failure, 'a/uno', modelOptions)).toMatchObject({
+        title: 'Selecciona un modelo para las consultas en Stylistic Hub.',
+        actions: [{ id: 'retry', label: 'Reintentar', primary: false }]
+      })
+      expect(inquiryNotice(failure, 'b/dos', modelOptions).actions[0]).toMatchObject({
+        label: 'Reintentar con Dos',
+        primary: true
+      })
+    })
+  })
+
+  it('keeps the earlier partial text when a retry writes nothing and labels the summary as a retry', () => {
+    const scheduler = fakeScheduler()
+    const firstAsk = deferredReply()
+    const ask = vi.fn().mockReturnValueOnce(firstAsk.promise).mockRejectedValueOnce({ code: 'connection' })
+    const progress = vi.fn().mockResolvedValue({
+      steps: [{ kind: 'write_answer', state: 'running', durationMs: 100 }],
+      partial: 'Algo escrito'
+    })
+    const session = new InquirySession(card, surrounding, ask, undefined, {
+      progress: true,
+      progressOf: progress,
+      later: (run, ms) => scheduler.later(run, ms)
+    })
+    session.edit('¿Por qué?')
+    const sent = session.send()!
+    scheduler.runNext(500)
+    return ticks(4).then(() => {
+      firstAsk.reject(new Error('sin respuesta'))
+      return sent
+    }).then(() => {
+      expect(session.history[session.history.length - 1]).toMatchObject({ kind: 'attempt', attempt: { partial: 'Algo escrito' } })
+      return session.retry()!
+    }).then(() => {
+      const second = session.history[session.history.length - 1]
+      expect(second).toMatchObject({
+        kind: 'attempt',
+        attempt: { partial: 'Algo escrito', retried: true, keptEarlierPartial: true, steps: [] }
+      })
+      expect(second?.kind === 'attempt' ? inquiryAttemptSummary(second.attempt) : '').toBe('Reintento sin respuesta')
+    })
+  })
+
+  it('keeps the declined web answer locally and marks a skipped permission when another question follows', () => {
+    const ask = vi.fn().mockResolvedValueOnce({ ...sourcedReply, webSuggested: true })
+    const session = new InquirySession(card, surrounding, ask)
+    session.edit('¿Por qué?')
+    return session.send()!.then(() => {
+      session.declineWeb()
+      expect(ask).toHaveBeenCalledTimes(1)
+      const declined = session.turns[session.turns.length - 1]
+      expect(declined).toMatchObject({
+        webDeclined: true,
+        answer: 'De acuerdo. Me quedo con las fuentes de confianza.',
+        sources: []
+      })
+      expect(session.canAllowWeb).toBe(false)
+
+      const askAgain = vi
+        .fn()
+        .mockResolvedValueOnce({ ...sourcedReply, webSuggested: true })
+        .mockResolvedValueOnce({ threadId: 'thread', answer: 'Otra.' })
+      const second = new InquirySession(card, surrounding, askAgain)
+      second.edit('¿Por qué?')
+      return second.send()!.then(() => {
+        second.edit('¿Otra?')
+        return second.send()!
+      }).then(() => {
+        expect(second.turns[0]?.webSkipped).toBe(true)
+        expect(askAgain.mock.calls[1]).toStrictEqual([{ threadId: 'thread', question: '¿Otra?' }])
+      })
+    })
+  })
+
 })

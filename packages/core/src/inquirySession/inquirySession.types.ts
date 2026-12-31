@@ -52,12 +52,57 @@ export interface InquiryStep {
 export interface InquiryModel {
   id: string
   name: string
+  /** Display name of the provider that serves the model, when the hub announces it. */
+  provider?: string
 }
 
 /** One model offered by the hub, ordered with the usual one first and marked. */
 export interface InquiryModelOption extends InquiryModel {
   isDefault: boolean
 }
+
+/** What a progress read returns: steps and the answer text written so far. */
+export interface InquiryProgress {
+  steps: InquiryStep[]
+  partial?: string
+}
+
+/** Why an attempt stopped or failed. */
+export type InquiryFailureKind = 'stopped' | 'connection' | 'quota' | 'other'
+
+/** What interrupted an attempt; its model and provider stay as they were in that attempt. */
+export interface InquiryFailure {
+  kind: InquiryFailureKind
+  /** The hub's problem code, when it gave one. */
+  code?: string
+  /** The model id used in that attempt, when models were announced. */
+  model?: string
+  /** Display name of the provider of that model, when announced. */
+  provider?: string
+}
+
+/** One interrupted attempt, shown under its question until another question replaces it. */
+export interface InquiryAttempt {
+  question: string
+  /** The attempt was a web search allowed by the author. */
+  webAllowed: boolean
+  model?: string
+  modelName?: string
+  provider?: string
+  steps: InquiryStep[]
+  /** Plain text written so far, without citations or Markdown marks. */
+  partial?: string
+  failure: InquiryFailure
+  /** The attempt repeated an earlier failed attempt. */
+  retried: boolean
+  /** A retry wrote nothing and kept the earlier attempt's partial text. */
+  keptEarlierPartial: boolean
+}
+
+/** One item of the visible conversation in order. */
+export type InquiryHistoryItem =
+  | { kind: 'turn'; id: number; turn: InquiryTurn }
+  | { kind: 'attempt'; id: number; attempt: InquiryAttempt }
 
 /** What the hub announced about access and the newer capabilities. */
 export interface InquiryAvailability {
@@ -127,6 +172,10 @@ export interface InquiryTurn {
   webSuggested: boolean
   /** The question was repeated because the author allowed the web. */
   webAllowed: boolean
+  /** The answer says the author declined the web search for this question. */
+  webDeclined?: true
+  /** The author asked something else without answering the web permission. */
+  webSkipped?: true
 }
 
 /** One piece of an answer: plain text or a citation, with its emphasis. */

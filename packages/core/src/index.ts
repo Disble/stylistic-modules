@@ -56,16 +56,32 @@ export {
   inquiryStepsSummary,
   splitCitations
 } from './inquirySession/inquirySession.helpers'
+export {
+  INQUIRY_CONTINUITY_COPY,
+  inquiryAttemptSummary,
+  inquiryCutStepLabel,
+  inquiryInterruptedAnnouncement,
+  inquiryModelGroups,
+  inquiryNotice,
+  inquiryRetryWillUseAnnouncement,
+  inquiryTitleLine
+} from './inquirySession/inquirySession.notice'
+export type { InquiryModelChoice, InquiryModelGroup, InquiryNotice, InquiryNoticeAction } from './inquirySession/inquirySession.notice'
 export type {
   AskInquiry,
   InquiryActivity,
   InquiryAlternative,
   InquiryAlternatives,
   InquiryAnswerPart,
+  InquiryAttempt,
   InquiryAvailability,
   InquiryDetailPair,
+  InquiryFailure,
+  InquiryFailureKind,
+  InquiryHistoryItem,
   InquiryModel,
   InquiryModelOption,
+  InquiryProgress,
   InquiryReply,
   InquirySentContext,
   InquirySource,

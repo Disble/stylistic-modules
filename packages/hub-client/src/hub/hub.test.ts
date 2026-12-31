@@ -515,8 +515,9 @@ describe('inquiry availability, progress and new reply fields', () => {
     available: true,
     progress: true,
     models: [
-      { id: 'a/one', name: 'Uno' },
+      { id: 'a/one', name: 'Uno', provider: 'Proveedor A' },
       { id: 'b/two', name: 'Dos' },
+      { id: 'd/four', name: 'Cuatro', provider: 7 },
       { id: '', name: 'No id' },
       { id: 'c/three', name: 7 },
       { name: 'No id field' },
@@ -530,7 +531,7 @@ describe('inquiry availability, progress and new reply fields', () => {
     expect(await t.hub.inquiryAvailability!()).toStrictEqual({
       available: true,
       progress: true,
-      models: [{ id: 'a/one', name: 'Uno' }, { id: 'b/two', name: 'Dos' }],
+      models: [{ id: 'a/one', name: 'Uno', provider: 'Proveedor A' }, { id: 'b/two', name: 'Dos' }, { id: 'd/four', name: 'Cuatro' }],
       defaultModel: 'b/two'
     })
     expect(t.seen[0]?.method).toBe('GET')
@@ -602,7 +603,7 @@ describe('inquiry availability, progress and new reply fields', () => {
     expect(JSON.parse(partial.seen[1]?.body as string)).toStrictEqual({ threadId: 't1', question: 'Why?', model: 'a/one' })
   })
 
-  it('reads the steps of a progress id, dropping malformed steps and fields', async () => {
+  it('reads the steps and partial text of a progress id, dropping malformed steps and fields', async () => {
     const t = hubWith(() =>
       reply(200, {
         steps: [
@@ -613,23 +614,38 @@ describe('inquiry availability, progress and new reply fields', () => {
           { kind: 'write_answer', state: 'maybe', durationMs: 1 },
           { kind: 'write_answer', state: 'ok', durationMs: -1 },
           null
-        ]
+        ],
+        partial: 'Texto escrito'
       })
     )
-    expect(await t.hub.inquiryProgress!('p-1 2')).toStrictEqual([
-      { kind: 'read_card', state: 'running', durationMs: 120 },
-      { kind: 'search_web', state: 'ok', durationMs: 30, query: 'dato', result: '2 resultados' },
-      { kind: 'write_answer', state: 'ok', durationMs: 10 }
-    ])
+    expect(await t.hub.inquiryProgress!('p-1 2')).toStrictEqual({
+      steps: [
+        { kind: 'read_card', state: 'running', durationMs: 120 },
+        { kind: 'search_web', state: 'ok', durationMs: 30, query: 'dato', result: '2 resultados' },
+        { kind: 'write_answer', state: 'ok', durationMs: 10 }
+      ],
+      partial: 'Texto escrito'
+    })
     expect(t.seen[0]?.url).toBe('https://hub/api/v1/inquiries/progress/p-1%202')
     expect(t.seen[0]?.headers['Authorization']).toBe('Bearer tok')
   })
 
-  it('returns no steps for an unknown or malformed progress reply', async () => {
+  it('returns no steps for an unknown or malformed progress reply and drops a malformed partial', async () => {
     for (const body of [{ steps: [] }, { steps: 'x' }, {}, null]) {
       const t = hubWith(() => reply(200, body))
-      expect(await t.hub.inquiryProgress!('abcdefghijklmnop')).toStrictEqual([])
+      expect(await t.hub.inquiryProgress!('abcdefghijklmnop')).toStrictEqual({ steps: [] })
     }
+    const odd = hubWith(() => reply(200, { steps: [], partial: 4 }))
+    expect(await odd.hub.inquiryProgress!('abcdefghijklmnop')).toStrictEqual({ steps: [] })
+  })
+
+  it('stops one question with DELETE on its progress id and ignores the empty answer', async () => {
+    const t = hubWith(() => ({ status: 204, body: '' }))
+    expect(await t.hub.inquiryStop!('p-1 2')).toBeUndefined()
+    expect(t.seen).toStrictEqual([{
+      method: 'DELETE', url: 'https://hub/api/v1/inquiries/progress/p-1%202',
+      headers: { Accept: 'application/json', Authorization: 'Bearer tok' }
+    }])
   })
 
   it('keeps a valid elapsedMs of the question and drops a malformed one', async () => {
@@ -923,10 +939,10 @@ describe('proposal text and origin', () => {
       : reply(200, { threadId: 't1', answer: 'A' }))
     await announced.hub.inquiryAvailability!()
     await announced.hub.inquire(followUp)
-    await announced.hub.feedback('s1', 'accept', 'Bien.', proposal)
+    await announced.hub.feedback('s1', 'accept', 'Bien.', proposal, true)
     expect(announced.seen.slice(1).map((sent) => JSON.parse(sent.body as string))).toStrictEqual([
       followUp,
-      { suggestionId: 's1', action: 'accept', comment: 'Bien.', proposal }
+      { suggestionId: 's1', action: 'accept', comment: 'Bien.', proposal, consulted: true }
     ])
 
     const old = clientWith('https://hub-no-proposal/api/v1', 'tok-no-proposal', (req) => req.method === 'GET'
@@ -934,7 +950,7 @@ describe('proposal text and origin', () => {
       : reply(200, { threadId: 't1', answer: 'A' }))
     await old.hub.inquiryAvailability!()
     await old.hub.inquire(followUp)
-    await old.hub.feedback('s1', 'accept', undefined, proposal)
+    await old.hub.feedback('s1', 'accept', undefined, proposal, true)
     expect(old.seen.slice(1).map((sent) => JSON.parse(sent.body as string))).toStrictEqual([
       { threadId: 't1', question: '¿Y ahora?' },
       { suggestionId: 's1', action: 'accept' }

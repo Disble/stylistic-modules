@@ -42,7 +42,7 @@ export function createHub(options: HubOptions): Hub {
   const wait = options.wait || sleep
   const key = announcementKey(options)
 
-  function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, payload?: unknown): Promise<T> {
+  function call<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, payload?: unknown): Promise<T> {
     const headers: { [name: string]: string } = { Accept: 'application/json' }
     // A pane the hub did not serve has no token: the request goes out unsigned and the hub answers 401.
     if (options.token) headers['Authorization'] = 'Bearer ' + options.token
@@ -143,6 +143,11 @@ export function createHub(options: HubOptions): Hub {
     inquiryProgress: function (progressId) {
       return call<unknown>('GET', '/inquiries/progress/' + encodeURIComponent(progressId)).then(cleanInquiryProgress)
     },
+    inquiryStop: function (progressId) {
+      return call<unknown>('DELETE', '/inquiries/progress/' + encodeURIComponent(progressId)).then(function () {
+        return undefined
+      })
+    },
     inquire: function (body) {
       const announced = readAnnouncement(key)
       return call<unknown>('POST', '/inquiries', cleanInquiryRequest(body, announced ? announced.allowProgress : false, announced ? announced.allowModels : false, announced ? announced.allowAlternatives : false, announced ? announced.allowProposalText : false)).then(cleanInquiryReply)
@@ -164,14 +169,15 @@ export function createHub(options: HubOptions): Hub {
         }
       )
     },
-    feedback: function (suggestionId, action, comment, proposal) {
-      const body: { suggestionId: string; action: string; comment?: string; proposal?: { text: string; origin: string } } = { suggestionId: suggestionId, action: action }
+    feedback: function (suggestionId, action, comment, proposal, consulted) {
+      const body: { suggestionId: string; action: string; comment?: string; proposal?: { text: string; origin: string }; consulted?: boolean } = { suggestionId: suggestionId, action: action }
       const text = (comment || '').replace(/^\s+|\s+$/g, '')
       if (text) body.comment = text
       const announced = readAnnouncement(key)
       if (proposal && announced && announced.allowProposalText && typeof proposal.text === 'string' && (proposal.origin === 'alternative' || proposal.origin === 'author')) {
         body.proposal = { text: proposal.text, origin: proposal.origin }
       }
+      if (consulted === true && announced && announced.allowProposalText) body.consulted = true
       return call<unknown>('POST', '/feedback', body).then(function () {
         return undefined
       })

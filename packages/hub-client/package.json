@@ -10,6 +10,7 @@
     "verify": "bun run typecheck && bun run test"
   },
   "dependencies": {
+    "@stylistic/core": "workspace:*",
     "@stylistic/hub-contract": "workspace:*"
   },
   "devDependencies": {
