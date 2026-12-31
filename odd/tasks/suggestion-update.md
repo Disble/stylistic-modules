@@ -103,13 +103,13 @@ S8. Continuity of an inquiry (equal in the three plugins)
 ## Tasks
 
 - [x] T1 | S6, shared names | worker | Base: core, entry fields, host interface, access retry | Risk: item 3 | e56f6c5
-- [ ] T2 | S1, S2, S7 | worker | Shared card and Obsidian, end to end
-- [ ] T3 | S1-S4 | worker | Word: one step, remove the recovery, real run | Risk: item 1
-- [ ] T4 | S1-S4, S7 | worker | Word before 2024: one step, remove the recovery, card | Risk: item 1
-- [ ] T5 | S5 | worker, Hub | done as far as learning goes; left: store whether the suggestion was consulted, if it is not stored yet
+- [x] T2 | S1, S2, S7 | worker | Shared card and Obsidian, end to end | e1dd9a3, eb1e79b
+- [x] T3 | S1-S4 | worker | Word: one step, remove the recovery, real run | Risk: item 1 | 72fdbe6, 236c627, 870892c
+- [x] T4 | S1-S4, S7 | worker | Word before 2024: one step, remove the recovery, card | Risk: item 1 | cf2e427
+- [x] T5 | S5 | worker, Hub | done as far as learning goes; left: store whether the suggestion was consulted, if it is not stored yet | stylistic-hub a084353, 002b275, 598615b
 - [ ] T6 | S1-S7 | verifier | Real use of the three plugins (Word, Word 2016 included, Obsidian), both directions of compatibility; then the standard code review. No judges for code: they are for the parent's plans.
 - [ ] T7 | S4 | worker | Word 2016 VM that can be created again with one command; administrator rights only to create it
-- [ ] T8 | S7, S8 | worker | S8: core, hub-client and shared panel in Word and Obsidian; S8 hub contract; S3 shared part (packages/core, packages/ui, Obsidian). Word before 2024 draws the shared session.
+- [x] T8 | S7, S8 | worker | S8: core, hub-client and shared panel in Word and Obsidian; S8 hub contract; S3 shared part (packages/core, packages/ui, Obsidian). Word before 2024 draws the shared session. | 6837f16, 1545d6a, 514f322, e1dd9a3, cf2e427, 6f385fc
 
 Acceptance for T8: what is in S8 is built, demo pieces apart; what is not in them is removed.
 
@@ -124,6 +124,7 @@ Limits agreed with the user: one git worktree per writer; complete assignments, 
 ## Known limitations
 
 - Another person's tracked changes inside the same mark are not handled when the proposal is edited from the panel.
+- If Word accepts the change but saving the stored review fails, and the pane is closed before any other action, reopening shows the previous proposal; the document is right.
 
 ## Log
 
