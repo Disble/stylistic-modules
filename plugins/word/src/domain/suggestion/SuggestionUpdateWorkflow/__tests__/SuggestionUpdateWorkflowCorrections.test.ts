@@ -275,6 +275,26 @@ describe("SuggestionUpdateWorkflow resolution refusal", () => {
     expect(ledger.calls).toEqual([]);
   });
 
+  it("guards a checkpoint even without initialText", async () => {
+    const ledger = new FakeLedger();
+    ledger.current = entry({
+      suggestion: { ...entry().suggestion, suggestedText: "turquesa" },
+      update: { from: "celeste", to: "turquesa" },
+    });
+    const { port, calls } = makePort({
+      present: true,
+      proposal: "otro",
+      originalText: "perro",
+      original: "intact",
+    });
+
+    await expect(
+      new SuggestionUpdateWorkflow(port, ledger).assertResolutionMatches(ledger.current.suggestion)
+    ).rejects.toMatchObject({ message: CONFLICT_UPDATE_MESSAGE, status: "conflict" });
+    expect(calls).toEqual(["read"]);
+    expect(ledger.calls).toEqual([]);
+  });
+
   it("preserves mismatched-anchor and partial Markdown behavior without comparing raw anchor", async () => {
     for (const scenario of [
       {

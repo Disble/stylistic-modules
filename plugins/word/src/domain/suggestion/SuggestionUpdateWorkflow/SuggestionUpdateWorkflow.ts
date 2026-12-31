@@ -73,7 +73,7 @@ export class SuggestionUpdateWorkflow {
   /** Refuses accept/reject when a changed proposal or checkpoint differs from a present mark. */
   async assertResolutionMatches(suggestion: Suggestion): Promise<void> {
     const entry = await this.ledger.entry(suggestion.id);
-    if (!entry?.initialText && !entry?.update) {
+    if (!entry || (entry.initialText === undefined && !entry.update)) {
       return;
     }
     const reading = await this.updatePort.readSuggestionMark(suggestion);

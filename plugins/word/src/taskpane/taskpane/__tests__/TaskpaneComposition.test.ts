@@ -212,7 +212,7 @@ describe("createTaskpaneComposition", () => {
     expect(doubles.rejectSuggestion).toHaveBeenCalledWith(suggestion, "no me gusta");
   });
 
-  it("updates a pending proposal on the queue and ignores a second click while it runs", async () => {
+  it("updates a pending proposal on the queue, coalesces the same click and rejects a different one while it runs", async () => {
     doubles.ledgerLoad.mockResolvedValue({
       status: "loaded",
       snapshot: ReviewLedger.empty()
@@ -232,8 +232,12 @@ describe("createTaskpaneComposition", () => {
 
     const first = update(SUGGESTION, "nuevo", "author");
     const second = update(SUGGESTION, "nuevo", "author");
+    const otherText = update(SUGGESTION, "otro", "author");
+    const otherOrigin = update(SUGGESTION, "nuevo", "alternative");
 
     expect(second).toBe(first);
+    await expect(otherText).resolves.toEqual({ status: "failed" });
+    await expect(otherOrigin).resolves.toEqual({ status: "failed" });
     await expect(first).resolves.toEqual({ status: "updated" });
     expect(doubles.updatePendingSuggestion).toHaveBeenCalledOnce();
   });

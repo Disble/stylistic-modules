@@ -254,14 +254,20 @@ describe("UpdateSuggestionCommand.update", () => {
       putBackCleanup.context,
       finallyCleanup.context,
     ]);
+    const pendingComment = {
+      suggestionId: "s1",
+      tag: "stylistic:track-change:s1",
+      content: "c",
+    };
     mocks.applyAt
       .mockResolvedValueOnce({ success: false, error: "apply failed" })
-      .mockResolvedValueOnce({ success: true });
+      .mockResolvedValueOnce({ success: true, pendingComment });
 
     await expect(
       new UpdateSuggestionCommand().update(suggestion(), "nuevo", "perro")
     ).rejects.toThrow("apply failed");
     expect(mocks.applyAt).toHaveBeenCalledTimes(2);
+    expect(mocks.insertAll).toHaveBeenCalledWith([pendingComment]);
   });
 
   it("reports a default apply failure when the command gives no message", async () => {
@@ -361,12 +367,16 @@ describe("UpdateSuggestionCommand.putBack and cleanupOperation", () => {
     const apply = makeContext({ controls });
     const cleanup = makeContext({ controls, trackingMode: "trackAll" });
     installRuns([apply.context, cleanup.context]);
-    mocks.applyAt.mockResolvedValueOnce({ success: true });
+    mocks.applyAt.mockResolvedValueOnce({
+      success: true,
+      pendingComment: { suggestionId: "s1", tag: "stylistic:track-change:s1", content: "c" },
+    });
 
     await expect(
       new UpdateSuggestionCommand().putBack(suggestion(), "gato", "perro")
     ).resolves.toBe(true);
     expect(mocks.applyAt).toHaveBeenCalledOnce();
+    expect(mocks.insertAll).not.toHaveBeenCalled();
   });
 
   it("returns false for a missing control, changed place, ambiguous anchor, failed apply or host error", async () => {

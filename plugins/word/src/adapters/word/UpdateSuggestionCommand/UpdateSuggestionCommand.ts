@@ -159,7 +159,7 @@ export class UpdateSuggestionCommand {
       await this.verifyWrittenMark(target, text, originalText);
     } catch (error) {
       if (operationCreated) {
-        await this.putBackIfMissing(target, originalText).catch(() => undefined);
+        await this.putBackIfMissing(target, originalText, hadComment).catch(() => undefined);
       }
       throw error;
     } finally {
@@ -170,31 +170,39 @@ export class UpdateSuggestionCommand {
   }
 
   /** Puts the previous proposal back when the saved document lost its mark but kept the place control. */
-  async putBack(target: Suggestion, text: string, originalText: string): Promise<boolean> {
+  async putBack(
+    target: Suggestion,
+    text: string,
+    originalText: string,
+    hadComment = false
+  ): Promise<boolean> {
     try {
       const applied = await Word.run(async (context) => {
         const operation = await this.findOperationControl(context, target);
         if (!operation) {
-          return false;
+          return null;
         }
         const operationRange = operation.getRange();
         const restoredText = this.stripParagraphMark(operation.text);
         if (restoredText !== originalText) {
-          return false;
+          return null;
         }
         const hits = operationRange.search(originalText, { matchCase: true });
         hits.load("items");
         await context.sync();
         if (hits.items.length !== 1) {
-          return false;
+          return null;
         }
-        const result = await this.applyOnRange(context, hits.items[0], target, text, restoredText);
-        return result.success;
+        return this.applyOnRange(context, hits.items[0], target, text, restoredText);
       });
-      if (applied) {
-        await this.cleanupOperation(target);
+      if (!applied?.success) {
+        return false;
       }
-      return applied;
+      if (hadComment && applied.pendingComment) {
+        await new PendingCommentExecutor().insertAll([applied.pendingComment]);
+      }
+      await this.cleanupOperation(target);
+      return true;
     } catch {
       return false;
     }
@@ -279,10 +287,14 @@ export class UpdateSuggestionCommand {
   }
 
   /** Restores the previous proposal if the failure happened after the mark was rejected. */
-  private async putBackIfMissing(target: Suggestion, originalText: string): Promise<void> {
+  private async putBackIfMissing(
+    target: Suggestion,
+    originalText: string,
+    hadComment: boolean
+  ): Promise<void> {
     const mark = await this.readMark(target);
     if (!mark.present && mark.original === "intact") {
-      await this.putBack(target, proposalText(target), originalText);
+      await this.putBack(target, proposalText(target), originalText, hadComment);
     }
   }
 

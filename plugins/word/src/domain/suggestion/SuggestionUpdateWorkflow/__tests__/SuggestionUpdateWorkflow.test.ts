@@ -445,6 +445,36 @@ describe("SuggestionProposalGuard", () => {
     expect(inner.rejectSuggestion).toHaveBeenCalledOnce();
   });
 
+  it("stops accept and reject after an undo to deletion even when initialText is empty", async () => {
+    const ledger = new FakeUpdateLedger();
+    const { port } = makePort({
+      present: true,
+      proposal: "",
+      originalText: "perro",
+      original: "intact",
+    });
+    const workflow = new SuggestionUpdateWorkflow(port, ledger);
+    const inner = {
+      acceptSuggestion: vi.fn(async () => result()),
+      rejectSuggestion: vi.fn(async () => ({ ...result(), status: "rejected" as const })),
+    };
+    const guard = new SuggestionProposalGuard(inner, workflow);
+
+    for (const resolve of [
+      guard.acceptSuggestion.bind(guard),
+      guard.rejectSuggestion.bind(guard),
+    ]) {
+      ledger.current = entry({
+        suggestion: { ...entry().suggestion, suggestedText: "gato" },
+        initialText: "",
+      });
+      await expect(resolve(ledger.current.suggestion)).rejects.toThrow(CONFLICT_UPDATE_MESSAGE);
+      expect(ledger.current.suggestion.suggestedText).toBe("");
+    }
+    expect(inner.acceptSuggestion).not.toHaveBeenCalled();
+    expect(inner.rejectSuggestion).not.toHaveBeenCalled();
+  });
+
   it("stops accept and reject before calling the inner resolver on a conflict", async () => {
     const ledger = new FakeUpdateLedger();
     ledger.current = entry({
