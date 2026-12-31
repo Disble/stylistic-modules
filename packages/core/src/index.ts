@@ -81,3 +81,12 @@ export { INQUIRY_SURROUNDING_MAX_LENGTH, inquirySurrounding } from './editorialI
 export type { EditorialInquiry, InquiryCard, InquiryDocument, InquiryDocumentPlace } from './editorialInquiry/editorialInquiry.types'
 export { decideRecovery } from './suggestionUpdate/suggestionUpdate'
 export type { ProposalOrigin, UpdateCheckpoint, UpdateOutcome } from './suggestionUpdate/suggestionUpdate.types'
+
+export { escapeText, parseXml, serialize } from './wordOoxml/xml/xml'
+export { W } from './wordOoxml/package/package.constants'
+export { bodyOf, buildPackage } from './wordOoxml/package/package'
+export { isElement, isW, childrenW } from './wordOoxml/dom/dom.helpers'
+export { UnsupportedContent } from './wordOoxml/unsupportedContent/unsupportedContent'
+export { resolve, changesIn } from './wordOoxml/resolve/resolve'
+export { replaceTracked, formatTracked, commentOn, commentAt } from './wordOoxml/revise/revise'
+export type { Meta } from './wordOoxml/revise/revise.types'
