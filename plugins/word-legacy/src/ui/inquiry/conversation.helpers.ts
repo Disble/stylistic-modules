@@ -407,7 +407,17 @@ function createSources(
     let kindLine = source.kind === 'web' ? INQUIRY_COPY.sourceKindWeb : INQUIRY_COPY.sourceKindSpecialist
     if (source.consultedAt) kindLine += ' · ' + INQUIRY_COPY.sourceConsulted + source.consultedAt
     main.appendChild(el('p', 'small inquiry-source-kind', kindLine))
-    if (source.excerpt) main.appendChild(el('p', 'source-excerpt inquiry-source-excerpt', source.excerpt))
+    if (source.excerpt) {
+      const excerpt = el('p', 'source-excerpt inquiry-source-excerpt')
+      const parts = splitCitations(source.excerpt, [])
+      for (let i = 0; i < parts.length; i++) {
+        const part = parts[i]
+        if (part && part.type === 'text') {
+          excerpt.appendChild(wrapEmphasis(document.createTextNode(part.text), part.strong, part.emphasized))
+        }
+      }
+      main.appendChild(excerpt)
+    }
     const buttons = el('div', 'actions inquiry-source-actions')
     const back = createButton({
       label: INQUIRY_COPY.sourceBack,

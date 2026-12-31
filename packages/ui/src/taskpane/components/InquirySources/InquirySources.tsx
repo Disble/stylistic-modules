@@ -1,6 +1,7 @@
 import * as React from "react";
 import { mergeClasses } from "@fluentui/react-components";
 import { ChevronUpRegular } from "@fluentui/react-icons";
+import { splitCitations } from "@stylistic/core";
 import { INQUIRY_SOURCES_COPY } from "./InquirySources.constants";
 import { focusOnMount, sourceKind, sourcesLabel } from "./InquirySources.helpers";
 import { useInquirySources } from "./InquirySources.hooks";
@@ -21,7 +22,6 @@ export function InquirySources({
   const iconClass = isOpen
     ? classes.toggleIcon
     : mergeClasses(classes.toggleIcon, classes.toggleIconClosed);
-
   return (
     <section className={classes.sources}>
       <button
@@ -66,7 +66,27 @@ export function InquirySources({
                   <p className={smallClass}>{meta}</p>
                   {source.excerpt ? (
                     <p className={classes.sourceExcerpt} data-testid="inquiry-source-excerpt">
-                      {source.excerpt}
+                      {splitCitations(source.excerpt, []).reduceRight<React.ReactNode>(
+                        (rest, part) => {
+                          if (part.type !== "text") {
+                            return rest;
+                          }
+                          let content: React.ReactNode = part.text;
+                          if (part.emphasized) {
+                            content = <em>{content}</em>;
+                          }
+                          if (part.strong) {
+                            content = <strong>{content}</strong>;
+                          }
+                          return (
+                            <>
+                              {content}
+                              {rest}
+                            </>
+                          );
+                        },
+                        null
+                      )}
                     </p>
                   ) : null}
                   <div className={classes.sourceActions}>

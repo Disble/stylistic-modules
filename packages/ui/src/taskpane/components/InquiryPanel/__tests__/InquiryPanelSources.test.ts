@@ -143,7 +143,7 @@ describe("InquiryPanel sources and web permission", () => {
         sources: [
           {
             ...SOURCED_REPLY.sources[0],
-            excerpt: "Texto literal de la fuente.",
+            excerpt: "Texto con *latinas* y *españolas*; **fuente**.",
           },
         ],
       })
@@ -153,10 +153,18 @@ describe("InquiryPanel sources and web permission", () => {
     getByTestId(panel.current, "inquiry-sources-toggle").props.onClick();
     const source = getByTestId(panel.current, "inquiry-source");
 
-    expect(textOf(source)).toContain("Texto literal de la fuente.");
+    expect(textOf(source)).toContain("Texto con latinas y españolas; fuente.");
     const excerpt = getByTestId(source, "inquiry-source-excerpt");
     expect(excerpt.props.className).toContain("sourceExcerpt");
     expect(excerpt.props.className).not.toContain("sourceSmall");
+    expect(textOf(excerpt)).toBe("Texto con latinas y españolas; fuente.");
+    expect(findElements(excerpt, (element) => element.type === "em").map(textOf)).toEqual([
+      "latinas",
+      "españolas",
+    ]);
+    expect(findElements(excerpt, (element) => element.type === "strong").map(textOf)).toEqual([
+      "fuente",
+    ]);
     const [returnButton] = findElements(
       source,
       (element) => element.props["data-testid"] === "inquiry-source-return"

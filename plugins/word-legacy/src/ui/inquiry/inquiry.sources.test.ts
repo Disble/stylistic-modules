@@ -111,7 +111,7 @@ const specialist = {
   url: 'https://example.org/alpha',
   kind: 'specialist' as const,
   consultedAt: '10/03/2026',
-  excerpt: 'Literal text from the synthetic source.'
+  excerpt: 'Literal *texto* y **fuente** de la *sintética*.'
 }
 /** A synthetic web source without a consulted date. */
 const webPage = { number: 2, title: 'Beta Page', url: 'http://example.org/beta', kind: 'web' as const }
@@ -174,7 +174,7 @@ describe('citations and sources', () => {
         expect(texts(h, '.inquiry-source-number')).toEqual(['[1]', '[2]'])
         expect(texts(h, '.inquiry-source-title')).toEqual(['Alpha <b>Manual</b>', 'Beta Page'])
         expect(texts(h, '.inquiry-source-kind')).toEqual(['Fuente especializada · Consultada 10/03/2026', 'Página web'])
-        expect(texts(h, '.inquiry-source-excerpt')).toEqual(['Literal text from the synthetic source.'])
+        expect(one(h, '.inquiry-source-excerpt').innerHTML).toBe('Literal <em>texto</em> y <strong>fuente</strong> de la <em>sintética</em>.')
         expect(texts(h, '.inquiry-source-back')).toEqual(['Volver al pasaje', 'Volver al pasaje'])
         expect(one(h, '.inquiry-source-back').className).not.toContain('btn-subtle')
         expect(one(h, '.inquiry-source-original').className).toContain('btn-subtle')
