@@ -52,6 +52,7 @@ function settle(): Promise<void> {
 function mount(options: {
   available?: boolean
   alternatives?: boolean
+  proposalText?: boolean
   update?: (id: string, text: string, origin?: 'alternative' | 'author', push?: (state: FlowState) => void) => Promise<unknown>
 } = {}): Harness {
   const root = document.createElement('div')
@@ -94,7 +95,7 @@ function mount(options: {
   const inquiries = {
     canInquire: function () { return Promise.resolve(options.available !== false) },
     inquiryAvailability: function () {
-      return Promise.resolve({ available: options.available !== false, progress: false, alternatives: options.alternatives === true })
+      return Promise.resolve({ available: options.available !== false, progress: false, alternatives: options.alternatives === true, proposalText: options.proposalText === true })
     },
     inquire: function (body: InquiryRequest) {
       h.asked.push(body)
@@ -384,19 +385,26 @@ describe('choosing an alternative from the inquiry', () => {
     expect(h.root.querySelector('.alt .use-alternative')).toBeNull()
   })
 
-  it('keeps the conversation, shows the current proposal in the reference and compares with the initial proposal in Sugerencia inicial', async function () {
-    const h = mount({ available: true, alternatives: true })
+  it('keeps the conversation through edits before and after the first question, shows the current proposal in the reference and compares with the initial proposal in Sugerencia inicial', async function () {
+    const h = mount({ available: true, alternatives: true, proposalText: true })
     await settle()
     h.push({ phase: 'done', items: [item('a', {}, { suggestedText: 'gato' })] })
+    await settle()
+    button(card(h.root, 'a'), 'Editar').click()
+    let field = one<HTMLTextAreaElement>(card(h.root, 'a'), '.field textarea')
+    field.value = 'turquesa'
+    field.dispatchEvent(new Event('input'))
+    button(card(h.root, 'a'), 'Guardar propuesta').click()
     await settle()
     button(card(h.root, 'a'), 'Consultar').click()
     await settle()
     await ask(h)
-    expect(one(h.root, '.ref-detail .diff-suggested').textContent).toBe('gato')
+    expect(h.asked[0]).toMatchObject({ card: { suggestedText: 'turquesa' } })
+    expect(one(h.root, '.ref-detail .diff-suggested').textContent).toBe('turquesa')
     one<HTMLButtonElement>(h.root, '.consult-head .btn').click()
     await settle()
     button(card(h.root, 'a'), 'Editar').click()
-    const field = one<HTMLTextAreaElement>(card(h.root, 'a'), '.field textarea')
+    field = one<HTMLTextAreaElement>(card(h.root, 'a'), '.field textarea')
     field.value = 'nuevo'
     field.dispatchEvent(new Event('input'))
     button(card(h.root, 'a'), 'Guardar propuesta').click()
@@ -405,6 +413,8 @@ describe('choosing an alternative from the inquiry', () => {
     await settle()
     expect(one(h.root, '.answer .cited').textContent).toContain('Puedes decirlo así.')
     expect(one(h.root, '.ref-detail .diff-suggested').textContent).toBe('nuevo')
+    await ask(h)
+    expect(h.asked[1]).toMatchObject({ threadId: 't1', question: '¿Otra forma?', currentText: 'nuevo' })
     const toggle = one<HTMLButtonElement>(h.root, '.alt .diff-toggle')
     toggle.click()
     const removed = one(h.root, '.alt .diff-text del').textContent || ''

@@ -275,7 +275,8 @@ export function clearStripTimer(): void {
 
 /**
  * Replaces the panel with the cards of a review. Drawing the same review again keeps
- * the conversations of the cards that still wait with the same text; those of any other are forgotten.
+ * the conversations of the same waiting suggestions, whatever their proposal says now;
+ * those of any other are forgotten.
  */
 export function showResultsPanelCards(
   context: Omit<ResultsPanelContext, "inquiries"> &
@@ -287,13 +288,14 @@ export function showResultsPanelCards(
   if (previous.review === context.review) {
     for (const card of cards) {
       const session = previous.inquiries.get(card.suggestion.id);
-      const candidate =
-        card.initialText !== undefined
-          ? { ...card.suggestion, initialText: card.initialText }
-          : card.suggestion;
+      const suggestedText = card.suggestion.suggestedText;
+      const candidate = {
+        ...card.suggestion,
+        suggestedText: session ? session.card.suggestedText : suggestedText,
+      };
       if (session && isAwaitingAuthor(card) && sameInquiryCard(session.card, candidate)) {
-        if (typeof card.suggestion.suggestedText === "string") {
-          session.setProposal(card.suggestion.suggestedText);
+        if (typeof suggestedText === "string") {
+          session.setProposal(suggestedText);
         }
         inquiries.set(card.suggestion.id, session);
       }

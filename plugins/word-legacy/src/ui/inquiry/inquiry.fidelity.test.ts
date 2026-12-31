@@ -104,6 +104,15 @@ describe('the editable inquiry layout', () => {
     back.click()
     expect(select.value).toBe('b/two')
     expect(scope.hidden).toBe(true)
+    const plainSession = new InquirySession(card.suggestion, { before: 'The ', after: ' ship.' }, ask, undefined, { models: models })
+    const plainPanel = createInquiryPanel({ item: card, session: plainSession, onBack: function () {}, onLayout: function () {} })
+    document.body.appendChild(plainPanel.node)
+    const plainSelect = one<HTMLSelectElement>(plainPanel.node, '.compose-row select')
+    plainSelect.value = 'b/two'
+    plainSelect.dispatchEvent(new Event('change'))
+    one<HTMLButtonElement>(one(plainPanel.node, '.scope'), '.link').click()
+    expect(plainSelect.value).toBe('a/one')
+    expect(one(plainPanel.node, '.scope').hidden).toBe(true)
     select.value = 'a/one'
     select.dispatchEvent(new Event('change'))
     const box = one<HTMLTextAreaElement>(panel.node, 'textarea')

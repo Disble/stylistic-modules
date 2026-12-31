@@ -182,8 +182,13 @@ describe("document reads, teardown and replaced cards", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("drops the old conversation when the same card id changes its text under the same review, and keeps it on an unchanged refresh", async () => {
-    const { deps } = makeDeps({ inquire: vi.fn<AskInquiry>().mockResolvedValue(REPLY) });
+  it("keeps the conversation on a proposal change and redraw, follows the current proposal, and drops it for another suggestion", async () => {
+    const inquire = vi.fn<AskInquiry>().mockResolvedValue(REPLY);
+    const { deps } = makeDeps({
+      inquire,
+      inquiryAvailability: () =>
+        Promise.resolve({ available: true, progress: false, proposalText: true }),
+    });
     restoreResultsPanel([entry("a")], deps, { review: "doc-1" });
     await flushPromises();
     openResultsPanelInquiry("a");
@@ -201,7 +206,6 @@ describe("document reads, teardown and replaced cards", () => {
     const changes: Array<[string, Partial<ReturnType<typeof makeSuggestion>>]> = [
       ["context", { context: "Otro contexto con texto original." }],
       ["original", { anchor: "otro original" }],
-      ["proposal", { suggestedText: "otra propuesta" }],
       ["reason", { justification: "Otro motivo." }],
     ];
     for (const [, changed] of changes) {
@@ -220,5 +224,32 @@ describe("document reads, teardown and replaced cards", () => {
       expect(getResultsPanelState().inquiry?.turns).toEqual([]);
       expect(getResultsPanelState().inquiry?.draft).toBe("");
     }
+
+    resetResultsPanelState();
+    inquire.mockClear();
+    const proposed = (text: string): LedgerEntry => ({
+      ...entry("a"),
+      suggestion: makeSuggestion({ id: "a", suggestedText: text }),
+      initialText: "texto sugerido",
+    });
+    restoreResultsPanel([proposed("turquesa")], deps, { review: "doc-1" });
+    await flushPromises();
+    openResultsPanelInquiry("a");
+    editResultsPanelInquiry("¿Por qué?");
+    await sendResultsPanelInquiry();
+    restoreResultsPanel([proposed("esmeralda")], deps, { review: "doc-1" });
+    await flushPromises();
+    expect(getResultsPanelState().inquiry).toMatchObject({
+      turns: [{ question: "¿Por qué?" }],
+      card: { id: "a" },
+    });
+    editResultsPanelInquiry("¿Y ahora?");
+    await sendResultsPanelInquiry();
+    expect(inquire.mock.calls[0]?.[0]).toMatchObject({ card: { suggestedText: "turquesa" } });
+    expect(inquire.mock.calls[1]?.[0]).toMatchObject({
+      threadId: "thread-1",
+      question: "¿Y ahora?",
+      currentText: "esmeralda",
+    });
   });
 });

@@ -13,6 +13,7 @@ import {
   openResultsPanelInquiry,
   rejectResultsPanelSuggestion,
   resetResultsPanelState,
+  restoreResultsPanel,
   resetTaskpaneShellState,
   restoreResultsPanelSuggestion,
   saveResultsPanelSuggestion,
@@ -23,6 +24,7 @@ import {
   useResultsPanelStore
 } from '@stylistic/ui'
 import { createPaneActions } from '../paneActions/paneActions'
+import { toLedgerEntries } from '../paneCards/paneCards'
 import { createPaneFeed } from '../paneFeed/paneFeed'
 import { createSession } from '../session/session'
 import type { NoteHandle, SessionPorts } from '../session/session.types'
@@ -79,7 +81,7 @@ function pane(suggestions: HubSuggestion[], hub?: Partial<Hub>, initialText = TE
     saved.review = next.review
     await session.restore()
   }
-  return { session, ports, saves, feedback, marks, note, text: () => text, type: (typed: string) => void (text = typed), saved, showNote }
+  return { session, ports, deps: actions.deps, saves, feedback, marks, note, text: () => text, type: (typed: string) => void (text = typed), saved, showNote }
 }
 
 beforeEach(() => {
@@ -226,7 +228,7 @@ describe('the pane over the real session', () => {
         inquiryAvailability: async () => ({ available: true, progress: false, proposalText: true }),
         inquire
       }
-      const { session, saved, text } = pane([change('a', 'Ellas llego tarde.', 'llego', 'llegaron')], hub)
+      const { session, saved, text, deps } = pane([change('a', 'Ellas llego tarde.', 'llego', 'llegaron')], hub)
       await session.analyse()
       await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(true))
 
@@ -243,6 +245,10 @@ describe('the pane over the real session', () => {
 
       await restoreResultsPanelSuggestion('a')
       expect(saved.review?.cards[0]).toMatchObject({ proposed: 'llegaron' })
+      restoreResultsPanel(toLedgerEntries(saved.review?.cards ?? []), deps, {
+        review: saved.review?.documentId
+      })
+      await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(true))
       editResultsPanelInquiry('¿Y ahora?')
       await sendResultsPanelInquiry()
       expect(inquire.mock.calls[1]?.[0]).toMatchObject({

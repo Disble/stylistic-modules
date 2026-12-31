@@ -57,10 +57,9 @@ function canUseAlternative(ctx: AppContext, item: Item): boolean {
 }
 
 /** Whether the captured card and the card now are the same suggestion for keeping one conversation. */
-export function sameConversationCard(card: Readonly<InquiryCard>, suggestion: Suggestion, initialText?: string): boolean {
-  if (card.type !== suggestion.type) return false
-  if (sameInquiryCard(card, suggestion)) return true
-  return initialText !== undefined && sameInquiryCard(card, { ...suggestion, initialText: initialText })
+export function sameConversationCard(card: Readonly<InquiryCard>, suggestion: Suggestion): boolean {
+  if (card.id !== suggestion.id || card.type !== suggestion.type) return false
+  return sameInquiryCard(card, { ...suggestion, suggestedText: card.suggestedText })
 }
 
 /** A new in-memory conversation for one card. */
@@ -148,7 +147,7 @@ export function entryOf(ctx: AppContext, item: Item, onBack: () => void, onUseAl
   const entries = ctx.inquiry.entries
   for (let i = 0; i < entries.length; i++) {
     const held = entries[i] as InquiryEntry
-    if (held.suggestion.id === item.suggestion.id && sameConversationCard(held.session.card, item.suggestion, item.initialText)) return refreshEntry(ctx, held, item, key, onBack, onUseAlternative)
+    if (sameConversationCard(held.session.card, item.suggestion)) return refreshEntry(ctx, held, item, key, onBack, onUseAlternative)
   }
   const session = sessionOf(ctx, item)
   const entry: InquiryEntry = {

@@ -145,8 +145,9 @@ function isTemporaryModel(session: InquirySession): boolean {
 export function syncModelControls(select: HTMLSelectElement | undefined, scope: HTMLElement, session: InquirySession): void {
   if (!select) return
   if (select.disabled) select.disabled = false
-  const desired = session.selectedModel
-  if (desired !== undefined && select.value !== desired) select.value = desired
+  const first = select.options.length > 0 ? select.options[0] : undefined
+  const desired = session.selectedModel !== undefined ? session.selectedModel : first ? first.value : ''
+  if (select.value !== desired) select.value = desired
   scope.hidden = !isTemporaryModel(session)
 }
 

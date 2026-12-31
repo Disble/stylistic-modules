@@ -107,7 +107,7 @@ export function dropPastInquiries(ctx: AppContext): void {
     const entry = state.entries[index]
     if (!entry) continue
     const item = itemWhere(ctx, function (suggestion) { return suggestion.id === entry.suggestion.id })
-    if (item && sameConversationCard(entry.session.card, item.suggestion, item.initialText)) {
+    if (item && sameConversationCard(entry.session.card, item.suggestion)) {
       entry.suggestion = item.suggestion
       entry.session.setProposal(proposalText(item.suggestion))
       kept.push(entry)

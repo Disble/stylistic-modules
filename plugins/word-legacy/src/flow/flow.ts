@@ -29,7 +29,7 @@ import { splitText } from '../domain/chunker/chunker'
 import type { FlowState, Ports, Flow } from './flow.types'
 import { snapshotOf, tagOf, resolutionProposal, presentControlIds, itemOf, hasOpenTracked } from './flow.helpers'
 import { POLL_INTERVAL_MS, AUTHOR, TRACKED_MESSAGE } from './flow.constants'
-import { runUpdate } from './flow.update'
+import { runUpdate } from './flow.update.helpers'
 import type { UpdateHost } from './flow.update.types'
 
 /** Whether the pane may accept or reject this item itself. */
