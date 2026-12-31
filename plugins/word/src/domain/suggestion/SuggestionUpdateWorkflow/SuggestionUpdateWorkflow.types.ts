@@ -22,3 +22,6 @@ export interface SuggestionUpdateLedger {
   /** Recovers one interrupted update from the document state. */
   recoverUpdate(suggestionId: string): Promise<SuggestionUpdateRecoveryAction>;
 }
+
+/** Error shape the shared taskpane reads to synchronize a visible card on refusal. */
+export type SuggestionConflictError = Error & { status: "conflict"; text?: string };

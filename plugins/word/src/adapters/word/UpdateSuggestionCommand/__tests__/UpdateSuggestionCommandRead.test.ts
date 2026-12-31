@@ -96,6 +96,11 @@ describe("UpdateSuggestionCommand.readMark", () => {
     present.context.document.contentControls.getByTag = vi.fn(() => ({
       load: vi.fn(),
       items: [commentControl],
+      getFirstOrNullObject: vi.fn(() => ({
+        ...commentControl,
+        isNullObject: false,
+        load: vi.fn(),
+      })),
     }));
     const absent = makeContext({ controls: [] });
     installRuns([present.context, present.context, absent.context]);

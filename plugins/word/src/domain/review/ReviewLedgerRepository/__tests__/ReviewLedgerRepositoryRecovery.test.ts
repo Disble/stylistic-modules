@@ -27,6 +27,7 @@ function suggestion(overrides: Partial<Suggestion> = {}): Suggestion {
 /** In-memory ledger port that records every save. */
 class FakeLedgerPort implements IReviewLedgerPort {
   saved: ReviewLedgerSnapshot[] = [];
+  failNextSave = false;
   constructor(
     public stored: { status: "loaded"; snapshot: ReviewLedgerSnapshot } | { status: "absent" } = {
       status: "absent",
@@ -34,6 +35,10 @@ class FakeLedgerPort implements IReviewLedgerPort {
   ) {}
   load = vi.fn(async () => this.stored);
   async save(snapshot: ReviewLedgerSnapshot): Promise<void> {
+    if (this.failNextSave) {
+      this.failNextSave = false;
+      throw new Error("host busy");
+    }
     this.saved.push(snapshot);
     this.stored = { status: "loaded", snapshot };
   }
@@ -148,6 +153,9 @@ describe("ReviewLedgerRepository update recovery", () => {
       }
       if (_name.startsWith("conflict")) {
         expect(update.putBackPendingSuggestion).not.toHaveBeenCalled();
+        expect(update.cleanupSuggestionUpdateOperation).not.toHaveBeenCalled();
+        expect(entry?.review).toEqual({ kind: "closed", status: "proposal-conflict" });
+        expect(restored.status === "restored" && restored.recoveryConflicts).toBe(1);
         expect(console.warn).toHaveBeenCalledOnce();
       }
     }
@@ -157,11 +165,14 @@ describe("ReviewLedgerRepository update recovery", () => {
     const port = new FakeLedgerPort({ status: "loaded", snapshot: checkpointLedger() });
     const update = updatePort({ present: false, original: "unknown" });
     const repository = new ReviewLedgerRepository(port, artifacts(["s1"], []), update);
-    await repository.restore();
+    const first = await repository.restore();
+    expect(first.status === "restored" && first.recoveryConflicts).toBe(1);
     const writes = port.saved.length;
-    await repository.restore();
+    const second = await repository.restore();
+    expect(second.status === "restored" && second.recoveryConflicts).toBeUndefined();
     expect(update.readSuggestionMark).toHaveBeenCalledOnce();
-    expect(port.saved.length).toBeLessThanOrEqual(writes + 1);
+    expect(update.cleanupSuggestionUpdateOperation).not.toHaveBeenCalled();
+    expect(port.saved.length).toBe(writes);
 
     const cleanupPort = new FakeLedgerPort({ status: "loaded", snapshot: checkpointLedger() });
     const cleanupUpdate = updatePort(
@@ -192,8 +203,37 @@ describe("ReviewLedgerRepository update recovery", () => {
       ).restore();
       const entry = restored.status === "restored" ? restored.ledger.entries[0] : undefined;
       expect(entry?.suggestion.suggestedText).toBe("gato");
+      expect(entry?.review).toEqual({ kind: "closed", status: "proposal-conflict" });
       expect(entry).not.toHaveProperty("update");
+      expect(update.cleanupSuggestionUpdateOperation).not.toHaveBeenCalled();
+      expect(restored.status === "restored" && restored.recoveryConflicts).toBe(1);
     }
+  });
+
+  it("keeps a recovery conflict closed and stable when reopened", async () => {
+    const port = new FakeLedgerPort({ status: "loaded", snapshot: checkpointLedger() });
+    const update = updatePort({
+      present: true,
+      proposal: "otro",
+      originalText: "perro",
+      original: "intact",
+    });
+    const first = await new ReviewLedgerRepository(port, artifacts(["s1"], []), update).restore();
+    expect(first.status === "restored" && first.recoveryConflicts).toBe(1);
+    expect(port.stored.status).toBe("loaded");
+
+    const reopenedUpdate = updatePort({ present: false, original: "unknown" });
+    const reopened = await new ReviewLedgerRepository(
+      port,
+      artifacts([], []),
+      reopenedUpdate
+    ).restore();
+    const entry = reopened.status === "restored" ? reopened.ledger.entries[0] : undefined;
+    expect(reopened.status === "restored" && reopened.recoveryConflicts).toBeUndefined();
+    expect(entry?.review).toEqual({ kind: "closed", status: "proposal-conflict" });
+    expect(entry).not.toHaveProperty("update");
+    expect(reopenedUpdate.readSuggestionMark).not.toHaveBeenCalled();
+    expect(port.saved).toHaveLength(1);
   });
 });
 
@@ -250,6 +290,57 @@ describe("ReviewLedgerRepository update writes", () => {
     await repository.setProposal("s1", "gato");
     expect(await repository.entry("missing")).toBeUndefined();
     expect(port.saved.length).toBe(writes);
+  });
+
+  it("rejects update mutations when the stored ledger is blocked", async () => {
+    const repository = new ReviewLedgerRepository(
+      new FakeLedgerPort({ status: "unsupported", schemaVersion: 9 } as never),
+      artifacts([], [])
+    );
+
+    await expect(repository.startUpdate("s1", "gato", "nuevo", "author")).rejects.toThrow(
+      "Review ledger unavailable"
+    );
+    await expect(repository.finishUpdate("s1")).rejects.toThrow("Review ledger unavailable");
+  });
+
+  it("preserves memory and stored ledger when the checkpoint save fails", async () => {
+    const port = new FakeLedgerPort({ status: "loaded", snapshot: checkpointLedger() });
+    const repository = new ReviewLedgerRepository(port, artifacts(["s1", "s2"], []));
+    await repository.restore();
+    const before = await repository.entry("s1");
+    const writes = port.saved.length;
+    port.failNextSave = true;
+
+    await expect(repository.startUpdate("s1", "gato", "nuevo", "author")).rejects.toThrow(
+      "host busy"
+    );
+
+    expect(await repository.entry("s1")).toEqual(before);
+    expect(port.saved).toHaveLength(writes);
+    expect(port.stored.status).toBe("loaded");
+    if (port.stored.status === "loaded") {
+      expect(port.stored.snapshot.entries[0]).toEqual(before);
+    }
+  });
+
+  it("keeps the checkpoint in memory and storage when final persistence fails", async () => {
+    const port = new FakeLedgerPort({ status: "loaded", snapshot: checkpointLedger() });
+    const repository = new ReviewLedgerRepository(port, artifacts(["s1", "s2"], []));
+    await repository.restore();
+    const writes = port.saved.length;
+    port.failNextSave = true;
+
+    await expect(repository.finishUpdate("s1")).rejects.toThrow("host busy");
+
+    const entry = await repository.entry("s1");
+    expect(entry?.update).toEqual({ from: "gato", to: "nuevo" });
+    expect(entry?.suggestion.suggestedText).toBe("gato");
+    expect(port.saved).toHaveLength(writes);
+    expect(port.stored.status).toBe("loaded");
+    if (port.stored.status === "loaded") {
+      expect(port.stored.snapshot.entries[0]?.update).toEqual({ from: "gato", to: "nuevo" });
+    }
   });
 
   it("recovers one update, returns none without port/checkpoint, and leaves no-checkpoint entries unread", async () => {

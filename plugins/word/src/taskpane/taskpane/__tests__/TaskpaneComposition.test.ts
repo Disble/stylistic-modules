@@ -15,6 +15,7 @@ const SUGGESTION: Suggestion = {
 /** Doubles of the collaborators whose wiring the composition root is expected to get right. */
 const doubles = vi.hoisted(() => ({
   navigateToText: vi.fn(),
+  acceptSuggestion: vi.fn(),
   rejectSuggestion: vi.fn(),
   readSuggestionMark: vi.fn(),
   updatePendingSuggestion: vi.fn(),
@@ -64,11 +65,13 @@ vi.mock("../../../adapters/hub/HubApplyFailureDiagnosticsAdapter", () => ({
 }));
 vi.mock("../../../domain/review/ReviewLedgerRecordingResolver", () => ({
   ReviewLedgerRecordingResolver: class {
+    acceptSuggestion = doubles.acceptSuggestion;
     rejectSuggestion = doubles.rejectSuggestion;
   },
 }));
 
 import { createTaskpaneComposition } from "../taskpane.helpers";
+import { CONFLICT_UPDATE_MESSAGE } from "../../../domain/suggestion/SuggestionUpdateWorkflow/SuggestionUpdateWorkflow.constants";
 import type { Hub } from "@stylistic/hub-client";
 import { ReviewLedger } from "@stylistic/ui";
 import type { Suggestion } from "@stylistic/ui";
@@ -76,6 +79,7 @@ import type { Suggestion } from "@stylistic/ui";
 describe("createTaskpaneComposition", () => {
   beforeEach(() => {
     doubles.navigateToText.mockReset().mockResolvedValue({ status: "navigated" });
+    doubles.acceptSuggestion.mockReset().mockResolvedValue({ status: "accepted" });
     doubles.rejectSuggestion.mockReset().mockResolvedValue({ status: "rejected" });
     doubles.diagnosticsOptions = undefined;
     doubles.diagnosticsHub = undefined;
@@ -253,5 +257,99 @@ describe("createTaskpaneComposition", () => {
     await expect(
       bootstrapRuntime.cardRendererDeps.updateSuggestion!(SUGGESTION, "nuevo", "author")
     ).resolves.toEqual({ status: "failed" });
+  });
+
+  it("does not write the mark or announce success when the checkpoint save fails", async () => {
+    doubles.ledgerLoad.mockResolvedValue({
+      status: "loaded",
+      snapshot: ReviewLedger.empty()
+        .recordAnalysis({
+          analysisId: "a1",
+          isSelection: false,
+          recordedAt: "2026-12-30T10:00:00.000Z",
+          suggestions: [SUGGESTION],
+          failures: [],
+        })
+        .toSnapshot(),
+    });
+    doubles.ledgerSave.mockRejectedValueOnce(new Error("host busy"));
+    const { bootstrapRuntime, reviewLedgerRepository } = createTaskpaneComposition();
+
+    await expect(
+      bootstrapRuntime.cardRendererDeps.updateSuggestion!(SUGGESTION, "turquesa", "author")
+    ).resolves.toEqual({ status: "failed" });
+    expect(doubles.updatePendingSuggestion).not.toHaveBeenCalled();
+    const entry = await reviewLedgerRepository.entry(SUGGESTION.id);
+    expect(entry?.suggestion.suggestedText).toBe("texto sugerido");
+    expect(entry).not.toHaveProperty("update");
+  });
+
+  it("reports failure and preserves the recovery checkpoint when final persistence fails", async () => {
+    doubles.ledgerLoad.mockResolvedValue({
+      status: "loaded",
+      snapshot: ReviewLedger.empty()
+        .recordAnalysis({
+          analysisId: "a1",
+          isSelection: false,
+          recordedAt: "2026-12-30T10:00:00.000Z",
+          suggestions: [SUGGESTION],
+          failures: [],
+        })
+        .toSnapshot(),
+    });
+    let saves = 0;
+    doubles.ledgerSave.mockImplementation(async () => {
+      saves += 1;
+      if (saves === 2) throw new Error("host busy");
+    });
+    const { bootstrapRuntime, reviewLedgerRepository } = createTaskpaneComposition();
+
+    await expect(
+      bootstrapRuntime.cardRendererDeps.updateSuggestion!(SUGGESTION, "turquesa", "author")
+    ).resolves.toEqual({ status: "failed" });
+    expect(doubles.updatePendingSuggestion).toHaveBeenCalledOnce();
+    const entry = await reviewLedgerRepository.entry(SUGGESTION.id);
+    expect(entry?.suggestion.suggestedText).toBe("texto sugerido");
+    expect(entry?.update).toEqual({ from: "texto sugerido", to: "turquesa" });
+  });
+
+  it("propagates the guard conflict error shape unchanged and adopts the known document proposal", async () => {
+    const stale = { ...SUGGESTION, suggestedText: "celeste" };
+    doubles.ledgerLoad.mockResolvedValue({
+      status: "loaded",
+      snapshot: ReviewLedger.empty()
+        .recordAnalysis({
+          analysisId: "a1",
+          isSelection: false,
+          recordedAt: "2026-12-30T10:00:00.000Z",
+          suggestions: [stale],
+          failures: [],
+        })
+        .startUpdate(SUGGESTION.id, "celeste", "turquesa", "author")
+        .finishUpdate(SUGGESTION.id)
+        .toSnapshot(),
+    });
+    doubles.readSuggestionMark.mockResolvedValueOnce({
+      present: true,
+      proposal: "celeste",
+      originalText: SUGGESTION.anchor,
+      original: "intact",
+    });
+    const { bootstrapRuntime, reviewLedgerRepository } = createTaskpaneComposition();
+
+    const failure = await bootstrapRuntime.cardRendererDeps
+      .acceptSuggestion({ ...SUGGESTION, suggestedText: "turquesa" }, "comentario")
+      .catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({
+      message: CONFLICT_UPDATE_MESSAGE,
+      status: "conflict",
+      text: "celeste",
+    });
+    expect(doubles.acceptSuggestion).not.toHaveBeenCalled();
+    expect(doubles.rejectSuggestion).not.toHaveBeenCalled();
+    expect((await reviewLedgerRepository.entry(SUGGESTION.id))?.suggestion.suggestedText).toBe(
+      "celeste"
+    );
   });
 });

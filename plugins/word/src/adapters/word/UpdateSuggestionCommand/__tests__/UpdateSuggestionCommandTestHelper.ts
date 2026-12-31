@@ -105,13 +105,25 @@ export function makeContext(options: {
         tracking.mode = value;
       },
       contentControls: {
-        getByTag: vi.fn((tag: string) => ({
-          load: vi.fn(),
-          items: [
+        load: vi.fn(),
+        get items() {
+          return [...(innerControl ? [innerControl] : []), ...controls];
+        },
+        getByTag: vi.fn((tag: string) => {
+          const items = [
             ...(innerControl && tag === innerControl.tag ? [innerControl] : []),
             ...controls.filter((control) => (control as { tag: string }).tag === tag),
-          ],
-        })),
+          ];
+          return {
+            load: vi.fn(),
+            items,
+            getFirstOrNullObject: vi.fn(() =>
+              items[0]
+                ? { ...items[0], isNullObject: false, load: vi.fn() }
+                : { isNullObject: true, load: vi.fn() }
+            ),
+          };
+        }),
       },
     },
     sync: vi.fn(async () => undefined),

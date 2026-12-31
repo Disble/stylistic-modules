@@ -8,14 +8,15 @@ S1. What the author does.
 - «Usar esta alternativa» closes the inquiry and opens the card with that text in the field «Tu propuesta». Nothing is written yet. «Editar» opens the same field with the current proposal, on every pending card that has a mark. Comment-only cards and cards that could not be placed have neither.
 - While the field is open the card hides «Aceptar», «Rechazar», feedback, «Editar» and «Consultar», and shows «Guardar propuesta» (primary) and «Cancelar». A blank text disables saving and shows «Escribe un texto para poder guardarlo.»
 - «Guardar propuesta» changes the pending proposal and leaves the suggestion pending: never accepts, rejects or reports. Saving the text it already had only closes the field.
-- When the proposal is not the initial one, the card shows «Propuesta inicial: …» and «Restaurar propuesta inicial», which goes through the same operation.
+- When the proposal is not the initial one, the card shows «Propuesta inicial: …» and a button visible as «Restaurar» with accessible name «Restaurar propuesta inicial», which goes through the same operation.
 - Announcements: «Propuesta guardada. La sugerencia sigue pendiente.», «Propuesta inicial restaurada. La sugerencia sigue pendiente.», «Edición cancelada. Se conserva la propuesta anterior.»
 - The suggestion keeps its id, its place in the review and its conversation. The inquiry shows the current proposal in its reference and in «Sugerencia inicial» the initial one.
 - Under the alternatives: «Se abre en la tarjeta para que la revises. El documento no cambia hasta que aceptes.»
 
 S2. One operation, `update(id, from, to)`, equal in the three hosts. Results: `updated`, `conflict`, `failed`.
 - One at a time, in the same queue as accept and reject. Double clicks do nothing twice.
-- Before writing, the host reads the mark. If the mark, its proposal or the original text under it is not what the card says: `conflict`, zero writes, and the card takes the text the document has when that text is a known proposal (`from`, `to` or the initial one). This also covers Ctrl+Z after an update. Accept and reject apply the same reading, so the author never accepts a text the card does not show.
+- Before writing, the host reads the mark. If the mark, its proposal or the original text under it is not what the card says: `conflict`, zero writes, and the card takes the text the document has when that text is a known proposal (`from`, `to` or the initial one). This also covers Ctrl+Z after an update.
+- Accept and reject do not read the mark for untouched suggestions saved before this feature (no initial proposal and no checkpoint), preserving their old behavior with zero new reads. For a changed proposal or a checkpoint they read the mark; a missing mark, unknown proposal or mismatch with the changed proposal or checkpoint is refused before resolution and feedback with the conflict error. Only a known document proposal is adopted, and the card synchronizes so the author never accepts a text the card does not show. Compare what applying each proposal writes, never the raw anchor, preserving mismatched-anchor and partial Markdown behavior.
 - Conflict text: «El texto cambió en el documento. No se modificó nada.» Failure text: «No se pudo cambiar la propuesta. La sugerencia sigue como estaba.» The field keeps what the author wrote.
 - Neighbouring suggestions, other people's changes, comments, bold and italics are left exactly as they were. The comment of the suggestion stays.
 
@@ -64,6 +65,8 @@ S7. Panel, equal in the three plugins (tokens, buttons and motion as in `editori
 
 «Usar esta alternativa» is a normal full-width button between the option's text and «Ver diferencias», described by the option's intent. On opening the field the focus goes to it with the text selected at the end; on saving, cancelling or restoring it returns to «Editar».
 
+The visible restore button says «Restaurar» with accessible name «Restaurar propuesta inicial». The approved order of a normal card is category, original, proposal, initial proposal with «Restaurar», reason, actions (accept, reject, feedback), then the more row («Editar», «Consultar»). An editing card shows category, original, field and reason, hiding proposal, initial proposal, actions and more.
+
 ## Shared names (base block; hosts import them, never redefine them)
 
 `packages/core/src/suggestionUpdate/`
@@ -74,12 +77,14 @@ Panel host: `ResultsPanelDeps.updateSuggestion?(target, text, origin): Promise<U
 
 ## Tasks
 
-- [ ] T1 | S6, shared names | worker | Base: core, entry fields, host interface, access retry | Risk: item 3
-- [ ] T2 | S1, S2, S7 | worker | Shared card and Obsidian, end to end
-- [ ] T3 | S1-S4 | worker | Word: skill for real Word, operation, recovery, real run | Risk: item 1
-- [ ] T4 | S1-S4, S7 | worker | Word before 2024: operation, recovery, card | Risk: item 1
-- [ ] T5 | S5 | worker, Hub | Final text and origin in feedback and follow-up | Risk: item 3
+- [x] T1 | S6, shared names | worker | Base: core, entry fields, host interface, access retry | Risk: item 3 | e56f6c5
+- [x] T2 | S1, S2, S7 | worker | Shared card and Obsidian, end to end | af63225
+- [x] T3 | S1-S4 | worker | Word: skill for real Word, operation, recovery, real run | Risk: item 1 | f549533
+- [x] T4 | S1-S4, S7 | worker | Word before 2024: operation, recovery, card | Risk: item 1 | 355ac4d/55d4f3f/2a14507
+- [x] T5 | S5 | worker, Hub | Final text and origin in feedback and follow-up | Risk: item 3 | 3dc3a6f initial implementation; follow-ups pending
 - [ ] T6 | S1-S7 | verifier | Real Word, Obsidian code paths, both directions of compatibility; then one correction round, one beta, the user's QA
+
+Integration: `44d59d6` (2399 tests). Hub suite: 3519 tests.
 
 Limits agreed with the user: one git worktree per writer; complete assignments, back only with the gate's quick checks and the coverage of their files passing; one verification, one correction round, one beta. Before passing eight assignments the parent stops and says why.
 Left for later: «Detener respuesta» and the notices with «Reintentar» of mockup 11.
@@ -88,3 +93,7 @@ Left for later: «Detener respuesta» and the notices with «Reintentar» of moc
 
 L1. «Dime, qué es lo que falta de la feature completa.» «los tokens no son infinitos, te necesito a ti para organizar» «los gates no se pueden tocas» «quiero confirmar que si tu ideas es crear worktrees para paralelizar el bloque grande que falta y las correcciones pendientes, mientras sigues orquestando, verdad?» «[continue]»
 L2. Parent's choices, open to change: a missing mark on an intact original goes back to `from`, not to `to`; «Usar» only on cards with a mark; 5 seconds between attempts.
+L3. User decision: «Tres plugins y compatibilidad del Hub (recomendado)» — one correction round, one beta, then the user's QA; T6 stays open.
+L4. Verifier failures through real composition with fake ports: (1) after a ledger save rejection, editing celeste→turquesa wrote the mark and announced success while the stored ledger stayed celeste; a failed checkpoint must stop before the mark write preserving memory and stored state, and a failed final persistence must not announce success and must preserve S3 recovery. (2) after changing to turquesa, an external replace with esmeralda followed by accept delegated instead of refusing with zero resolution and feedback; missing marks and checkpoint mismatches must also refuse, while untouched beta.3 cards keep zero new reads and mismatched-anchor/partial Markdown behavior is preserved without comparing the raw anchor. (3) Ctrl+Z to celeste then accept twice updated the ledger but the visible card stayed turquesa and the second accept used unseen text; S3 recovery conflict reached only the console and a missing-mark conflict became resolved-outside. Shared UI synchronizes through the conflict error shape (`status: 'conflict'`, optional `text` only for a known proposal); Word persists interrupted conflict as non-actionable closed `proposal-conflict` with no document writes or feedback, one notice, and stable on reopen.
+L5. Actual Word evidence (Word 16.0.20625 installed, not the Word 2016 VM; synthetic temp copies, own `/x` processes, lab manifest only during the run, port 3010, cleanup verified). Current Word plugin at `44d59d6`: five S3 start/recover rows, Ctrl+Z then one refusal before accept, external edit conflict, and two neighbours in one paragraph all passed; the pre-correction rows 4/5 persisted resolved-outside and are corrected here. Legacy compiled ES5 in the same Word with tracking off: mark three suggestions (bold, comment, two in one paragraph), change, restore, change again, accept one and reject another, save, reopen and read, and missing mark with intact original put back all passed; neighbour text stayed untouched and paragraph XML matched ignoring `w:rsid*`. Saving rewrites `w:rsidR`/`w:rsidRDefault` on untouched paragraphs; paragraph `getOoxml()` returns the whole package.
+Correction commits: shared UI `08747eb`, legacy `6fa195c`, Hub `3f76d8e`.

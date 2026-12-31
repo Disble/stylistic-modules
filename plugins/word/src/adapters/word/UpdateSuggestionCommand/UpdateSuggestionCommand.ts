@@ -32,11 +32,10 @@ export class UpdateSuggestionCommand {
     const controls = context.document.contentControls.getByTag(
       `${STYLISTIC_TAG_PREFIX}comment-only:${target.id}`
     );
-    // eslint-disable-next-line office-addins/no-navigational-load -- Comment-only marks are found by their exact tag.
-    controls.load("items,items/text");
+    const control = controls.getFirstOrNullObject();
+    control.load("text");
     await context.sync();
-    const control = controls.items[0];
-    if (!control) {
+    if (control.isNullObject) {
       return { present: false, original: "unknown" };
     }
     const comment = await new SuggestionLocator(target).findColocatedStylisticComment(
@@ -67,14 +66,14 @@ export class UpdateSuggestionCommand {
         const innerControls = context.document.contentControls.getByTag(
           `${STYLISTIC_TAG_PREFIX}track-change:${target.id}`
         );
-        // eslint-disable-next-line office-addins/no-navigational-load -- The mark's proposal is the text inside its inserted-side control.
-        innerControls.load("items,items/text");
+        const inner = innerControls.getFirstOrNullObject();
+        inner.load("text");
         const comment = await locator.findColocatedStylisticComment(context, wrapper);
         await context.sync();
         const originalText = this.stripParagraphMark(original.value);
         return {
           present: true,
-          proposal: this.proposalFromMark(target, innerControls.items[0]?.text),
+          proposal: this.proposalFromMark(target, inner.isNullObject ? undefined : inner.text),
           originalText,
           original: "intact",
           hasComment: comment !== null,
@@ -204,11 +203,10 @@ export class UpdateSuggestionCommand {
   /** Removes the update operation control with Track Changes temporarily off. */
   async cleanupOperation(target: Suggestion): Promise<void> {
     await Word.run(async (context) => {
-      const controls = context.document.contentControls.getByTag(this.operationTag(target));
-      // eslint-disable-next-line office-addins/no-navigational-load -- Exact-tag lookup needs the matched controls before deleting them.
-      controls.load("items");
+      const controls = context.document.contentControls;
+      controls.load("items/tag");
       await context.sync();
-      const items = controls.items;
+      const items = controls.items.filter((control) => control.tag === this.operationTag(target));
       if (items.length === 0) {
         return;
       }
@@ -293,11 +291,10 @@ export class UpdateSuggestionCommand {
     context: Word.RequestContext,
     target: Suggestion
   ): Promise<Word.ContentControl | null> {
-    const controls = context.document.contentControls.getByTag(this.operationTag(target));
-    // eslint-disable-next-line office-addins/no-navigational-load -- Exact-tag lookup needs the matched controls before reading the operation range.
-    controls.load("items,items/text,items/title");
+    const controls = context.document.contentControls;
+    controls.load("items/tag,items/text,items/title");
     await context.sync();
-    const items = controls.items;
+    const items = controls.items.filter((control) => control.tag === this.operationTag(target));
     return items.length === 1 ? (items[0] as Word.ContentControl) : null;
   }
 

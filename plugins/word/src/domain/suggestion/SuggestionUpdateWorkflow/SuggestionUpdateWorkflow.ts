@@ -2,7 +2,7 @@ import type { ProposalOrigin, UpdateOutcome } from "@stylistic/core";
 import type { Suggestion } from "@stylistic/ui";
 import type { ISuggestionUpdatePort, SuggestionMarkReading } from "../../ports";
 import { documentProposal, proposalOutputText, proposalText } from "../SuggestionProposal";
-import { CONFLICT_UPDATE_MESSAGE } from "./SuggestionUpdateWorkflow.constants";
+import { conflictError } from "./SuggestionUpdateWorkflow.helpers";
 import type { SuggestionUpdateLedger } from "./SuggestionUpdateWorkflow.types";
 
 /**
@@ -39,50 +39,93 @@ export class SuggestionUpdateWorkflow {
     }
     const effectiveOrigin: ProposalOrigin =
       entry.origin === "alternative" ? "alternative" : (origin ?? "author");
-    await this.ledger.startUpdate(target.id, from, text, effectiveOrigin);
+    try {
+      await this.ledger.startUpdate(target.id, from, text, effectiveOrigin);
+    } catch {
+      return { status: "failed" };
+    }
     try {
       await this.updatePort.updatePendingSuggestion(
         target,
         text,
         reading.originalText ?? target.anchor
       );
-      await this.ledger.finishUpdate(target.id);
-      return { status: "updated" };
     } catch {
       const action = await this.ledger.recoverUpdate(target.id).catch(() => "conflict" as const);
       return { status: action === "finish" ? "updated" : "failed" };
     }
+    try {
+      await this.ledger.finishUpdate(target.id);
+    } catch {
+      return { status: "failed" };
+    }
+    return { status: "updated" };
   }
 
-  /** Refuses accept/reject only when an updated card went back to another known proposal. */
+  /** Refuses accept/reject when a changed proposal or checkpoint differs from a present mark. */
   async assertResolutionMatches(suggestion: Suggestion): Promise<void> {
     const entry = await this.ledger.entry(suggestion.id);
-    if (!entry?.initialText) {
+    if (!entry?.initialText && !entry?.update) {
       return;
     }
     const reading = await this.updatePort.readSuggestionMark(suggestion);
-    if (!reading.present) {
-      return;
-    }
-    const found = documentProposal(reading, suggestion);
-    if (found === undefined) {
-      return;
-    }
-    const current = proposalText(suggestion);
     const original = reading.originalText ?? "";
-    if (found === proposalOutputText(suggestion, current, original)) {
+    const current = proposalText(suggestion);
+    const currentOutput = proposalOutputText(suggestion, current, original);
+    const found = documentProposal(reading, suggestion);
+    if (
+      reading.present &&
+      found === currentOutput &&
+      this.checkpointMatches(entry, suggestion, currentOutput, original)
+    ) {
       return;
+    }
+    const matched = this.knownDocumentProposal(
+      entry,
+      suggestion,
+      reading,
+      found,
+      current,
+      original
+    );
+    if (matched !== undefined) {
+      await this.ledger.setProposal(suggestion.id, matched);
+      throw conflictError(matched);
+    }
+    throw conflictError();
+  }
+
+  /** Whether a checkpoint still matches the card and document proposal outputs. */
+  private checkpointMatches(
+    entry: { update?: { from: string; to: string } },
+    suggestion: Suggestion,
+    currentOutput: string,
+    original: string
+  ): boolean {
+    if (!entry.update) {
+      return true;
+    }
+    return [entry.update.from, entry.update.to]
+      .map((value) => proposalOutputText(suggestion, value, original))
+      .includes(currentOutput);
+  }
+
+  /** Finds the raw known proposal whose applied output is the document's proposal. */
+  private knownDocumentProposal(
+    entry: { initialText?: string; update?: { from: string; to: string } },
+    suggestion: Suggestion,
+    reading: SuggestionMarkReading,
+    found: string | undefined,
+    current: string,
+    original: string
+  ): string | undefined {
+    if (!reading.present || found === undefined) {
+      return undefined;
     }
     const known = [entry.initialText, entry.update?.from, entry.update?.to].filter(
       (value): value is string => value !== undefined && value !== current
     );
-    const matched = known.find(
-      (value) => proposalOutputText(suggestion, value, original) === found
-    );
-    if (matched !== undefined) {
-      await this.ledger.setProposal(suggestion.id, matched);
-      throw new Error(CONFLICT_UPDATE_MESSAGE);
-    }
+    return known.find((value) => proposalOutputText(suggestion, value, original) === found);
   }
 
   /** Returns the conflict outcome and adopts a known document proposal on the card. */
