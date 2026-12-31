@@ -1,7 +1,11 @@
 import type { AskInquiry, InquiryReply } from "@stylistic/core";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getByTestId, type AnyElement } from "../../../__tests__/ElementTreeTestHelper";
+import {
+  findElements,
+  getByTestId,
+  type AnyElement,
+} from "../../../__tests__/ElementTreeTestHelper";
 import { renderHook } from "../../../__tests__/HookRuntimeTestHelper";
 
 vi.mock("@fluentui/react-components", () => ({
@@ -240,5 +244,56 @@ describe("InquiryPanel focus after a waiting step disappears", () => {
 
     expect(summary.focus).not.toHaveBeenCalled();
     expect(again.field.focus).not.toHaveBeenCalled();
+  });
+
+  it("follows long partial text only while at the end and scrolls to the end on stop", async () => {
+    const late = deferred<InquiryReply>();
+    let partial = "x".repeat(40);
+    const progress = vi.fn().mockImplementation(async () => ({
+      steps: [{ kind: "write_answer" as const, state: "running" as const, durationMs: 300 }],
+      partial,
+    }));
+    await open(vi.fn<AskInquiry>().mockReturnValue(late.promise), undefined, undefined, {
+      inquiryAvailability: () => Promise.resolve({ available: true, progress: true }),
+      inquiryProgress: progress,
+    });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "Date"] });
+    vi.setSystemTime(100_000);
+    editResultsPanelInquiry("¿Por qué?");
+    void sendResultsPanelInquiry();
+    const panel = mountPanel();
+    mounted = panel;
+    const [bodyElement] = findElements(panel.current, (element) => element.props.role === "log");
+    const body = { scrollTop: 100, scrollHeight: 200, clientHeight: 100, isConnected: true };
+    (bodyElement as unknown as { ref: (element: unknown) => void }).ref(body);
+    bodyElement.props.onScroll?.();
+    body.scrollHeight = 800;
+    await vi.advanceTimersByTimeAsync(600);
+    expect(body.scrollTop).toBe(800);
+    partial = "x".repeat(120);
+    body.scrollHeight = 1400;
+    await vi.advanceTimersByTimeAsync(500);
+    expect(body.scrollTop).toBe(1400);
+    body.scrollTop = 300;
+    bodyElement.props.onScroll?.();
+    partial = "x".repeat(180);
+    body.scrollHeight = 2000;
+    await vi.advanceTimersByTimeAsync(500);
+    expect(body.scrollTop).toBe(300);
+    const question = getByTestId(panel.current, "inquiry-question");
+    const field = { focus: vi.fn() };
+    (question as unknown as { ref?: (element: unknown) => void }).ref?.(field);
+    vi.stubGlobal("document", {
+      activeElement: field,
+      body: {},
+      documentElement: {},
+      visibilityState: "visible",
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    body.scrollHeight = 2600;
+    getByTestId(panel.current, "inquiry-stop").props.onClick();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(body.scrollTop).toBe(2600);
   });
 });

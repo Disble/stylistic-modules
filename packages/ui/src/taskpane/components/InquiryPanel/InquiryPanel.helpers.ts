@@ -178,15 +178,16 @@ export function settleWaitFocus(
     state.restoreSummary = false;
     return;
   }
+  if (lastHistory?.kind === "attempt" && state.bodyElement) {
+    state.bodyElement.scrollTop = state.bodyElement.scrollHeight;
+    state.atEnd = true;
+  }
   const doc = typeof document !== "undefined" ? document : undefined;
   if (focusMovedElsewhere(doc)) {
     state.pendingFocused = false;
     state.restoreSummary = false;
     state.restoreRetry = false;
     return;
-  }
-  if (lastHistory?.kind === "attempt" && state.bodyElement) {
-    state.bodyElement.scrollTop = state.bodyElement.scrollHeight;
   }
   const action = waitFocusAction(lastHistory, state.pendingFocused, focusLost(doc));
   state.pendingFocused = false;

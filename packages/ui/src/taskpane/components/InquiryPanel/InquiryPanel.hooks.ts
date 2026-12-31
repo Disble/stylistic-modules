@@ -45,6 +45,7 @@ export function useInquiryPanel(): InquiryPanelViewModel {
     element: null,
   }));
   const [focusState] = React.useState<InquiryFocusState>(() => ({
+    atEnd: true,
     bodyElement: null,
     modelSelect: null,
     pendingFocused: false,
@@ -103,10 +104,8 @@ export function useInquiryPanel(): InquiryPanelViewModel {
   React.useEffect(() => {
     if (!isPending || !pendingPartial) return;
     const body = focusState.bodyElement;
-    if (!body) return;
-    if (body.scrollHeight - body.scrollTop - body.clientHeight < 40) {
-      body.scrollTop = body.scrollHeight;
-    }
+    if (!body || !focusState.atEnd) return;
+    body.scrollTop = body.scrollHeight;
   }, [isPending, pendingPartial, focusState]);
 
   React.useEffect(() => {
@@ -180,6 +179,7 @@ export function useInquiryPanel(): InquiryPanelViewModel {
   const onBodyRef = React.useCallback(
     (element: HTMLDivElement | null) => {
       focusState.bodyElement = element;
+      if (element) focusState.atEnd = true;
     },
     [focusState]
   );
@@ -278,6 +278,11 @@ export function useInquiryPanel(): InquiryPanelViewModel {
     },
     onBack: closeResultsPanelInquiry,
     onBodyRef,
+    onBodyScroll: () => {
+      const body = focusState.bodyElement;
+      if (!body) return;
+      focusState.atEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 40;
+    },
     onChangeModel: () => {
       const select = focusState.modelSelect;
       if (!select) return;

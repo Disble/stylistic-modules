@@ -107,6 +107,8 @@ export type InquiryPanelViewModel = Readonly<{
   onToggleDetail: (owner: InquiryPanelStepOwner, index: number) => void;
   onToggleReference: () => void;
   onToggleSources: (turnId: number) => void;
+  /** Remembers whether the conversation was at the end before new text arrives. */
+  onBodyScroll: () => void;
   /** Remembers that the focus is on a step of the waiting question. */
   onPendingFocus: () => void;
   /** Keeps the summary button of the latest turn as a focus target. */
@@ -115,6 +117,7 @@ export type InquiryPanelViewModel = Readonly<{
 
 /** The mutable focus bookkeeping shared by the panel's refs and its waiting effect. */
 export type InquiryFocusState = {
+  atEnd: boolean;
   bodyElement: HTMLDivElement | null;
   modelSelect: HTMLSelectElement | null;
   pendingFocused: boolean;
