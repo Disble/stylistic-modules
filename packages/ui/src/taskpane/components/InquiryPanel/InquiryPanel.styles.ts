@@ -9,7 +9,7 @@ const FOCUS_VISIBLE = {
 } as const;
 
 /** Shared base style for the panel's native buttons. */
-const BUTTON_BASE = {
+export const buttonBaseStyle = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
@@ -64,7 +64,7 @@ export const useInquiryPanelStyles = makeStyles({
     borderBottomColor: tokens.colorNeutralStroke2,
   },
   back: {
-    ...BUTTON_BASE,
+    ...buttonBaseStyle,
     width: "32px",
     flex: "none",
     paddingTop: "5px",
@@ -146,6 +146,15 @@ export const useInquiryPanelStyles = makeStyles({
     color: tokens.colorNeutralForeground1,
     scrollMarginTop: "8px",
   },
+  partial: {
+    display: "grid",
+    gap: "4px",
+    width: "100%",
+    boxSizing: "border-box",
+    color: tokens.colorNeutralForeground2,
+    whiteSpace: "pre-wrap",
+    margin: 0,
+  },
   permission: {
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr)",
@@ -163,7 +172,7 @@ export const useInquiryPanelStyles = makeStyles({
     gap: "4px",
   },
   permissionAction: {
-    ...BUTTON_BASE,
+    ...buttonBaseStyle,
     paddingTop: "5px",
     paddingRight: "12px",
     paddingBottom: "5px",

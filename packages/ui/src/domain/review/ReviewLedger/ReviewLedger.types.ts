@@ -59,6 +59,8 @@ export interface LedgerEntry {
   origin?: ProposalOrigin;
   /** The checkpoint of an update in progress, removed when the document matches it. */
   update?: UpdateCheckpoint;
+  /** Whether a question about this suggestion was answered; only data for metrics. */
+  consulted?: true;
 }
 
 /** Plain, serializable form of the ledger, as stored in the document. */

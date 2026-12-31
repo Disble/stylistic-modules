@@ -7,12 +7,16 @@ import type { SendFeedback } from './feedback.types'
  * Feedback must never reach the author: a missing hub does nothing and a refusal is only reported to `log`.
  */
 export function createFeedback(hubOf: () => Hub | undefined, log: (message: string) => void): SendFeedback {
-  return (suggestionId, action, comment, proposal) => {
+  return (suggestionId, action, comment, proposal, consulted) => {
     const hub = hubOf()
     if (!hub) return
     const sent = proposal
-      ? hub.feedback(suggestionId, action, comment, proposal)
-      : hub.feedback(suggestionId, action, comment)
+      ? consulted
+        ? hub.feedback(suggestionId, action, comment, proposal, consulted)
+        : hub.feedback(suggestionId, action, comment, proposal)
+      : consulted
+        ? hub.feedback(suggestionId, action, comment, undefined, consulted)
+        : hub.feedback(suggestionId, action, comment)
     sent.catch((error) => log(`[Stylistic] Feedback not sent: ${detailOf(error)}`))
   }
 }

@@ -103,6 +103,15 @@ export const useInquiryActivityStyles = makeStyles({
     height: "12px",
     color: tokens.colorPaletteGreenForeground1,
   },
+  dismiss: {
+    width: "12px",
+    height: "12px",
+    color: tokens.colorNeutralForeground3,
+  },
+  plainSummary: {
+    minHeight: "24px",
+    color: tokens.colorNeutralForeground3,
+  },
   chevron: {
     width: "12px",
     height: "12px",

@@ -13,7 +13,6 @@ import {
   openResultsPanelInquiry,
   rejectResultsPanelSuggestion,
   resetResultsPanelState,
-  getTaskpaneShellState,
   resetTaskpaneShellState,
   restoreResultsPanelSuggestion,
   saveResultsPanelSuggestion,
@@ -129,7 +128,11 @@ describe('the pane over the real session', () => {
     const suggestions = [change('a', 'Ellas llego tarde.', 'llego', 'llegaron'), change('b', 'Marta nadie dijo nada.', 'Marta nadie', '')]
     const answering = () => {
       const inquire = vi.fn<Hub['inquire']>(async () => ({ threadId: 't', answer: 'Sí.' }))
-      return { canInquire: async () => true, inquire }
+      return {
+        canInquire: async () => true,
+        inquiryAvailability: async () => ({ available: true, progress: false, proposalText: true }),
+        inquire
+      }
     }
 
     /** Analyses the note and waits until the hub said that it takes questions. */
@@ -140,7 +143,7 @@ describe('the pane over the real session', () => {
       return shown
     }
 
-    it('sends the note card with its empty proposal, and changes neither the note nor the review', async () => {
+    it('sends the note card with its empty proposal and changes only the consulted mark in the review', async () => {
       const hub = answering()
       const { saved, text, ports } = await analysed(hub)
       const before = structuredClone(saved.review)
@@ -154,7 +157,8 @@ describe('the pane over the real session', () => {
         surrounding: { before: 'Ellas llego tarde. ', after: ' dijo nada. Algo que no esta.\n' }
       })
       expect(text()).toBe(TEXT)
-      expect(saved.review).toEqual(before)
+      expect(saved.review?.cards[0]).toEqual(before?.cards[0])
+      expect(saved.review?.cards.find((card) => card.id === 'b')?.consulted).toBe(true)
       expect(ports.feedback).not.toHaveBeenCalled()
     })
 
@@ -190,8 +194,11 @@ describe('the pane over the real session', () => {
           answer: 'Con la web [1].',
           sources: [{ number: 1, title: 'Página sintética', url: 'http://example.org/2', kind: 'web' }]
         })
-      const { saved, text } = await analysed({ canInquire: async () => true, inquire })
-      const before = structuredClone(saved.review)
+      const { saved, text } = await analysed({
+      canInquire: async () => true,
+      inquiryAvailability: async () => ({ available: true, progress: false, proposalText: true }),
+      inquire
+    })
       openResultsPanelInquiry('a')
       editResultsPanelInquiry('¿Por qué?')
       await sendResultsPanelInquiry()
@@ -207,7 +214,43 @@ describe('the pane over the real session', () => {
         turns: [{ webSuggested: true }, { answer: 'Con la web [1].', webAllowed: true }]
       })
       expect(text()).toBe(TEXT)
-      expect(saved.review).toEqual(before)
+      expect(saved.review?.cards.find((card) => card.id === 'a')?.consulted).toBe(true)
+    })
+
+    it('sends what the card holds on the first question and the follow-up, through edits and restoring', async () => {
+      const inquire = vi.fn<Hub['inquire']>()
+        .mockResolvedValueOnce({ threadId: 't', answer: 'Sí.' })
+        .mockResolvedValueOnce({ threadId: 't', answer: 'También.' })
+      const hub = {
+        canInquire: async () => true,
+        inquiryAvailability: async () => ({ available: true, progress: false, proposalText: true }),
+        inquire
+      }
+      const { session, saved, text } = pane([change('a', 'Ellas llego tarde.', 'llego', 'llegaron')], hub)
+      await session.analyse()
+      await vi.waitFor(() => expect(getResultsPanelState().canInquire).toBe(true))
+
+      editResultsPanelSuggestion('a')
+      setResultsPanelSuggestionDraft('a', 'turquesa')
+      await saveResultsPanelSuggestion('a')
+      openResultsPanelInquiry('a')
+      editResultsPanelInquiry('¿Por qué?')
+      await sendResultsPanelInquiry()
+      expect(inquire.mock.calls[0]?.[0]).toMatchObject({
+        question: '¿Por qué?',
+        card: { suggestedText: 'turquesa' }
+      })
+
+      await restoreResultsPanelSuggestion('a')
+      expect(saved.review?.cards[0]).toMatchObject({ proposed: 'llegaron' })
+      editResultsPanelInquiry('¿Y ahora?')
+      await sendResultsPanelInquiry()
+      expect(inquire.mock.calls[1]?.[0]).toMatchObject({
+        threadId: 't',
+        question: '¿Y ahora?',
+        currentText: 'llegaron'
+      })
+      expect(text()).toBe(TEXT)
     })
 
     it('stays open when an edit of the note takes another card out, and forgets it on another note', async () => {
@@ -355,42 +398,6 @@ describe('the pane updates the pending proposal through the real Obsidian entry'
     await restoreResultsPanelSuggestion('a')
     await vi.waitFor(() => expect(getResultsPanelState().cards[0]?.suggestion.suggestedText).toBe('llegaron'))
     expect(availability).toHaveBeenCalledTimes(1)
-  })
-
-  it('shows the S2 conflict and keeps the pending review when accepting or rejecting after an external edit', async () => {
-    for (const action of ['accept', 'reject'] as const) {
-      const { session, saved, type, text, feedback, marks } = pane([change('a', 'Ellas llego tarde.', 'llego', 'llegaron')])
-      await session.analyse()
-      await vi.waitFor(() => expect(getResultsPanelState().canUpdate).toBe(true))
-      editResultsPanelSuggestion('a')
-      setResultsPanelSuggestionDraft('a', 'llegaron ya')
-      await saveResultsPanelSuggestion('a')
-      const reviewBefore = structuredClone(saved.review)
-      type('Ellas llegó tarde. Marta nadie dijo nada. Algo que no esta.\n')
-      const marksBefore = structuredClone(marks)
-      feedback.mockClear()
-
-      if (action === 'accept') await acceptResultsPanelSuggestion('a')
-      else await rejectResultsPanelSuggestion('a')
-
-      expect(getTaskpaneShellState().status.message).toBe('El texto cambió en el documento. No se modificó nada.')
-      expect(saved.review).toEqual(reviewBefore)
-      expect(session.state().review).toEqual(reviewBefore)
-      expect(marks).toEqual(marksBefore)
-      expect(feedback).not.toHaveBeenCalled()
-      expect(text()).toBe('Ellas llegó tarde. Marta nadie dijo nada. Algo que no esta.\n')
-      const card = getResultsPanelState().cards.find((entry) => entry.suggestion.id === 'a')
-      expect(card).toMatchObject({
-        cardGroup: 'active',
-        state: 'pending',
-        hideActions: false,
-        isResolving: false,
-        initialText: 'llegaron',
-        updateProblem: 'conflict',
-        suggestion: { suggestedText: 'llegaron ya' },
-      })
-      expect(card).not.toHaveProperty('updateAnnouncement')
-    }
   })
 
   it('keeps beta.3 untouched accept and reject semantics without reading the mark on reject', async () => {

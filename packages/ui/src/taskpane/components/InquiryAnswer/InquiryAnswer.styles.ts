@@ -98,4 +98,19 @@ export const useInquiryAnswerStyles = makeStyles({
     backgroundColor: tokens.colorBrandBackground,
     color: tokens.colorNeutralForegroundOnBrand,
   },
+  declinedLine: {
+    display: "grid",
+    gridTemplateColumns: "12px minmax(0, auto)",
+    alignItems: "center",
+    gap: "6px",
+    minHeight: "24px",
+    color: tokens.colorNeutralForeground3,
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+  },
+  declinedIcon: {
+    width: "12px",
+    height: "12px",
+    color: tokens.colorNeutralForeground3,
+  },
 });

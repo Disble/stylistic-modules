@@ -15,7 +15,7 @@ import {
   setResultsPanelSuggestionDraft,
   useResultsPanelAlternative,
 } from "../ResultsPanelStore";
-import { getTaskpaneShellState, resetTaskpaneShellState } from "../TaskpaneShellStore";
+import { resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { flushPromises } from "./HookRuntimeTestHelper";
 import { makeSuggestion } from "./TaskpaneTestHelper";
 
@@ -223,39 +223,6 @@ describe("changing the pending proposal from the panel", () => {
     });
   });
 
-  it("takes on a conflict only a known proposal, keeps the written field and forgets a restored initial one", async () => {
-    const update = vi
-      .fn()
-      .mockResolvedValueOnce({ status: "conflict", text: "turquesa" })
-      .mockResolvedValueOnce({ status: "conflict", text: "desconocido" })
-      .mockResolvedValueOnce({ status: "conflict", text: "celeste" });
-    restoreResultsPanel([entry("a")], makeDeps({ updateSuggestion: update }));
-    editResultsPanelSuggestion("a");
-    setResultsPanelSuggestionDraft("a", "turquesa");
-    await saveResultsPanelSuggestion("a");
-    expect(cardOf("a")).toMatchObject({
-      editOpen: true,
-      editText: "turquesa",
-      updateProblem: "conflict",
-      initialText: "celeste",
-      suggestion: { suggestedText: "turquesa" },
-    });
-    setResultsPanelSuggestionDraft("a", "final");
-    await saveResultsPanelSuggestion("a");
-    expect(cardOf("a")).toMatchObject({
-      editText: "final",
-      suggestion: { suggestedText: "turquesa" },
-    });
-    setResultsPanelSuggestionDraft("a", "otra");
-    await saveResultsPanelSuggestion("a");
-    expect(cardOf("a")).toMatchObject({
-      editText: "otra",
-      suggestion: { suggestedText: "celeste" },
-      updateProblem: "conflict",
-    });
-    expect(cardOf("a")).not.toHaveProperty("initialText");
-  });
-
   it("keeps saved origin alternative when editing later and clears it when back to the initial text", async () => {
     const calls: unknown[][] = [];
     const update = vi.fn(async (_target, text: string, origin: ProposalOrigin) => {
@@ -294,102 +261,5 @@ describe("changing the pending proposal from the panel", () => {
       ["otra mas", "alternative"],
       ["celeste", "author"],
     ]);
-  });
-});
-
-describe("resolution conflicts from the host guard", () => {
-  beforeEach(() => {
-    resetResultsPanelState();
-    resetTaskpaneShellState();
-  });
-
-  afterEach(async () => {
-    await flushPromises();
-    resetResultsPanelState();
-    resetTaskpaneShellState();
-  });
-
-  it("keeps the card pending and adopts a known restore-to-initial proposal, syncing the inquiry before the next accept", async () => {
-    const accepted: string[] = [];
-    const acceptSuggestion = vi
-      .fn()
-      .mockRejectedValueOnce(
-        Object.assign(new Error("El texto cambió en el documento. No se modificó nada."), {
-          status: "conflict",
-          text: "celeste",
-        })
-      )
-      .mockImplementationOnce(async (target) => {
-        accepted.push(target.suggestedText);
-        return makeDeps().acceptSuggestion(target, undefined);
-      });
-    const deps = makeDeps({
-      acceptSuggestion,
-      inquiries: { canInquire: vi.fn().mockResolvedValue(true), inquire: vi.fn() },
-    });
-    restoreResultsPanel(
-      [
-        entry(
-          "a",
-          { suggestedText: "turquesa" },
-          { initialText: "celeste", origin: "alternative" }
-        ),
-      ],
-      deps,
-      { review: "doc-1" }
-    );
-    await flushPromises();
-    openResultsPanelInquiry("a");
-
-    await acceptResultsPanelSuggestion("a");
-
-    expect(cardOf("a")).toMatchObject({
-      cardGroup: "active",
-      hideActions: false,
-      isResolving: false,
-      state: "pending",
-      updateProblem: "conflict",
-      suggestion: { suggestedText: "celeste" },
-    });
-    expect(cardOf("a")).not.toHaveProperty("initialText");
-    expect(cardOf("a")).not.toHaveProperty("origin");
-    expect(getResultsPanelState().inquiry?.card.suggestedText).toBe("celeste");
-    expect(getResultsPanelState().inquiry?.initialCard.suggestedText).toBe("turquesa");
-    expect(getTaskpaneShellState().status.message).toBe(
-      "El texto cambió en el documento. No se modificó nada."
-    );
-
-    await acceptResultsPanelSuggestion("a");
-    expect(accepted).toEqual(["celeste"]);
-    expect(cardOf("a").state).toBe("accepted");
-  });
-
-  it("never adopts an unknown conflict text and preserves ordinary failures", async () => {
-    const deps = makeDeps({
-      acceptSuggestion: vi
-        .fn()
-        .mockRejectedValueOnce(
-          Object.assign(new Error("conflict"), { status: "conflict", text: "desconocido" })
-        )
-        .mockRejectedValueOnce(new Error("Word falló")),
-    });
-    restoreResultsPanel(
-      [entry("a", { suggestedText: "turquesa" }, { initialText: "celeste", origin: "author" })],
-      deps
-    );
-    await acceptResultsPanelSuggestion("a");
-    expect(cardOf("a")).toMatchObject({
-      state: "pending",
-      updateProblem: "conflict",
-      initialText: "celeste",
-      suggestion: { suggestedText: "turquesa" },
-    });
-
-    await acceptResultsPanelSuggestion("a");
-    expect(cardOf("a")).toMatchObject({
-      state: "error",
-      resolutionNote: "(no se pudo resolver; reintentá)",
-    });
-    expect(getTaskpaneShellState().status.message).toBe("Word falló");
   });
 });

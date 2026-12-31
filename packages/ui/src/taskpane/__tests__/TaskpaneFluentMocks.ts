@@ -211,5 +211,8 @@ vi.mock("@fluentui/react-icons", () => ({
   ChatRegular: () => null,
   EditRegular: () => null,
   ArrowUndoRegular: () => null,
+  ArrowClockwiseRegular: () => null,
+  StopFilled: () => null,
+  WarningRegular: () => null,
   HistoryDismissRegular: () => null,
 }));

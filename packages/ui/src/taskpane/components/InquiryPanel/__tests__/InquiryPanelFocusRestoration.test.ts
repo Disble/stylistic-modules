@@ -31,6 +31,7 @@ import {
   sendResultsPanelInquiry,
 } from "../../../ResultsPanelStore";
 import { InquiryActivity } from "../../InquiryActivity";
+import { InquiryAttempt } from "../../InquiryAttempt";
 import { InquiryAnswer } from "../../InquiryAnswer";
 import { InquiryComposer } from "../../InquiryComposer";
 import { InquirySources } from "../../InquirySources";
@@ -48,6 +49,9 @@ function expand(value: unknown): unknown {
   }
   if (value.type === InquiryTurn) {
     return expand(InquiryTurn(value.props as React.ComponentProps<typeof InquiryTurn>));
+  }
+  if (value.type === InquiryAttempt) {
+    return expand(InquiryAttempt(value.props as React.ComponentProps<typeof InquiryAttempt>));
   }
   if (value.type === InquiryAnswer) {
     return expand(InquiryAnswer(value.props as React.ComponentProps<typeof InquiryAnswer>));
@@ -130,7 +134,7 @@ describe("InquiryPanel focus after a waiting step disappears", () => {
     vi.unstubAllGlobals();
   });
 
-  it("sends focus to the question when the question fails while a waiting step had it", async () => {
+  it("sends focus to the retry button when the question fails while a waiting step had it", async () => {
     const late = deferred<InquiryReply>();
     const { guard, field } = await openWaiting(late);
     const waiting = guard.current;
@@ -138,9 +142,16 @@ describe("InquiryPanel focus after a waiting step disappears", () => {
 
     late.reject(new Error("offline"));
     await vi.advanceTimersByTimeAsync(0);
-    rerenderSame(guard, waiting);
+    const failed = rerenderSame(guard, waiting);
+    const retry = { focus: vi.fn() };
+    (
+      getByTestId(failed, "inquiry-retry") as unknown as {
+        ref?: (element: unknown) => void;
+      }
+    ).ref?.(retry);
 
-    expect(field.focus).toHaveBeenCalledTimes(1);
+    expect(retry.focus).toHaveBeenCalledTimes(1);
+    expect(field.focus).not.toHaveBeenCalled();
   });
 
   it("sends focus to the activity summary when the answer arrives while a waiting step had it", async () => {

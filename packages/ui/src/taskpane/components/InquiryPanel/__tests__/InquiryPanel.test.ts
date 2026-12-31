@@ -1,5 +1,4 @@
 import type { AskInquiry, InquiryReply } from "@stylistic/core";
-import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   findByTestId,
@@ -35,6 +34,7 @@ import {
   openResultsPanelInquiry,
   refreshResultsPanelInquiries,
   resetResultsPanelState,
+  setResultsPanelInquiryModel,
 } from "../../../ResultsPanelStore";
 import {
   ask,
@@ -210,8 +210,12 @@ describe("InquiryPanel", () => {
     expect(textOf(waiting)).not.toContain("Esperando la respuesta…");
     expect(textOf(waiting)).not.toContain("Actividad (");
     expect(getByTestId(render().current, "inquiry-question").props).toMatchObject({
-      readOnly: true,
       value: "",
+    });
+    expect(getByTestId(render().current, "inquiry-stop").props).toMatchObject({
+      "aria-label": "Detener respuesta",
+      title: "Detener respuesta",
+      type: "button",
     });
     expect(referenceOf(panel.current).props.isOpen).toBe(false);
     referenceOf(render().current).props.onToggle();
@@ -280,24 +284,23 @@ describe("InquiryPanel", () => {
     await vi.advanceTimersByTimeAsync(0);
   });
 
-  it("says the question failed and leaves the exact text ready to send again", async () => {
+  it("shows the connection notice with help and a retry without any error line", async () => {
     await open(() => Promise.reject(new Error("offline")));
     await ask(" ¿Por qué? ");
     const tree = render().current;
 
-    expect(getByTestId(tree, "inquiry-error").props).toMatchObject({
-      children: "No se pudo obtener la respuesta. Puedes volver a intentarlo.",
-      role: "alert",
-    });
-    expect(getByTestId(tree, "inquiry-question").props).toMatchObject({
-      readOnly: false,
-      value: " ¿Por qué? ",
-    });
-    expect(getByTestId(tree, "inquiry-send").props.disabled).toBe(false);
-    expect(findByTestId(tree, "inquiry-answer")).toHaveLength(0);
+    expect(findByTestId(tree, "inquiry-error")).toHaveLength(0);
+    const notice = getByTestId(tree, "inquiry-notice");
+    expect(notice.props["data-kind"]).toBe("connection");
+    expect(textOf(notice)).toContain("Se cortó la conexión");
+    expect(textOf(notice)).toContain("Comprueba la red y que el Hub siga abierto.");
+    expect(textOf(getByTestId(tree, "inquiry-retry"))).toContain("Reintentar");
+    expect(getByTestId(tree, "inquiry-question").props.value).toBe("");
+    expect(getByTestId(tree, "inquiry-send").props.disabled).toBe(true);
+    expect(findByTestId(tree, "inquiry-attempt")).toHaveLength(1);
   });
 
-  it("offers the announced models, changes the choice and leaves nothing under the compose row", async () => {
+  it("offers the announced models in their two groups, shows the temporary scope and returns to Workflow", async () => {
     await open(vi.fn<AskInquiry>(), undefined, undefined, {
       inquiryAvailability: () =>
         Promise.resolve({
@@ -315,8 +318,13 @@ describe("InquiryPanel", () => {
 
     expect(select.type).toBe("select");
     expect(select.props.value).toBe("b/two");
+    expect(
+      findElements(select, (element) => element.type === "optgroup").map(
+        (group) => group.props.label
+      )
+    ).toEqual(["Predeterminado del Workflow", "Solo en esta consulta"]);
     expect(findElements(select, (element) => element.type === "option").map(textOf)).toEqual([
-      "Dos (habitual)",
+      "Dos (Workflow)",
       "Uno",
     ]);
 
@@ -324,15 +332,115 @@ describe("InquiryPanel", () => {
     expect(getResultsPanelState().inquiry?.selectedModel).toBe("a/one");
 
     const updated = render().current;
-    const composer = getByTestId(updated, "inquiry-composer");
-    const children = React.Children.toArray(composer.props.children).filter(React.isValidElement);
-    const last = children[children.length - 1] as AnyElement;
-    expect(last.props["data-testid"]).toBe("inquiry-compose-row");
     expect(getByTestId(updated, "inquiry-model").props.value).toBe("a/one");
-    expect(getByTestId(updated, "inquiry-send").props).toMatchObject({
+    expect(textOf(getByTestId(updated, "inquiry-model-scope"))).toBe(
+      "Solo en esta consulta.Volver al del Workflow"
+    );
+    getByTestId(updated, "inquiry-model-back").props.onClick();
+    expect(getResultsPanelState().inquiry?.selectedModel).toBe("b/two");
+    expect(findByTestId(render().current, "inquiry-model-scope")).toHaveLength(0);
+    expect(getByTestId(render().current, "inquiry-send").props).toMatchObject({
       "aria-label": "Enviar pregunta",
       type: "button",
     });
+  });
+
+  it("stops with the stop button, keeps the field writable for the next draft and shows the stopped notice", async () => {
+    const late = deferred<InquiryReply>();
+    const inquire = vi.fn<AskInquiry>().mockReturnValue(late.promise);
+    await open(inquire);
+    write("¿Por qué?");
+    const panel = render();
+    const question = getByTestId(panel.current, "inquiry-question");
+    const field = { focus: vi.fn() };
+    (question as unknown as { ref: (element: unknown) => void }).ref(field);
+    field.focus.mockClear();
+
+    getByTestId(panel.current, "inquiry-send").props.onClick();
+    const waiting = render().current;
+    expect(findByTestId(waiting, "inquiry-send")).toHaveLength(0);
+    const stop = getByTestId(waiting, "inquiry-stop");
+    expect(stop.props).toMatchObject({
+      "aria-label": "Detener respuesta",
+      title: "Detener respuesta",
+      type: "button",
+    });
+    write("Siguiente borrador");
+    expect(press("Enter")).toBe(true);
+    expect(inquire).toHaveBeenCalledTimes(1);
+    expect(getResultsPanelState().inquiry?.draft).toBe("Siguiente borrador");
+
+    getByTestId(render().current, "inquiry-stop").props.onClick();
+    expect(field.focus).toHaveBeenCalled();
+    const stopped = render().current;
+    expect(textOf(getByTestId(stopped, "inquiry-notice"))).toContain("Detuviste la respuesta");
+    expect(getByTestId(stopped, "inquiry-question").props.value).toBe("Siguiente borrador");
+    expect(findByTestId(stopped, "inquiry-attempt")).toHaveLength(1);
+    late.resolve({ threadId: "t", answer: "Tarde." });
+    await flushPromises();
+    expect(findByTestId(render().current, "inquiry-cited")).toHaveLength(0);
+  });
+
+  it("shows the partial text while waiting, then the quota notice offers Cambiar modelo and a model change updates retry", async () => {
+    const first = deferred<InquiryReply>();
+    const progress = vi.fn().mockResolvedValue({
+      steps: [{ kind: "write_answer", state: "running", durationMs: 300 }],
+      partial: "Avance **parcial** [1].",
+    });
+    await open(vi.fn<AskInquiry>().mockReturnValue(first.promise), undefined, undefined, {
+      inquiryAvailability: () =>
+        Promise.resolve({
+          available: true,
+          progress: true,
+          models: [
+            { id: "a/one", name: "Uno", provider: "Proveedor A" },
+            { id: "b/two", name: "Dos", provider: "Proveedor B" },
+          ],
+          defaultModel: "a/one",
+        }),
+      inquiryProgress: progress,
+    });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "Date"] });
+    vi.setSystemTime(100_000);
+    write("¿Por qué?");
+    press("Enter");
+    await vi.advanceTimersByTimeAsync(500);
+    const waiting = render().current;
+    expect(textOf(getByTestId(waiting, "inquiry-pending-partial"))).toBe("Avance parcial.");
+
+    first.reject({ code: "quota" });
+    await vi.advanceTimersByTimeAsync(0);
+    const failed = render().current;
+    expect(textOf(getByTestId(failed, "inquiry-partial"))).toContain("Respuesta incompleta");
+    expect(textOf(getByTestId(failed, "inquiry-partial"))).toContain("Avance parcial.");
+    expect(textOf(getByTestId(failed, "inquiry-attempt-toggle"))).toBe(
+      "Sin terminar · Uno · 0,3 s"
+    );
+    const notice = getByTestId(failed, "inquiry-notice");
+    expect(textOf(notice)).toContain("Cuota de Proveedor A agotada");
+    expect(textOf(notice)).toContain(
+      "Elige un modelo de otro proveedor para esta consulta o cambia el predeterminado en el Hub."
+    );
+    expect(textOf(getByTestId(failed, "inquiry-change-model"))).toBe("Cambiar modelo");
+    expect(textOf(getByTestId(failed, "inquiry-announcer"))).toBe(
+      "Cuota de Proveedor A agotada. La respuesta quedó incompleta. Puedes reintentar."
+    );
+    const select = getByTestId(failed, "inquiry-model");
+    const picker = { focus: vi.fn(), showPicker: vi.fn() };
+    (select as unknown as { ref: (element: unknown) => void }).ref?.(picker);
+    getByTestId(failed, "inquiry-change-model").props.onClick();
+    expect(picker.focus).toHaveBeenCalledTimes(1);
+    expect(picker.showPicker).toHaveBeenCalledTimes(1);
+
+    setResultsPanelInquiryModel("b/two");
+    const changed = render().current;
+    expect(findByTestId(changed, "inquiry-change-model")).toHaveLength(0);
+    const changedNotice = getByTestId(changed, "inquiry-notice");
+    expect(textOf(changedNotice)).not.toContain(
+      "Elige un modelo de otro proveedor para esta consulta o cambia el predeterminado en el Hub."
+    );
+    expect(textOf(getByTestId(changed, "inquiry-retry"))).toContain("Reintentar con Dos");
+    expect(textOf(getByTestId(changed, "inquiry-announcer"))).toBe("Reintentar usará Dos.");
   });
 
   it("returns to the card with the back button or Escape, from any part of the panel", async () => {

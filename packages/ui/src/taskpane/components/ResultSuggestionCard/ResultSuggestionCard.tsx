@@ -34,6 +34,7 @@ import {
 import { SUGGESTION_UPDATE_COPY } from "../../ResultsPanelStore/ResultsPanelStore.constants";
 import { InquiryEntry } from "../InquiryEntry";
 import {
+  FEEDBACK_HINT,
   STATUS_ICON_LABEL,
   focusedEditButtons,
   focusedFields,
@@ -143,12 +144,7 @@ export function ResultSuggestionCard({
     (card.suggestion.suggestedText ?? "") !== card.initialText;
   const initialShown =
     card.initialText === "" ? SUGGESTION_UPDATE_COPY.removal : card.initialText;
-  const problem =
-    card.updateProblem === "conflict"
-      ? SUGGESTION_UPDATE_COPY.conflict
-      : card.updateProblem === "failed"
-        ? SUGGESTION_UPDATE_COPY.failed
-        : undefined;
+  const problem = card.updateProblem === "failed" ? SUGGESTION_UPDATE_COPY.failed : undefined;
   const draft = card.editText ?? "";
   const blankDraft = draft.trim().length === 0;
   const fieldId = `card-proposal-${card.suggestion.id}`;
@@ -326,17 +322,22 @@ export function ResultSuggestionCard({
         </div>
 
         {card.feedbackOpen ? (
-          <Textarea
-            aria-label={FEEDBACK_COPY.ariaLabel}
-            className={classes.feedbackTextarea}
-            data-testid="card-feedback-textarea"
-            onChange={(_event, data) => {
-              onFeedbackCommentChange(card.suggestion.id, data.value);
-            }}
-            placeholder={FEEDBACK_COPY.placeholder}
-            resize="vertical"
-            value={card.feedbackComment}
-          />
+          <>
+            <Textarea
+              aria-label={FEEDBACK_COPY.ariaLabel}
+              className={classes.feedbackTextarea}
+              data-testid="card-feedback-textarea"
+              onChange={(_event, data) => {
+                onFeedbackCommentChange(card.suggestion.id, data.value);
+              }}
+              placeholder={FEEDBACK_COPY.placeholder}
+              resize="vertical"
+              value={card.feedbackComment}
+            />
+            <Caption1 className={classes.small} data-testid="card-feedback-note">
+              {FEEDBACK_HINT}
+            </Caption1>
+          </>
         ) : null}
 
         {problemView}

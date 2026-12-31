@@ -64,6 +64,42 @@ The visible restore button says «Restaurar» with accessible name «Restaurar p
 Review entry (shared ledger of `packages/ui`, the legacy ledger and the Obsidian card), all optional so stored reviews still load: `initialText`, `origin`. `initialText` is written on the first change and removed when the initial one is restored.
 Panel host: `ResultsPanelDeps.updateSuggestion?(target, text, origin): Promise<UpdateOutcome>`; without it there are no buttons.
 
+S8. Continuity of an inquiry (equal in the three plugins)
+1. Stop. While a question is being answered the send button is replaced, in the same place and size, by a normal (not primary) icon button with the StopFilled icon, `aria-label` and title «Detener respuesta». If the send button had the focus, the focus goes to the question field. The field stays writable while waiting: after sending it is empty and what the author types is kept as the next draft; Enter does nothing while waiting. The model selector stays enabled.
+2. Reading while it is written. While waiting, under the activity, the text written so far is shown as `<p class="partial">`, plain text without citation numbers or Markdown marks. If the author is at the end (less than 40px), the view follows the text; otherwise it does not move.
+3. An interrupted attempt stays in the conversation under its question, with: the activity; then, if something was written, `partial` with the mark «Respuesta incompleta» and the text, no citations, sources or alternatives; then the notice. Activity: the step that was cut shows the Dismiss icon and its running label without «…» followed by « · sin terminar»; the summary row shows the Dismiss icon and «Sin terminar · MODEL · TIME» and unfolds as always. With no step at all, a plain summary line: Dismiss icon and «Sin respuesta · MODEL», or «Reintento sin respuesta · MODEL» when a retry wrote nothing and the text of the earlier attempt is still shown (a retry that writes nothing keeps the earlier partial text). MODEL is the display name of the model used in that attempt; without announced models, omit it and its separator.
+4. Notice. Box with icon and semibold title, optional help, buttons.
+   - stopped: neutral box, StopFilled, «Detuviste la respuesta»; button «Reintentar».
+   - connection: warning box, Warning icon, «Se cortó la conexión»; help «Comprueba la red y que el Hub siga abierto.»; primary «Reintentar».
+   - quota: warning box, «Cuota de PROVIDER agotada» («Cuota agotada» without a provider name); while the selected model belongs to the same provider (`provider/model` id prefix): help «Elige un modelo de otro proveedor para esta consulta o cambia el predeterminado en el Hub.», primary «Cambiar modelo» (focuses the selector and opens it where the host allows, `showPicker` when it exists) and a normal «Reintentar». With a model of another provider selected: no help, no «Cambiar modelo», primary «Reintentar con MODEL».
+   - In any notice, when the selected model is not the one that failed, the retry button says «Reintentar con MODEL» and is primary.
+   - Any other failure: the same warning box with the present texts as title («No se pudo obtener la respuesta» / «Selecciona un modelo para las consultas en Stylistic Hub.») and «Reintentar».
+   - Retry icon: ArrowClockwise. Buttons may wrap to several lines.
+5. Retry repeats the same question (web permission included if that attempt had it) with the selected model, in the same conversation, and replaces the failed attempt; question bubble, history and draft are kept. Nothing ever retries or changes model by itself. When another question follows a failed attempt, that attempt shows its partial text and one small line «TITLE.» instead of the box.
+6. Kinds. `quota` and `connection` are the Hub's problem codes; no answer from the Hub at all (network failure, status 0) is also connection.
+7. Announcements in the polite region: «TITLE. La respuesta quedó incompleta. Puedes reintentar.» (without the middle sentence when nothing was written) and, on changing the model with a failed last attempt, «Reintentar usará MODEL.» After an interruption the view goes to the end so the notice is visible; if the focused element disappeared, focus goes to the retry button.
+8. Model selector: a native select with two groups. «Predeterminado del Workflow»: one option «MODEL (Workflow)». «Solo en esta consulta»: the other models. When a temporary one is chosen, under the row: «Solo en esta consulta.» and a link button «Volver al del Workflow», which returns to the default. «(habitual)» disappears.
+9. «No buscar» leaves in the conversation an answer whose activity is one line with the Dismiss icon, «No se buscó en la web», and the text «De acuerdo. Me quedo con las fuentes de confianza.»; announced «No se buscó en la web.»; nothing is sent to the Hub. If the author asks something else without answering the permission, the box becomes a small line «Seguiste sin buscar en la web.»
+10. Card: under the feedback field, a small line «No cambia la propuesta ni abre una consulta.»
+11. The error line above the question field disappears: failures live in the notice.
+```css
+.partial { display: grid; gap: 4px; width: 100%; color: var(--colorNeutralForeground2); white-space: pre-wrap; }
+.partial-mark { font-size: Base200; line-height: Base200; font-weight: Semibold; }
+.notice { display: grid; gap: 8px; width: 100%; padding: 12px; border: 1px solid var(--colorStatusWarningBorder1) /*#fdcfb4*/; border-radius: Medium; background: var(--colorStatusWarningBackground1) /*#fff9f5*/; }
+.notice-title { display: flex; gap: 8px; font-weight: Semibold; }   .notice-title svg { color: var(--colorStatusWarningForeground1) /*#bc4b09*/; }
+.notice.stopped { border-color: var(--colorNeutralStroke2); background: var(--colorNeutralBackground2); }   .notice.stopped svg { color: var(--colorNeutralForeground3); }
+.notice .btn { white-space: normal; }
+.scope { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }  /* small text: Base200, colorNeutralForeground3 */
+.link { min-height: 24px; padding: 0 2px; border: 0; border-radius: Medium; background: transparent; color: var(--colorBrandForeground2); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+```
+
+### Hub contract (another writer is building it now; all optional, older Hubs lack it)
+- `GET /inquiries/progress/{progressId}` -> `{ steps, partial?: string }`, `partial` = answer text so far.
+- `DELETE /inquiries/progress/{progressId}` -> 204: stops the question on the Hub, which stores nothing. Obsidian cannot abort requests, so the three plugins use this call. Stop is immediate in the panel: do not wait for it, ignore its result and ignore the late reply of the stopped question.
+- `POST /inquiries` problem codes `quota` and `connection`.
+- `availability.models[].provider?: string`, display name.
+- `POST /feedback` optional `consulted: true`, sent only when `proposalText` was announced (same gate as `proposal`). The review entry keeps an optional `consulted` once a question about that suggestion was answered, so it survives reopening; it is only data, no screen.
+
 ## Tasks
 
 - [x] T1 | S6, shared names | worker | Base: core, entry fields, host interface, access retry | Risk: item 3 | e56f6c5
@@ -73,9 +109,9 @@ Panel host: `ResultsPanelDeps.updateSuggestion?(target, text, origin): Promise<U
 - [ ] T5 | S5 | worker, Hub | done as far as learning goes; left: store whether the suggestion was consulted, if it is not stored yet
 - [ ] T6 | S1-S7 | verifier | Real use of the three plugins (Word, Word 2016 included, Obsidian), both directions of compatibility; then the standard code review. No judges for code: they are for the parent's plans.
 - [ ] T7 | S4 | worker | Word 2016 VM that can be created again with one command; administrator rights only to create it
-- [ ] T8 | S7, mockups 10/11 | worker | Panel in the three plugins and what the Hub needs for it: «Detener respuesta» and the notices with «Reintentar»; detail to be written after comparing mockups 10 and 11 with the three panels
+- [ ] T8 | S7, S8 | worker | S8: core, hub-client and shared panel in Word and Obsidian; S8 hub contract; S3 shared part (packages/core, packages/ui, Obsidian). Word before 2024 draws the shared session.
 
-Acceptance for T8: what is in the mockups is built, demo pieces apart; what is not in them is removed.
+Acceptance for T8: what is in S8 is built, demo pieces apart; what is not in them is removed.
 
 Tests are written per functionality the author can use (edit, restore, accept, reject, ask, stop, retry), never per variable, branch or helper; tests of deleted pieces are deleted. VM and lab tools are deprioritized.
 

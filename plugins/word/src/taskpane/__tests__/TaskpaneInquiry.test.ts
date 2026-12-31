@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReviewLedger } from "@stylistic/ui";
+import type { ReviewLedgerSnapshot } from "@stylistic/ui";
 import {
   createOffice,
   createTaskpaneDocument,
@@ -45,16 +46,24 @@ describe("taskpane inquiry wiring", () => {
   });
 
   /** Opens the pane on a document whose saved review has two pending suggestions. */
-  async function openTaskpane() {
-    const review = ReviewLedger.empty().recordAnalysis({
+  async function openTaskpane(snapshot?: ReviewLedgerSnapshot, changedS2 = false) {
+    let review = ReviewLedger.empty().recordAnalysis({
       analysisId: "a1",
       isSelection: false,
       recordedAt: "2026-12-08T09:00:00.000Z",
       suggestions: [makeSuggestion({ id: "s-1" }), makeSuggestion({ id: "s-2" })],
       failures: [],
     });
-    mocks.ledgerLoad.mockResolvedValue({ status: "loaded", snapshot: review.toSnapshot() });
-    mocks.getPendingSuggestionIds.mockResolvedValue(new Set(["s-1", "s-2"]));
+    if (changedS2) {
+      review = review
+        .startUpdate("s-2", "texto sugerido", "texto amplio", "author")
+        .finishUpdate("s-2");
+    }
+    const saved = snapshot ?? review.toSnapshot();
+    mocks.ledgerLoad.mockResolvedValue({ status: "loaded", snapshot: saved });
+    mocks.getPendingSuggestionIds.mockResolvedValue(
+      new Set(saved.entries.map((entry) => entry.suggestion.id))
+    );
     await importTaskpaneRuntime();
     (globalThis as any).triggerReady({ host: "Word" });
     await flushTaskpaneWork(40);
@@ -477,5 +486,52 @@ describe("taskpane inquiry wiring", () => {
     });
     await ui.sendResultsPanelInquiry();
     expect(posts).toHaveLength(1);
+  });
+
+  it("keeps consulted through reopening and sends it alone or with a changed proposal", async () => {
+    const serveBetaHub = () =>
+      fetchStub.mockImplementation(async (url) =>
+        url.endsWith("/availability")
+          ? reply(200, { available: true, proposalText: true })
+          : reply(200, { threadId: "t-1", answer: "Porque se repite." })
+      );
+    serveBetaHub();
+    const first = await openTaskpane(undefined, true);
+    first.openResultsPanelInquiry("s-1");
+    first.editResultsPanelInquiry("¿Por qué?");
+    await first.sendResultsPanelInquiry();
+    await flushTaskpaneWork(40);
+    expect(mocks.ledgerSave).toHaveBeenCalledTimes(1);
+    const saved = mocks.ledgerSave.mock.calls[0]?.[0] as ReviewLedgerSnapshot;
+    expect(saved.entries.find((entry) => entry.suggestion.id === "s-1")?.consulted).toBe(true);
+    teardownTaskpaneHarness();
+    resetTaskpaneHarness();
+    const officeHarness = createOffice();
+    (globalThis as any).document = createTaskpaneDocument();
+    (globalThis as any).Office = officeHarness.office;
+    (globalThis as any).triggerReady = officeHarness.triggerReady;
+    serveBetaHub();
+    const reopened = await openTaskpane(saved);
+    const cards = reopened.getResultsPanelState().cards;
+    expect(cards.find((card) => card.suggestion.id === "s-1")).toMatchObject({ consulted: true });
+    await reopened.acceptResultsPanelSuggestion("s-1");
+    await flushTaskpaneWork(40);
+    expect(mocks.feedbackSendFeedback).toHaveBeenNthCalledWith(1, {
+      suggestionId: "s-1",
+      action: "accept",
+      consulted: true,
+    });
+    reopened.openResultsPanelInquiry("s-2");
+    reopened.editResultsPanelInquiry("¿Y esta?");
+    await reopened.sendResultsPanelInquiry();
+    await flushTaskpaneWork(40);
+    await reopened.acceptResultsPanelSuggestion("s-2");
+    await flushTaskpaneWork(40);
+    expect(mocks.feedbackSendFeedback).toHaveBeenNthCalledWith(2, {
+      suggestionId: "s-2",
+      action: "accept",
+      proposal: { text: "texto amplio", origin: "author" },
+      consulted: true,
+    });
   });
 });

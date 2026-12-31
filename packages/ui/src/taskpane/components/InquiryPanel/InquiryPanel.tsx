@@ -1,6 +1,7 @@
 import * as React from "react";
 import { ArrowLeftRegular, GlobeRegular } from "@fluentui/react-icons";
 import { InquiryActivity } from "../InquiryActivity";
+import { InquiryAttempt } from "../InquiryAttempt";
 import { useInquiryAnswer } from "../InquiryAnswer/InquiryAnswer.hooks";
 import { InquiryComposer } from "../InquiryComposer";
 import { InquiryReference } from "../InquiryReference";
@@ -49,7 +50,6 @@ export function InquiryPanel(): React.JSX.Element | null {
       <p className={classes.webNote}>{INQUIRY_PANEL_COPY.webNote}</p>
     </div>
   ) : undefined;
-  const questionValue = inquiry.pending && !inquiry.pendingWeb ? "" : inquiry.draft;
 
   return (
     <section
@@ -80,47 +80,72 @@ export function InquiryPanel(): React.JSX.Element | null {
         aria-label={INQUIRY_PANEL_COPY.conversation}
         aria-live="off"
         className={classes.body}
+        ref={view.onBodyRef}
         role="log"
         tabIndex={0}
       >
         <div className={classes.log}>
-          {inquiry.turns.map((turn, index) => (
-            <InquiryTurn
-              alternativeBase={(optionIndex) => view.alternativeBase(turn.id, optionIndex)}
-              card={inquiry.initialCard}
-              isActivityOpen={view.isActivityOpen(turn.id)}
-              isAlternativeOpen={(optionIndex) => view.isAlternativeOpen(turn.id, optionIndex)}
-              isDetailOpen={(stepIndex) => view.isDetailOpen(turn.id, stepIndex)}
-              isSourcesOpen={view.isSourcesOpen(turn.id)}
-              key={turn.id}
-              onCitationRef={(number, citationKey, element) =>
-                view.onCitationRef(turn.id, number, citationKey, element)
-              }
-              onOpenCitation={(number, citationKey) =>
-                view.onOpenCitation(turn.id, number, citationKey)
-              }
-              onOpenOriginal={view.onOpenOriginal}
-              onReturnToPassage={(number) => view.onReturnToPassage(turn.id, number)}
-              onSelectAlternativeBase={(optionIndex, base) =>
-                view.onSelectAlternativeBase(turn.id, optionIndex, base)
-              }
-              onToggleActivity={() => view.onToggleActivity(turn.id)}
-              onSummaryRef={view.onSummaryRef}
-              onToggleAlternative={(optionIndex) => view.onToggleAlternative(turn.id, optionIndex)}
-              onToggleDetail={(stepIndex) => view.onToggleDetail(turn.id, stepIndex)}
-              onToggleSources={() => view.onToggleSources(turn.id)}
-              onUseAlternative={view.canUseAlternative ? view.onUseAlternative : undefined}
-              permission={index === inquiry.turns.length - 1 ? permission : undefined}
-              selectedCitationKey={selectedCitationKey(selection, turn.id)}
-              selectedSource={selectedSourceNumber(selection, turn.id)}
-              selectionFocus={selection?.focus}
-              sent={sent}
-              turn={turn}
-            />
-          ))}
+          {inquiry.history.map((entry, index) =>
+            entry.kind === "turn" ? (
+              <InquiryTurn
+                alternativeBase={(optionIndex) => view.alternativeBase(entry.id, optionIndex)}
+                card={inquiry.initialCard}
+                isActivityOpen={view.isActivityOpen(entry.id)}
+                isAlternativeOpen={(optionIndex) => view.isAlternativeOpen(entry.id, optionIndex)}
+                isDetailOpen={(stepIndex) => view.isDetailOpen(entry.id, stepIndex)}
+                isSourcesOpen={view.isSourcesOpen(entry.id)}
+                key={`turn-${entry.id}`}
+                onCitationRef={(number, citationKey, element) =>
+                  view.onCitationRef(entry.id, number, citationKey, element)
+                }
+                onOpenCitation={(number, citationKey) =>
+                  view.onOpenCitation(entry.id, number, citationKey)
+                }
+                onOpenOriginal={view.onOpenOriginal}
+                onReturnToPassage={(number) => view.onReturnToPassage(entry.id, number)}
+                onSelectAlternativeBase={(optionIndex, base) =>
+                  view.onSelectAlternativeBase(entry.id, optionIndex, base)
+                }
+                onToggleActivity={() => view.onToggleActivity(entry.id)}
+                onSummaryRef={view.onSummaryRef}
+                onToggleAlternative={(optionIndex) =>
+                  view.onToggleAlternative(entry.id, optionIndex)
+                }
+                onToggleDetail={(stepIndex) => view.onToggleDetail(entry.id, stepIndex)}
+                onToggleSources={() => view.onToggleSources(entry.id)}
+                onUseAlternative={view.canUseAlternative ? view.onUseAlternative : undefined}
+                permission={index === inquiry.history.length - 1 ? permission : undefined}
+                selectedCitationKey={selectedCitationKey(selection, entry.id)}
+                selectedSource={selectedSourceNumber(selection, entry.id)}
+                selectionFocus={selection?.focus}
+                sent={sent}
+                turn={entry.turn}
+              />
+            ) : (
+              <InquiryAttempt
+                attempt={entry.attempt}
+                isActivityOpen={view.isActivityOpen(entry.id)}
+                isDetailOpen={(stepIndex) => view.isDetailOpen(entry.id, stepIndex)}
+                key={`attempt-${entry.id}`}
+                models={inquiry.models}
+                onChangeModel={view.onChangeModel}
+                onRetry={view.onRetry}
+                onToggleActivity={() => view.onToggleActivity(entry.id)}
+                onToggleDetail={(stepIndex) => view.onToggleDetail(entry.id, stepIndex)}
+                retryRef={
+                  index === inquiry.history.length - 1 && !inquiry.pending
+                    ? view.onRetryRef
+                    : undefined
+                }
+                selectedModel={inquiry.selectedModel}
+                sent={sent}
+                showNotice={index === inquiry.history.length - 1 && !inquiry.pending}
+              />
+            )
+          )}
           {inquiry.pending && !inquiry.pendingWeb ? (
             <p className={classes.mine} data-testid="inquiry-asked" ref={revealQuestion}>
-              {inquiry.draft.trim()}
+              {inquiry.pendingQuestion}
             </p>
           ) : null}
           {inquiry.pending ? (
@@ -155,6 +180,11 @@ export function InquiryPanel(): React.JSX.Element | null {
                   summary=""
                 />
               </div>
+              {inquiry.pendingPartial ? (
+                <p className={classes.partial} data-testid="inquiry-pending-partial">
+                  {inquiry.pendingPartial}
+                </p>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -172,17 +202,18 @@ export function InquiryPanel(): React.JSX.Element | null {
 
       <InquiryComposer
         canSend={inquiry.canSend}
-        error={inquiry.error}
         maxLength={INQUIRY_QUESTION_MAX_LENGTH}
         models={inquiry.models}
         onDraftChange={view.onDraftChange}
         onModelChange={view.onModelChange}
+        onModelRef={view.onModelSelectRef}
         onQuestionKeyDown={view.onQuestionKeyDown}
         onQuestionRef={view.onQuestionRef}
         onSend={view.onSend}
-        readOnly={inquiry.pending}
+        onStop={view.onStop}
+        pending={inquiry.pending}
         selectedModel={inquiry.selectedModel}
-        value={questionValue}
+        value={inquiry.draft}
       />
     </section>
   );

@@ -7,11 +7,14 @@ export function useInquiryComposer(): InquiryComposerClasses {
   return {
     composer: styles.composer,
     srOnly: styles.srOnly,
-    error: styles.error,
     textarea: styles.textarea,
     row: styles.row,
     select: styles.select,
     send: styles.send,
+    stop: styles.stop,
+    scope: styles.scope,
+    scopeText: styles.scopeText,
+    link: styles.link,
     icon: styles.icon,
   };
 }

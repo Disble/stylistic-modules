@@ -427,3 +427,20 @@ describe("ReviewLedger updates", () => {
     expect(old.entries[0]).not.toHaveProperty("initialText");
   });
 });
+
+describe("ReviewLedger consulted data", () => {
+  it("marks a suggestion as consulted once, keeps it across a save and load and ignores unknown suggestions", () => {
+    const base = () =>
+      record(ReviewLedger.empty(), "analysis-1", [
+        suggestion("s1", { suggestedText: "celeste" }),
+        suggestion("s2", { suggestedText: "otra" }),
+      ]);
+    const ledger = base();
+    const marked = ledger.markConsulted("s1");
+    expect(marked.entries[0]?.consulted).toBe(true);
+    expect(marked.entries[1]).not.toHaveProperty("consulted");
+    expect(marked.markConsulted("s1")).toBe(marked);
+    expect(ledger.markConsulted("zz")).toBe(ledger);
+    expect(ReviewLedger.fromSnapshot(marked.toSnapshot()).entries).toEqual(marked.entries);
+  });
+});

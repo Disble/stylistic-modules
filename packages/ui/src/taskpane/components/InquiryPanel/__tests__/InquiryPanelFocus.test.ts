@@ -57,15 +57,13 @@ describe("InquiryPanel focus while sending", () => {
     expect(field.focus).toHaveBeenCalledTimes(1);
 
     const waiting = render().current;
-    expect(getByTestId(waiting, "inquiry-send").props.disabled).toBe(true);
+    expect(getByTestId(waiting, "inquiry-stop")).toBeDefined();
     expect(field.focus).toHaveBeenCalledTimes(1);
 
     late.reject(new Error("offline"));
     await flushPromises();
     const failed = render().current;
-    expect(textOf(getByTestId(failed, "inquiry-error"))).toBe(
-      "No se pudo obtener la respuesta. Puedes volver a intentarlo."
-    );
+    expect(textOf(getByTestId(failed, "inquiry-notice"))).toContain("Se cortó la conexión");
     expect(field.focus).toHaveBeenCalledTimes(1);
   });
 

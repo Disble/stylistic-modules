@@ -20,6 +20,8 @@ export type InquiryAnswerClasses = ClassSlots<
   | "citation"
   | "citationHover"
   | "citationSelected"
+  | "declinedLine"
+  | "declinedIcon"
 >;
 
 /** Props of one turn's plain-text answer with its citation buttons. */

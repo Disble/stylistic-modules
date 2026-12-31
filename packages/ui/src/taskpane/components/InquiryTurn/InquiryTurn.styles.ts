@@ -1,7 +1,7 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 
-/** Creates Griffel classes for one exchange of the conversation. */
-export const useInquiryTurnStyles = makeStyles({
+/** Shared styles of the question bubble and the allowed-web line in a conversation. */
+export const inquiryTurnBaseStyles = {
   question: {
     justifySelf: "end",
     maxWidth: "88%",
@@ -26,5 +26,16 @@ export const useInquiryTurnStyles = makeStyles({
     lineHeight: tokens.lineHeightBase300,
     color: tokens.colorNeutralForeground2,
     scrollMarginTop: "8px",
+  },
+} as const;
+
+/** Creates Griffel classes for one exchange of the conversation. */
+export const useInquiryTurnStyles = makeStyles({
+  ...inquiryTurnBaseStyles,
+  skipped: {
+    margin: 0,
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+    color: tokens.colorNeutralForeground3,
   },
 });
