@@ -352,4 +352,44 @@ describe("createTaskpaneComposition", () => {
       "celeste"
     );
   });
+  it("refuses a changed-original resolution without adoption or resolving", async () => {
+    const stale = { ...SUGGESTION, suggestedText: "celeste" };
+    doubles.ledgerLoad.mockResolvedValue({
+      status: "loaded",
+      snapshot: ReviewLedger.empty()
+        .recordAnalysis({
+          analysisId: "a1",
+          isSelection: false,
+          recordedAt: "2026-12-30T10:00:00.000Z",
+          suggestions: [stale],
+          failures: [],
+        })
+        .startUpdate(SUGGESTION.id, "celeste", "turquesa", "author")
+        .finishUpdate(SUGGESTION.id)
+        .toSnapshot(),
+    });
+    doubles.readSuggestionMark.mockResolvedValueOnce({
+      present: true,
+      proposal: "turquesa",
+      originalText: "gris",
+      original: "intact",
+    });
+    const { bootstrapRuntime, reviewLedgerRepository } = createTaskpaneComposition();
+
+    const failure = await bootstrapRuntime.cardRendererDeps
+      .acceptSuggestion({ ...SUGGESTION, suggestedText: "turquesa" }, "comentario")
+      .catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({
+      message: CONFLICT_UPDATE_MESSAGE,
+      status: "conflict",
+    });
+    expect(failure).not.toHaveProperty("text");
+    expect(doubles.acceptSuggestion).not.toHaveBeenCalled();
+    expect(doubles.rejectSuggestion).not.toHaveBeenCalled();
+    expect(doubles.ledgerSave).not.toHaveBeenCalled();
+    expect((await reviewLedgerRepository.entry(SUGGESTION.id))?.suggestion.suggestedText).toBe(
+      "turquesa"
+    );
+  });
 });

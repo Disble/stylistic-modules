@@ -1,7 +1,12 @@
 import type { ProposalOrigin, UpdateOutcome } from "@stylistic/core";
 import type { Suggestion } from "@stylistic/ui";
 import type { ISuggestionUpdatePort, SuggestionMarkReading } from "../../ports";
-import { documentProposal, proposalOutputText, proposalText } from "../SuggestionProposal";
+import {
+  documentProposal,
+  originalMatchesAnchor,
+  proposalOutputText,
+  proposalText,
+} from "../SuggestionProposal";
 import { conflictError } from "./SuggestionUpdateWorkflow.helpers";
 import type { SuggestionUpdateLedger } from "./SuggestionUpdateWorkflow.types";
 
@@ -33,6 +38,9 @@ export class SuggestionUpdateWorkflow {
       return { status: "failed" };
     }
     const reading = await this.updatePort.readSuggestionMark(target);
+    if (reading.present && !originalMatchesAnchor(target, reading)) {
+      return { status: "conflict" };
+    }
     const expected = proposalOutputText(target, from, reading.originalText ?? "");
     if (!reading.present || reading.proposal !== expected) {
       return this.conflict(target, reading, from, [from, text, entry.initialText]);
@@ -69,6 +77,9 @@ export class SuggestionUpdateWorkflow {
       return;
     }
     const reading = await this.updatePort.readSuggestionMark(suggestion);
+    if (reading.present && !originalMatchesAnchor(suggestion, reading)) {
+      throw conflictError();
+    }
     const original = reading.originalText ?? "";
     const current = proposalText(suggestion);
     const currentOutput = proposalOutputText(suggestion, current, original);

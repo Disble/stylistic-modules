@@ -28,6 +28,25 @@ export function proposalOutputText(
   return suggestedText;
 }
 
+/** Whether a mark reading still carries the original text at placement for this suggestion. */
+export function originalMatchesAnchor(
+  suggestion: Suggestion,
+  reading: SuggestionMarkReading
+): boolean {
+  if (reading.original !== "intact") {
+    return false;
+  }
+  if (reading.originalText === undefined) {
+    return true;
+  }
+  return compactWhitespace(reading.originalText) === compactWhitespace(suggestion.anchor);
+}
+
+/** Removes whitespace using the same equivalence as placement's fallback anchor search. */
+function compactWhitespace(text: string): string {
+  return text.replace(/\s/g, "");
+}
+
 /** The text the document currently proposes when the card can show it. */
 export function documentProposal(
   reading: SuggestionMarkReading,

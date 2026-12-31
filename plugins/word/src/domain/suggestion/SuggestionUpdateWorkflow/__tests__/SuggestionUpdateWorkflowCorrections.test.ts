@@ -321,3 +321,70 @@ describe("SuggestionUpdateWorkflow resolution refusal", () => {
     }
   });
 });
+
+describe("SuggestionUpdateWorkflow changed original", () => {
+  it("refuses an update before checkpoint when original changed in a present mark", async () => {
+    for (const reading of [
+      { present: true, proposal: "gato", originalText: "gris", original: "intact" as const },
+      { present: true, proposal: "gato", originalText: "perro", original: "changed" as const },
+      { present: true, proposal: "celeste", originalText: "gris", original: "intact" as const },
+    ]) {
+      const ledger = new FakeLedger();
+      ledger.current = entry({
+        suggestion: { ...entry().suggestion, suggestedText: "gato" },
+        initialText: "celeste",
+      });
+      const { port, calls } = makePort(reading);
+
+      const outcome = await new SuggestionUpdateWorkflow(port, ledger).updateSuggestion(
+        ledger.current.suggestion,
+        "nuevo"
+      );
+
+      expect(outcome).toEqual({ status: "conflict" });
+      expect(calls).toEqual(["read"]);
+      expect(ledger.calls).toEqual([]);
+      expect(ledger.current.update).toBeUndefined();
+    }
+  });
+
+  it("refuses resolution without adoption or mark resolution when original changed", async () => {
+    for (const reading of [
+      { present: true, proposal: "nuevo", originalText: "gris", original: "intact" as const },
+      { present: true, proposal: "gato", originalText: "gris", original: "intact" as const },
+      { present: true, proposal: "nuevo", originalText: "perro", original: "changed" as const },
+    ]) {
+      const ledger = new FakeLedger();
+      ledger.current = entry({
+        suggestion: { ...entry().suggestion, suggestedText: "nuevo" },
+        initialText: "gato",
+      });
+      const { port, calls } = makePort(reading);
+
+      const failure = await new SuggestionUpdateWorkflow(port, ledger)
+        .assertResolutionMatches(ledger.current.suggestion)
+        .catch((error: unknown) => error);
+
+      expect(failure).toMatchObject({ message: CONFLICT_UPDATE_MESSAGE, status: "conflict" });
+      expect(failure).not.toHaveProperty("text");
+      expect(calls).toEqual(["read"]);
+      expect(ledger.calls).toEqual([]);
+    }
+  });
+
+  it("keeps untouched beta.3 decisions with zero new reads even on changed original", async () => {
+    const ledger = new FakeLedger();
+    const { port, calls } = makePort({
+      present: true,
+      proposal: "otro",
+      originalText: "gris",
+      original: "changed",
+    });
+
+    await expect(
+      new SuggestionUpdateWorkflow(port, ledger).assertResolutionMatches(ledger.current.suggestion)
+    ).resolves.toBeUndefined();
+    expect(calls).toEqual([]);
+    expect(ledger.calls).toEqual([]);
+  });
+});

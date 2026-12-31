@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Suggestion } from "@stylistic/ui";
 import {
   documentProposal,
+  originalMatchesAnchor,
   proposalOfEntry,
   proposalOutputText,
   proposalText,
@@ -85,6 +86,46 @@ describe("SuggestionProposal helpers", () => {
       })
     ).toEqual({ proposal: "perro", original: "intact" });
     expect(recoveryFound({ present: true, original: "intact" })).toEqual({ original: "intact" });
+  });
+
+  it("matches original text by placement equivalence and refuses explicit changed status", () => {
+    const target = suggestion();
+    expect(
+      originalMatchesAnchor(target, {
+        present: true,
+        originalText: "perro",
+        original: "intact",
+      })
+    ).toBe(true);
+    expect(
+      originalMatchesAnchor(target, {
+        present: true,
+        originalText: "pe  rro",
+        original: "intact",
+      })
+    ).toBe(true);
+    expect(originalMatchesAnchor(target, { present: true, original: "intact" })).toBe(true);
+    expect(
+      originalMatchesAnchor(target, {
+        present: true,
+        originalText: "gris",
+        original: "intact",
+      })
+    ).toBe(false);
+    expect(
+      originalMatchesAnchor(target, {
+        present: true,
+        originalText: "perro",
+        original: "changed",
+      })
+    ).toBe(false);
+    expect(
+      originalMatchesAnchor(target, {
+        present: true,
+        originalText: "perro",
+        original: "unknown",
+      })
+    ).toBe(false);
   });
 
   it("reports the proposal for feedback only when it differs from the initial one", () => {
