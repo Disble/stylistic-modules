@@ -28,7 +28,6 @@ import type {
   IDocumentPort,
   IResolutionObservabilityPort,
   ISuggestionUpdatePort,
-  SuggestionMarkReading,
 } from "../../domain/ports";
 import type { TextSource } from "../../domain/TextSource.types";
 import { NoopResolutionObservabilityAdapter } from "../observability/NoopResolutionObservabilityAdapter";
@@ -138,28 +137,9 @@ export class WordAdapter implements IDocumentPort, ISuggestionUpdatePort {
     return this.suggestionNavigationAdapter.navigateToText(target);
   }
 
-  /** Reads the document mark of one suggestion for update and resolution checks. */
-  readSuggestionMark(target: Suggestion): Promise<SuggestionMarkReading> {
-    return this.updateSuggestionCommand.readMark(target);
-  }
-
-  /** Rejects the current mark inside its wrapper and applies the new proposal with the same id. */
-  updatePendingSuggestion(target: Suggestion, text: string, originalText: string): Promise<void> {
-    return this.updateSuggestionCommand.update(target, text, originalText);
-  }
-
-  /** Puts the previous proposal back at a proven place when recovery finds no mark. */
-  putBackPendingSuggestion(
-    target: Suggestion,
-    text: string,
-    originalText: string
-  ): Promise<boolean> {
-    return this.updateSuggestionCommand.putBack(target, text, originalText);
-  }
-
-  /** Removes a leftover update-operation control after recovery. */
-  cleanupSuggestionUpdateOperation(target: Suggestion): Promise<void> {
-    return this.updateSuggestionCommand.cleanupOperation(target);
+  /** Replaces the mark content with the new proposal in one host write. */
+  updatePendingSuggestion(target: Suggestion, text: string): Promise<void> {
+    return this.updateSuggestionCommand.update(target, text);
   }
 
   /** Subscribes to host selection changes for live previews in the UI. */

@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ResolveSuggestionCommand } from "../ResolveSuggestionCommand";
 import {
+  installWordWithContext,
+  makeOperationalWrapperTag,
+  makeOperationalWrapperTitle,
+  makeResolveSuggestionContext,
+  makeSuggestion,
+} from "../../__tests__/WordAdapterActionTestHelper";
+import {
   makeObservabilityPortSpy,
   makeWorkflowSuggestion,
 } from "./ResolveSuggestionWorkflowTestHelper";
@@ -80,5 +87,38 @@ describe("ResolveSuggestionCommand.execute", () => {
       hasPendingStylisticArtifacts: false,
       trackChangesActive: false,
     });
+  });
+
+  it("resolves the selected mark after a proposal edit is undone to another subtype in Word", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const card = makeSuggestion({
+      id: "s-undo",
+      context: "Contexto con texto original.",
+      anchor: "texto original",
+      suggestedText: "texto nuevo",
+    });
+    const formattingTitle = makeOperationalWrapperTitle({
+      suggestionId: card.id,
+      trackChangeSubtype: "formatting",
+      formatTag: `stylistic:track-change:${card.id}`,
+      anchorValue: card.context,
+    });
+    for (const action of ["accept", "reject"] as const) {
+      const handler = vi.fn();
+      const context = makeResolveSuggestionContext({
+        ccFound: true,
+        ccTag: makeOperationalWrapperTag(card.id),
+        ccTitle: formattingTitle,
+        rangeTCItems: [{ id: "tc-format", type: "Formatted", accept: handler, reject: handler }],
+        comments: [],
+      });
+      installWordWithContext(context);
+
+      const result = await new ResolveSuggestionCommand(card, action).execute();
+
+      expect(result.status).toBe(action === "accept" ? "accepted" : "rejected");
+      expect(handler).toHaveBeenCalledOnce();
+    }
   });
 });

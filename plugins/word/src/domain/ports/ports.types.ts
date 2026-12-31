@@ -228,37 +228,10 @@ export interface IDocumentPort {
   navigateToText(target: Suggestion): Promise<SuggestionNavigationResult>;
 }
 
-/** What the document currently holds for one suggestion mark. */
-export type SuggestionMarkReading = {
-  /** Whether the suggestion wrapper is still in the document. */
-  present: boolean;
-  /** The proposal the mark shows now; absent when the mark does not propose text. */
-  proposal?: string;
-  /** The original text the mark still carries, when present. */
-  originalText?: string;
-  /** Whether the original text at the place is intact, changed or unknown. */
-  original: "intact" | "changed" | "unknown";
-  /** Whether a Stylistic comment is colocated with the mark. */
-  hasComment?: boolean;
-};
-
-/** Result of recovering one interrupted proposal update. */
-export type SuggestionUpdateRecoveryAction = "finish" | "undo" | "put-back" | "conflict" | "none";
-
-/** Document boundary for reading and rewriting a pending suggestion's proposal. */
+/** Document boundary for rewriting a pending suggestion's proposal in one host write. */
 export interface ISuggestionUpdatePort {
-  /** Reads the mark's proposal and original text, or the operation control when the mark is gone. */
-  readSuggestionMark(target: Suggestion): Promise<SuggestionMarkReading>;
-  /** Rejects the current mark inside its wrapper and applies the new text again with the same id. */
-  updatePendingSuggestion(target: Suggestion, text: string, originalText: string): Promise<void>;
-  /** Puts the previous proposal back when a saved update lost its mark and the place is intact. */
-  putBackPendingSuggestion(
-    target: Suggestion,
-    text: string,
-    originalText: string
-  ): Promise<boolean>;
-  /** Removes a leftover update-operation control, with Track Changes off and restored. */
-  cleanupSuggestionUpdateOperation(target: Suggestion): Promise<void>;
+  /** Replaces the mark content with the new proposal and keeps the suggestion pending. */
+  updatePendingSuggestion(target: Suggestion, text: string): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------

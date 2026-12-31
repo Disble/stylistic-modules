@@ -1,163 +1,70 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Suggestion } from "@stylistic/ui";
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest";
+import { ApplySuggestionIdentityBuilder } from "../../apply-suggestion/ApplySuggestionIdentityBuilder";
 import { UpdateSuggestionCommand } from "../UpdateSuggestionCommand";
 import {
-  installRuns,
-  makeContext,
-  makeControl,
-  makeRange,
-  queueWrapper,
-  setLocateMock,
+  createFakeWord,
+  pendingWrapperPackage,
+  resolvedPackage,
+  resolvedText,
   suggestion,
 } from "./UpdateSuggestionCommandTestHelper";
 
-/** Collaborator mocks shared by the module mocks below. */
-const mocks = vi.hoisted(() => ({
-  locate: vi.fn(),
-  findComment: vi.fn(),
-}));
+/** Builds persisted suggestion identity titles for the fake host. */
+const identity = new ApplySuggestionIdentityBuilder();
 
-vi.mock("../../resolve-suggestion/SuggestionLocator", () => ({
-  SuggestionLocator: class {
-    locateResolutionArtifacts(target: Suggestion) {
-      return mocks.locate(target);
-    }
+/** Title the application stores for one suggestion state. */
+function titleFor(target: ReturnType<typeof suggestion>): string {
+  return identity.serializeReplaceIdentity(identity.buildReplaceIdentity(target));
+}
 
-    findColocatedStylisticComment(target: Suggestion, wrapper: unknown) {
-      return mocks.findComment(target, wrapper);
-    }
-  },
-}));
-
-setLocateMock(mocks.locate);
-
-describe("UpdateSuggestionCommand.readMark", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-  });
-
+describe("UpdateSuggestionCommand proposal kinds", () => {
   afterEach(() => {
     delete (globalThis as unknown as { Word?: unknown }).Word;
   });
 
-  it("reads replace, changed original and bold, italic and plain formatting marks", async () => {
-    const replace = makeContext({ wrapper: { current: "nuevo\r", original: "perro\r" } });
-    const changed = makeContext({ wrapper: { current: "gato", original: "otro" } });
-    const bold = makeContext({ wrapper: { current: "perro", original: "perro", bold: true } });
-    const italic = makeContext({ wrapper: { current: "perro", original: "perro", italic: true } });
-    const plain = makeContext({ wrapper: { current: "perro", original: "perro" } });
-    const noInner = makeContext({
-      wrapper: { current: "perro", original: "perro" },
-      noInner: true,
+  it("changes a replacement to a deletion and restores it on accept and reject", async () => {
+    const original = suggestion();
+    const fake = createFakeWord({
+      suggestion: original,
+      packageXml: pendingWrapperPackage({
+        suggestion: original,
+        title: titleFor(original),
+        innerTag: `stylistic:track-change:${original.id}`,
+      }),
+      title: titleFor(original),
     });
-    const deleted = makeContext({ wrapper: { current: "perro", original: "perro" } });
-    [replace, changed, bold, italic, plain, noInner, deleted].forEach((made) =>
-      queueWrapper(made.wrapper)
-    );
-    installRuns([
-      replace.context,
-      changed.context,
-      bold.context,
-      italic.context,
-      plain.context,
-      noInner.context,
-      deleted.context,
-    ]);
-    mocks.findComment.mockResolvedValueOnce({ comment: {} }).mockResolvedValue(null);
-
     const command = new UpdateSuggestionCommand();
-    await expect(command.readMark(suggestion())).resolves.toEqual({
-      present: true,
-      proposal: "nuevo",
-      originalText: "perro",
-      original: "intact",
-      hasComment: true,
-    });
-    expect((await command.readMark(suggestion())).original).toBe("intact");
-    expect((await command.readMark(suggestion({ suggestedText: "**perro**" }))).proposal).toBe(
-      "perro"
-    );
-    expect((await command.readMark(suggestion({ suggestedText: "*perro*" }))).proposal).toBe(
-      "perro"
-    );
-    expect((await command.readMark(suggestion({ suggestedText: "**perro**" }))).proposal).toBe(
-      "perro"
-    );
-    expect((await command.readMark(suggestion())).proposal).toBeUndefined();
-    expect((await command.readMark(suggestion({ suggestedText: "" }))).proposal).toBe("");
+
+    await command.update(original, "");
+    expect(resolvedText(fake.package(), original, "accept")).toBe("");
+    expect(resolvedText(fake.package(), original, "reject")).toBe("perro");
+
+    await command.update({ ...original, suggestedText: "" }, "gato");
+    expect(resolvedText(fake.package(), original, "accept")).toBe("gato");
+    expect(resolvedText(fake.package(), original, "reject")).toBe("perro");
   });
 
-  it("reads comment-only marks and reports a missing one", async () => {
-    const present = makeContext({ controls: [] });
-    const commentControl = makeControl(
-      "stylistic:comment-only:s1",
-      makeRange({ current: "perro", original: "" })
-    );
-    present.context.document.contentControls.getByTag = vi.fn(() => ({
-      load: vi.fn(),
-      items: [commentControl],
-      getFirstOrNullObject: vi.fn(() => ({
-        ...commentControl,
-        isNullObject: false,
-        load: vi.fn(),
-      })),
-    }));
-    const absent = makeContext({ controls: [] });
-    installRuns([present.context, present.context, absent.context]);
-    mocks.findComment
-      .mockResolvedValueOnce({ comment: {} })
-      .mockResolvedValueOnce(null)
-      .mockResolvedValue(null);
-    const target = suggestion({ type: "comment-only", suggestedText: undefined });
-
+  it("applies a formatting proposal to a run whose bold is explicitly off and restores it", async () => {
+    const original = suggestion();
+    const fake = createFakeWord({
+      suggestion: original,
+      packageXml: pendingWrapperPackage({
+        suggestion: original,
+        title: titleFor(original),
+        innerTag: `stylistic:track-change:${original.id}`,
+        originalRPr: '<w:rPr><w:b w:val="0"/></w:rPr>',
+      }),
+      title: titleFor(original),
+    });
     const command = new UpdateSuggestionCommand();
-    await expect(command.readMark(target)).resolves.toEqual({
-      present: true,
-      originalText: "perro",
-      original: "intact",
-      hasComment: true,
-    });
-    commentControl.text = "otro";
-    await expect(command.readMark(target)).resolves.toEqual({
-      present: true,
-      originalText: "otro",
-      original: "intact",
-      hasComment: false,
-    });
-    await expect(command.readMark(target)).resolves.toEqual({
-      present: false,
-      original: "unknown",
-    });
-  });
 
-  it("reads the operation control when the mark is missing, and reports unknown without one", async () => {
-    const tag = "stylistic-update-operation:s1";
-    const intact = makeContext({
-      controls: [makeControl(tag, makeRange({ current: "perro\r", original: "" }))],
-    });
-    const changed = makeContext({
-      controls: [makeControl(tag, makeRange({ current: "otro", original: "" }))],
-    });
-    const missing = makeContext({});
-    queueWrapper(null);
-    queueWrapper(null);
-    queueWrapper(null);
-    installRuns([intact.context, changed.context, missing.context]);
-
-    const command = new UpdateSuggestionCommand();
-    await expect(command.readMark(suggestion())).resolves.toEqual({
-      present: false,
-      originalText: "perro",
-      original: "intact",
-    });
-    await expect(command.readMark(suggestion())).resolves.toEqual({
-      present: false,
-      originalText: "otro",
-      original: "changed",
-    });
-    await expect(command.readMark(suggestion())).resolves.toEqual({
-      present: false,
-      original: "unknown",
-    });
+    await command.update(original, "**perro**");
+    expect(resolvedText(fake.package(), original, "accept")).toBe("perro");
+    const accepted = resolvedPackage(fake.package(), original, "accept");
+    const rejected = resolvedPackage(fake.package(), original, "reject");
+    expect(accepted).toContain("<w:b/>");
+    expect(accepted).not.toContain('<w:b w:val="0"/>');
+    expect(rejected).toContain('<w:b w:val="0"/>');
   });
 });

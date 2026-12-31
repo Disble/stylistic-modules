@@ -1,426 +1,136 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Suggestion } from "@stylistic/ui";
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest";
+import { ApplySuggestionIdentityBuilder } from "../../apply-suggestion/ApplySuggestionIdentityBuilder";
 import { UpdateSuggestionCommand } from "../UpdateSuggestionCommand";
 import {
-  installRuns,
-  makeContext,
-  makeControl,
-  makeRange,
-  queueWrapper,
-  setLocateMock,
+  createFakeWord,
+  pendingWrapperPackage,
+  realWordSyntheticPackage,
+  REAL_WORD_SYNTHETIC_SUGGESTION,
+  resolvedText,
   suggestion,
 } from "./UpdateSuggestionCommandTestHelper";
 
-/** Collaborator mocks shared by the module mocks below. */
-const mocks = vi.hoisted(() => ({
-  locate: vi.fn(),
-  findComment: vi.fn(),
-  observe: vi.fn(),
-  execute: vi.fn(),
-  applyAt: vi.fn(),
-  insertAll: vi.fn(),
-}));
+/** Builds persisted suggestion identity titles for the fake host. */
+const identity = new ApplySuggestionIdentityBuilder();
 
-vi.mock("../../resolve-suggestion/SuggestionLocator", () => ({
-  SuggestionLocator: class {
-    locateResolutionArtifacts(target: Suggestion) {
-      return mocks.locate(target);
-    }
+/** Title the application stores for one suggestion state. */
+function titleFor(target: ReturnType<typeof suggestion>): string {
+  return identity.serializeReplaceIdentity(identity.buildReplaceIdentity(target));
+}
 
-    findColocatedStylisticComment(target: Suggestion, wrapper: unknown) {
-      return mocks.findComment(target, wrapper);
-    }
-  },
-}));
-
-vi.mock("../../resolve-suggestion/SuggestionResolutionObserver", () => ({
-  SuggestionResolutionObserver: class {
-    observeResolutionCandidates(...args: unknown[]) {
-      return mocks.observe(...args);
-    }
-  },
-}));
-
-vi.mock("../../resolve-suggestion/ResolveSuggestionOperationalExecutor", () => ({
-  ResolveSuggestionOperationalExecutor: class {
-    execute(...args: unknown[]) {
-      return mocks.execute(...args);
-    }
-  },
-}));
-
-vi.mock("../../ApplySuggestionCommand", () => ({
-  ApplySuggestionCommand: class {
-    applyAt(...args: unknown[]) {
-      return mocks.applyAt(...args);
-    }
-  },
-}));
-
-vi.mock("../../apply-comments/PendingCommentExecutor", () => ({
-  PendingCommentExecutor: class {
-    insertAll(comments: unknown[]) {
-      return mocks.insertAll(comments);
-    }
-  },
-}));
-
-setLocateMock(mocks.locate);
-
-describe("UpdateSuggestionCommand.update", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    mocks.execute.mockResolvedValue({ attempted: 2, completed: 2, remaining: 0 });
-    mocks.observe.mockResolvedValue({
-      observationStatus: "confirmed-pending",
-      selectedComment: { comment: {} },
-    });
-    mocks.findComment.mockResolvedValue(null);
-  });
-
+describe("UpdateSuggestionCommand", () => {
   afterEach(() => {
     delete (globalThis as unknown as { Word?: unknown }).Word;
   });
 
-  /** Builds the contexts and mocks of one successful update run. */
-  function successSetup(trackingMode: "off" | "trackAll") {
-    const tag = "stylistic-update-operation:s1";
-    const controls: unknown[] = [];
-    const opControl = makeControl(
-      tag,
-      makeRange({ current: "perro", original: "", searchHits: [{}] })
+  it("changes and restores the proposal in one host write each, keeping comments and tracking mode", async () => {
+    const original = REAL_WORD_SYNTHETIC_SUGGESTION;
+    const other = { id: "999", authorName: "Otra Persona", content: "Comentario ajeno" };
+    const packageXml = realWordSyntheticPackage();
+    const fake = createFakeWord({
+      suggestion: original,
+      packageXml,
+      title: titleFor(original),
+      comments: [other],
+    });
+    const markersOf = (xml: string) =>
+      Array.from(xml.matchAll(/<w:customXmlInsRange(Start|End) w:id="([0-9]+)"/g)).map(
+        (match) => `${match[1] === "Start" ? "S" : "E"}${match[2]}`
+      );
+
+    await new UpdateSuggestionCommand().update(original, "nuevo");
+    expect(fake.operations).toEqual(["mode:off", "title", "insert:off", "mode:trackAll"]);
+    expect(fake.insertedPackages).toHaveLength(1);
+    expect(fake.insertedPackages[0]).toContain("[Lab]");
+    expect(fake.insertedPackages[0]).toContain("/word/comments.xml");
+    expect(fake.insertedPackages[0]).not.toContain("Comentario ajeno");
+    expect(markersOf(fake.insertedPackages[0]!)).toEqual(["E0", "S2", "E2", "S4", "E4", "S6"]);
+    expect(fake.insertedPackages[0]!.indexOf('<w:customXmlInsRangeStart w:id="6"')).toBeGreaterThan(
+      fake.insertedPackages[0]!.indexOf(">nuevo<")
     );
-    const first = makeContext({
-      wrapper: { current: "gato", original: "perro" },
-      controls,
-      trackingMode,
-      onInsert: () => {
-        controls.push(opControl);
-        return opControl;
-      },
-    });
-    const second = makeContext({ controls, trackingMode });
-    const verified = makeContext({ wrapper: { current: "nuevo", original: "perro" } });
-    const cleanup = makeContext({ controls, trackingMode });
-    queueWrapper(first.wrapper);
-    queueWrapper(first.wrapper);
-    queueWrapper(verified.wrapper);
-    installRuns([first.context, second.context, verified.context, cleanup.context]);
-    mocks.applyAt.mockResolvedValueOnce({
-      success: true,
-      pendingComment: { suggestionId: "s1", tag: "stylistic:track-change:s1", content: "c" },
-    });
-    return { cleanup, opControl, first };
-  }
+    expect(fake.package().split('<w:customXmlInsRangeEnd w:id="6"/>').length - 1).toBe(1);
+    expect(resolvedText(fake.package(), original, "accept")).toBe("nuevo");
+    expect(resolvedText(fake.package(), original, "reject")).toBe("old phrase");
 
-  it.each(["trackAll", "off"] as const)(
-    "rejects inside the wrapper, applies again and verifies with tracking %s",
-    async (mode) => {
-      const { cleanup, opControl, first } = successSetup(mode);
-      if (mode === "off") {
-        mocks.observe.mockResolvedValueOnce({
-          observationStatus: "confirmed-pending",
-          selectedComment: null,
-        });
-      }
-
-      await new UpdateSuggestionCommand().update(suggestion(), "nuevo", "perro");
-
-      expect(first.tracking.mode).toBe(mode);
-      expect(mocks.execute).toHaveBeenCalledOnce();
-      expect(mocks.applyAt).toHaveBeenCalledOnce();
-      if (mode === "off") expect(mocks.insertAll).not.toHaveBeenCalled();
-      else {
-        expect(mocks.insertAll).toHaveBeenCalledWith([
-          expect.objectContaining({ suggestionId: "s1" }),
-        ]);
-      }
-      expect(opControl.delete).toHaveBeenCalledWith(true);
-      expect(cleanup.tracking.mode).toBe(mode);
-    }
-  );
-
-  /** Builds one early-failure context pair where the operation control is created then the run fails. */
-  function earlyFailure(observeStatus: string | null, executeError: string | null) {
-    const tag = "stylistic-update-operation:s1";
-    const controls: unknown[] = [];
-    const first = makeContext({
-      wrapper: { current: "gato", original: "perro" },
-      controls,
-      onInsert: () => {
-        controls.push(makeControl(tag, makeRange({ current: "perro", original: "" })));
-        return controls[0];
-      },
-    });
-    const recoveryRead = makeContext({ wrapper: { current: "gato", original: "perro" } });
-    const cleanup = makeContext({ controls, trackingMode: "off" });
-    queueWrapper(first.wrapper);
-    queueWrapper(first.wrapper);
-    queueWrapper(recoveryRead.wrapper);
-    installRuns([first.context, recoveryRead.context, cleanup.context]);
-    if (observeStatus) {
-      mocks.observe.mockResolvedValueOnce({
-        observationStatus: observeStatus,
-        selectedComment: null,
-      });
-    }
-    if (executeError) {
-      mocks.execute.mockResolvedValueOnce({
-        attempted: 1,
-        completed: 0,
-        remaining: 1,
-        error: executeError,
-      });
-    }
-  }
-
-  it("refuses before writing when the wrapper, fresh mark, observation or executor fails", async () => {
-    const missing = makeContext({ wrapper: null });
-    queueWrapper(null);
-    installRuns([missing.context]);
-    await expect(
-      new UpdateSuggestionCommand().update(suggestion(), "nuevo", "perro")
-    ).rejects.toThrow("No se encontró la marca pendiente");
-
-    const lost = makeContext({
-      wrapper: { current: "gato", original: "perro" },
-      onInsert: () => ({}),
-    });
-    queueWrapper(lost.wrapper);
-    queueWrapper(null);
-    installRuns([lost.context]);
-    await expect(
-      new UpdateSuggestionCommand().update(suggestion(), "nuevo", "perro")
-    ).rejects.toThrow("No se encontró la marca tras conservar el lugar");
-
-    earlyFailure("unobservable", null);
-    await expect(
-      new UpdateSuggestionCommand().update(suggestion(), "nuevo", "perro")
-    ).rejects.toThrow("no expuso los cambios pendientes");
-
-    earlyFailure(null, "boom");
-    await expect(
-      new UpdateSuggestionCommand().update(suggestion(), "nuevo", "perro")
-    ).rejects.toThrow("boom");
-    expect(mocks.applyAt).not.toHaveBeenCalled();
+    const changed = { ...original, suggestedText: "nuevo" };
+    await new UpdateSuggestionCommand().update(changed, "first proposal");
+    expect(fake.insertedPackages).toHaveLength(2);
+    expect(markersOf(fake.insertedPackages[1]!)).toEqual(["E0", "S2", "E2", "S4", "E4", "S6"]);
+    expect(fake.mode()).toBe("trackAll");
+    expect(resolvedText(fake.package(), changed, "accept")).toBe("first proposal");
+    expect(resolvedText(fake.package(), changed, "reject")).toBe("old phrase");
+    expect(fake.package().split('<w:customXmlInsRangeEnd w:id="6"/>').length - 1).toBe(1);
+    expect(fake.context.document.body.getComments().items).toHaveLength(1);
   });
 
-  it("ignores cleanup and recovery-read failures after a failed update", async () => {
-    const first = makeContext({
-      wrapper: { current: "gato", original: "perro" },
-      onInsert: () => ({}),
+  it("leaves the document and tracking mode as they were when the mark is missing or the host write fails", async () => {
+    const original = suggestion();
+    const packageXml = pendingWrapperPackage({
+      suggestion: original,
+      title: titleFor(original),
+      innerTag: `stylistic:track-change:${original.id}`,
     });
-    queueWrapper(first.wrapper);
-    queueWrapper(first.wrapper);
-    installRuns([first.context]);
-    mocks.observe.mockResolvedValueOnce({
-      observationStatus: "unobservable",
-      selectedComment: null,
+    const fake = createFakeWord({
+      suggestion: original,
+      packageXml,
+      title: titleFor(original),
+      failWrite: true,
     });
 
-    await expect(
-      new UpdateSuggestionCommand().update(suggestion(), "nuevo", "perro")
-    ).rejects.toThrow("no expuso los cambios pendientes");
-  });
-
-  it("puts the previous proposal back when apply fails and the mark is missing with an intact place", async () => {
-    const tag = "stylistic-update-operation:s1";
-    const controls: unknown[] = [];
-    const opControl = makeControl(
-      tag,
-      makeRange({ current: "perro", original: "", searchHits: [{}] })
+    await expect(new UpdateSuggestionCommand().update(original, "nuevo")).rejects.toThrow(
+      "host write failed"
     );
-    const first = makeContext({
-      wrapper: { current: "gato", original: "perro" },
-      controls,
-      onInsert: () => {
-        controls.push(opControl);
-        return opControl;
-      },
-    });
-    const apply = makeContext({ controls });
-    const recoveryRead = makeContext({ controls });
-    const putBack = makeContext({ controls });
-    const putBackCleanup = makeContext({ controls, trackingMode: "off" });
-    const finallyCleanup = makeContext({ controls, trackingMode: "off" });
-    queueWrapper(first.wrapper);
-    queueWrapper(first.wrapper);
-    queueWrapper(null);
-    installRuns([
-      first.context,
-      apply.context,
-      recoveryRead.context,
-      putBack.context,
-      putBackCleanup.context,
-      finallyCleanup.context,
-    ]);
-    const pendingComment = {
-      suggestionId: "s1",
-      tag: "stylistic:track-change:s1",
-      content: "c",
-    };
-    mocks.applyAt
-      .mockResolvedValueOnce({ success: false, error: "apply failed" })
-      .mockResolvedValueOnce({ success: true, pendingComment });
+    expect(fake.insertedPackages).toHaveLength(1);
+    expect(fake.mode()).toBe("trackAll");
+    expect(resolvedText(fake.package(), original, "accept")).toBe("gato");
+    expect(resolvedText(fake.package(), original, "reject")).toBe("perro");
 
-    await expect(
-      new UpdateSuggestionCommand().update(suggestion(), "nuevo", "perro")
-    ).rejects.toThrow("apply failed");
-    expect(mocks.applyAt).toHaveBeenCalledTimes(2);
-    expect(mocks.insertAll).toHaveBeenCalledWith([pendingComment]);
-  });
-
-  it("reports a default apply failure when the command gives no message", async () => {
-    successSetup("off");
-    mocks.applyAt.mockReset().mockResolvedValueOnce({ success: false });
-    mocks.observe.mockResolvedValueOnce({
-      observationStatus: "confirmed-pending",
-      selectedComment: null,
+    const missing = createFakeWord({
+      suggestion: original,
+      packageXml,
+      title: titleFor(original),
+      missingWrapper: true,
     });
 
-    await expect(
-      new UpdateSuggestionCommand().update(suggestion(), "nuevo", "perro")
-    ).rejects.toThrow("No se pudo aplicar la nueva propuesta");
-  });
+    await expect(new UpdateSuggestionCommand().update(original, "nuevo")).rejects.toThrow(
+      "No se encontró la marca pendiente de la sugerencia."
+    );
+    expect(missing.operations).toEqual([]);
+    expect(missing.mode()).toBe("trackAll");
 
-  it("throws when the restored text changed, the anchor is ambiguous or the operation control is missing", async () => {
-    const tag = "stylistic-update-operation:s1";
-    const runCase = async (opRange: unknown | null) => {
-      const controls: unknown[] = [];
-      const first = makeContext({
-        wrapper: { current: "gato", original: "perro" },
-        controls,
-        onInsert: () => {
-          controls.push(makeControl(tag, opRange ?? makeRange({ current: "perro", original: "" })));
-          return controls[0];
-        },
-      });
-      const apply = makeContext({ controls: opRange === null ? [] : controls });
-      const recoveryRead = makeContext({ wrapper: { current: "gato", original: "perro" } });
-      const cleanup = makeContext({ controls: [], trackingMode: "off" });
-      queueWrapper(first.wrapper);
-      queueWrapper(first.wrapper);
-      queueWrapper(recoveryRead.wrapper);
-      installRuns([first.context, apply.context, recoveryRead.context, cleanup.context]);
-      return new UpdateSuggestionCommand().update(suggestion(), "nuevo", "perro");
-    };
-
-    await expect(
-      runCase(makeRange({ current: "otro", original: "", searchHits: [{}] }))
-    ).rejects.toThrow("texto original bajo la propuesta cambió");
-    await expect(
-      runCase(makeRange({ current: "perro", original: "", searchHits: [{}, {}] }))
-    ).rejects.toThrow("No se pudo ubicar el texto original");
-    await expect(runCase(null)).rejects.toThrow("No se encontró el control de la operación");
-  });
-
-  it("fails verification when Word does not show the new proposal", async () => {
-    const tag = "stylistic-update-operation:s1";
-    const controls: unknown[] = [];
-    const first = makeContext({
-      wrapper: { current: "gato", original: "perro" },
-      controls,
-      onInsert: () => {
-        controls.push(
-          makeControl(tag, makeRange({ current: "perro", original: "", searchHits: [{}] }))
-        );
-        return controls[0];
-      },
-    });
-    const apply = makeContext({ controls });
-    const verified = makeContext({ wrapper: { current: "otro", original: "perro" } });
-    const recoveryRead = makeContext({ wrapper: { current: "gato", original: "perro" } });
-    const cleanup = makeContext({ controls, trackingMode: "off" });
-    queueWrapper(first.wrapper);
-    queueWrapper(first.wrapper);
-    queueWrapper(verified.wrapper);
-    queueWrapper(recoveryRead.wrapper);
-    installRuns([
-      first.context,
-      apply.context,
-      verified.context,
-      recoveryRead.context,
-      cleanup.context,
-    ]);
-    mocks.applyAt.mockResolvedValueOnce({ success: true });
-
-    await expect(
-      new UpdateSuggestionCommand().update(suggestion(), "nuevo", "perro")
-    ).rejects.toThrow("Word no confirmó");
-  });
-});
-
-describe("UpdateSuggestionCommand.putBack and cleanupOperation", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-  });
-
-  afterEach(() => {
-    delete (globalThis as unknown as { Word?: unknown }).Word;
-  });
-
-  it("applies the previous proposal at the operation control and cleans up", async () => {
-    const tag = "stylistic-update-operation:s1";
-    const controls = [
-      makeControl(tag, makeRange({ current: "perro", original: "", searchHits: [{}] })),
-    ];
-    const apply = makeContext({ controls });
-    const cleanup = makeContext({ controls, trackingMode: "trackAll" });
-    installRuns([apply.context, cleanup.context]);
-    mocks.applyAt.mockResolvedValueOnce({
-      success: true,
-      pendingComment: { suggestionId: "s1", tag: "stylistic:track-change:s1", content: "c" },
+    const off = createFakeWord({
+      suggestion: original,
+      packageXml,
+      title: titleFor(original),
+      mode: "off",
+      failWrite: true,
     });
 
-    await expect(
-      new UpdateSuggestionCommand().putBack(suggestion(), "gato", "perro")
-    ).resolves.toBe(true);
-    expect(mocks.applyAt).toHaveBeenCalledOnce();
-    expect(mocks.insertAll).not.toHaveBeenCalled();
+    await expect(new UpdateSuggestionCommand().update(original, "nuevo")).rejects.toThrow(
+      "host write failed"
+    );
+    expect(off.mode()).toBe("off");
+    expect(resolvedText(off.package(), original, "accept")).toBe("gato");
+    expect(resolvedText(off.package(), original, "reject")).toBe("perro");
   });
 
-  it("returns false for a missing control, changed place, ambiguous anchor, failed apply or host error", async () => {
-    const tag = "stylistic-update-operation:s1";
-    const missing = makeContext({ controls: [] });
-    const changed = makeContext({
-      controls: [makeControl(tag, makeRange({ current: "otro", original: "", searchHits: [{}] }))],
+  it("keeps tracking off when it was already off", async () => {
+    const original = suggestion();
+    const packageXml = pendingWrapperPackage({
+      suggestion: original,
+      title: titleFor(original),
+      innerTag: `stylistic:track-change:${original.id}`,
     });
-    const ambiguous = makeContext({
-      controls: [
-        makeControl(tag, makeRange({ current: "perro", original: "", searchHits: [{}, {}] })),
-      ],
+    const fake = createFakeWord({
+      suggestion: original,
+      packageXml,
+      title: titleFor(original),
+      mode: "off",
     });
-    const failedApply = makeContext({
-      controls: [makeControl(tag, makeRange({ current: "perro", original: "", searchHits: [{}] }))],
-    });
-    installRuns([missing.context, changed.context, ambiguous.context, failedApply.context]);
-    mocks.applyAt.mockResolvedValueOnce({ success: false });
 
-    const command = new UpdateSuggestionCommand();
-    await expect(command.putBack(suggestion(), "gato", "perro")).resolves.toBe(false);
-    await expect(command.putBack(suggestion(), "gato", "perro")).resolves.toBe(false);
-    await expect(command.putBack(suggestion(), "gato", "perro")).resolves.toBe(false);
-    await expect(command.putBack(suggestion(), "gato", "perro")).resolves.toBe(false);
-    installRuns([]);
-    await expect(command.putBack(suggestion(), "gato", "perro")).resolves.toBe(false);
-  });
-
-  it("cleans up with tracking off already set or turned off and restored", async () => {
-    const tag = "stylistic-update-operation:s1";
-    const offControl = makeControl(tag, makeRange({ current: "perro", original: "" }));
-    const onControl = makeControl(tag, makeRange({ current: "perro", original: "" }));
-    const offContext = makeContext({ controls: [offControl], trackingMode: "off" });
-    const onContext = makeContext({ controls: [onControl], trackingMode: "trackAll" });
-    const empty = makeContext({ controls: [] });
-    installRuns([offContext.context, onContext.context, empty.context]);
-
-    const command = new UpdateSuggestionCommand();
-    await command.cleanupOperation(suggestion());
-    await command.cleanupOperation(suggestion());
-    await command.cleanupOperation(suggestion());
-
-    expect(offControl.delete).toHaveBeenCalledWith(true);
-    expect(onControl.delete).toHaveBeenCalledWith(true);
-    expect(onContext.tracking.mode).toBe("trackAll");
+    await new UpdateSuggestionCommand().update(original, "nuevo");
+    expect(fake.operations).toEqual(["title", "insert:off"]);
+    expect(fake.mode()).toBe("off");
   });
 });

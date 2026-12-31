@@ -90,3 +90,5 @@ export { UnsupportedContent } from './wordOoxml/unsupportedContent/unsupportedCo
 export { resolve, changesIn } from './wordOoxml/resolve/resolve'
 export { replaceTracked, formatTracked, commentOn, commentAt } from './wordOoxml/revise/revise'
 export type { Meta } from './wordOoxml/revise/revise.types'
+export { updatedProposalPackage } from './wordOoxml/updateProposal/updateProposal'
+export type { ProposalComment, ProposalUpdateInput } from './wordOoxml/updateProposal/updateProposal.types'

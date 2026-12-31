@@ -42,7 +42,13 @@ export class ReviewLedger {
 
   /** Rebuilds a ledger from its stored form. The caller checks the schema version. */
   static fromSnapshot(snapshot: ReviewLedgerSnapshot): ReviewLedger {
-    return new ReviewLedger(snapshot.entries.map((entry) => ({ ...entry })));
+    return new ReviewLedger(
+      snapshot.entries.map((entry) => {
+        const copy: LedgerEntry = { ...entry };
+        delete (copy as LedgerEntry & { update?: unknown }).update;
+        return copy;
+      })
+    );
   }
 
   /** Entries oldest first. */
@@ -92,54 +98,22 @@ export class ReviewLedger {
     return this.withReview(resolution.suggestionId, toResolutionReviewRecord(resolution));
   }
 
-  /** Records an update before the document changes: checkpoint, initial proposal on first change and origin. */
-  startUpdate(
+  /** Changes the proposal keeping the entry identity and review state. */
+  setProposal(
     suggestionId: string,
     from: string,
     to: string,
     origin: ProposalOrigin
   ): ReviewLedger {
-    return this.withEntry(suggestionId, (entry) => ({
-      ...entry,
-      update: { from, to },
-      initialText: entry.initialText ?? from,
-      origin,
-    }));
-  }
-
-  /** Removes the checkpoint once the document changed, showing the new proposal. */
-  finishUpdate(suggestionId: string): ReviewLedger {
     return this.withEntry(suggestionId, (entry) => {
-      if (!entry.update) {
-        return entry;
-      }
-      const { to } = entry.update;
+      const initialText = entry.initialText ?? from;
       const changed: LedgerEntry = {
         ...entry,
         suggestion: { ...entry.suggestion, suggestedText: to },
+        initialText,
+        origin,
       };
-      delete changed.update;
-      if (changed.initialText !== undefined && to === changed.initialText) {
-        delete changed.initialText;
-        delete changed.origin;
-      }
-      return changed;
-    });
-  }
-
-  /** Removes the checkpoint once the document kept the previous proposal, showing it again. */
-  undoUpdate(suggestionId: string): ReviewLedger {
-    return this.withEntry(suggestionId, (entry) => {
-      if (!entry.update) {
-        return entry;
-      }
-      const { from } = entry.update;
-      const changed: LedgerEntry = {
-        ...entry,
-        suggestion: { ...entry.suggestion, suggestedText: from },
-      };
-      delete changed.update;
-      if (changed.initialText !== undefined && from === changed.initialText) {
+      if (to === initialText) {
         delete changed.initialText;
         delete changed.origin;
       }
@@ -222,12 +196,8 @@ export class ReviewLedger {
       return this;
     }
     const current = this.items[index] as LedgerEntry;
-    const changed = change(current);
-    if (changed === current) {
-      return this;
-    }
     const entries = [...this.items];
-    entries[index] = changed;
+    entries[index] = change(current);
     return new ReviewLedger(entries);
   }
 }

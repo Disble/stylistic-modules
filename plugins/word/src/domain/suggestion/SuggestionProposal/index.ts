@@ -1,8 +1,1 @@
-export {
-  documentProposal,
-  originalMatchesAnchor,
-  proposalOutputText,
-  proposalOfEntry,
-  proposalText,
-  recoveryFound,
-} from "./SuggestionProposal.helpers";
+export { proposalOfEntry, proposalText } from "./SuggestionProposal.helpers";

@@ -3,7 +3,7 @@ import {
   STYLISTIC_IDENTITY_TITLE_PREFIX,
   STYLISTIC_TAG_PREFIX,
 } from "../../../infrastructure/config";
-import { hasValidGroup, resolvePersistedTrackChangeSubtype } from "./ReplaceIdentityParser.helpers";
+import { hasValidGroup } from "./ReplaceIdentityParser.helpers";
 
 /**
  * Parses persisted operational-wrapper identity metadata from a Content Control
@@ -52,10 +52,13 @@ export function isValidOperationalReplaceIdentity(
   }
 
   const expectedTag = `${STYLISTIC_TAG_PREFIX}${suggestion.type}:${suggestion.id}`;
-  const expectedSubtype = resolvePersistedTrackChangeSubtype(suggestion);
   const persistedSubtype = identity.trackChangeSubtype ?? "replace";
 
-  if (persistedSubtype !== expectedSubtype) {
+  if (
+    persistedSubtype !== "replace" &&
+    persistedSubtype !== "delete-only" &&
+    persistedSubtype !== "formatting"
+  ) {
     return false;
   }
 
@@ -71,7 +74,7 @@ export function isValidOperationalReplaceIdentity(
     return false;
   }
 
-  if (expectedSubtype === "delete-only") {
+  if (persistedSubtype === "delete-only") {
     return (
       identity.deletedSideRef?.kind === "anchor" &&
       identity.deletedSideRef.role === "delete-side" &&
@@ -79,7 +82,7 @@ export function isValidOperationalReplaceIdentity(
     );
   }
 
-  if (expectedSubtype === "formatting") {
+  if (persistedSubtype === "formatting") {
     return (
       identity.formatSideRef?.kind === "content-control" &&
       identity.formatSideRef.role === "format-side" &&

@@ -3,7 +3,7 @@ import { W } from '../package/package.constants'
 import type { Action } from './resolve.types'
 
 /** Whether the run only carries a comment reference. */
-function isCommentReferenceRun(el: Element): boolean {
+export function isCommentReferenceRun(el: Element): boolean {
   if (!isW(el, 'r')) {
     return false
   }

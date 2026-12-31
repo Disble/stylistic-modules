@@ -1,1 +1,0 @@
-export { SuggestionProposalGuard } from "./SuggestionProposalGuard";

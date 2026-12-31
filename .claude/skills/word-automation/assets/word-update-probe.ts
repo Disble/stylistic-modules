@@ -9,13 +9,15 @@ import { WordCustomXmlReviewLedgerAdapter } from "../../../../plugins/word/src/a
 import { WordPendingSuggestionArtifactsAdapter } from "../../../../plugins/word/src/adapters/word/ledger/WordPendingSuggestionArtifactsAdapter";
 import { ReviewLedgerRepository } from "../../../../plugins/word/src/domain/review/ReviewLedgerRepository";
 import { SuggestionUpdateWorkflow } from "../../../../plugins/word/src/domain/suggestion/SuggestionUpdateWorkflow";
-import { SuggestionProposalGuard } from "../../../../plugins/word/src/domain/suggestion/SuggestionProposalGuard";
+import { buildPackage } from "../../../../packages/core/src/wordOoxml/package/package";
 import {
   STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX,
   STYLISTIC_TAG_PREFIX,
 } from "../../../../plugins/word/src/infrastructure/config";
 
 const MARK = "WORDPROBE ";
+const TRACK_ON = "TrackAll";
+const TRACK_OFF = "Off";
 const P1 = `${MARK}Alpha old phrase and beta second cup stay.`;
 const P2 = `${MARK}A plain word and gamma old note end.`;
 const P3 = `${MARK}Unrelated alpha line.`;
@@ -107,13 +109,81 @@ function describeError(error: unknown): string {
   return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 }
 
+function updateErrorFields(error: unknown): Record<string, unknown> {
+  const value = (error ?? {}) as {
+    name?: unknown;
+    message?: unknown;
+    code?: unknown;
+    debugInfo?: { errorLocation?: unknown };
+  };
+  return {
+    name: value.name ?? null,
+    message: value.message ?? (error instanceof Error ? error.message : String(error)),
+    code: value.code ?? null,
+    errorLocation: value.debugInfo?.errorLocation ?? null,
+  };
+}
+
 function production() {
   const repo = new ReviewLedgerRepository(
     new WordCustomXmlReviewLedgerAdapter(),
-    new WordPendingSuggestionArtifactsAdapter(),
-    word
+    new WordPendingSuggestionArtifactsAdapter()
   );
-  return { repo, workflow: new SuggestionUpdateWorkflow(word, repo) };
+  const updatePort = {
+    async updatePendingSuggestion(target: SuggestionLike, text: string): Promise<void> {
+      try {
+        await word.updatePendingSuggestion(target, text);
+      } catch (error) {
+        log(`EVIDENCE updatePendingSuggestion rejected ${JSON.stringify(updateErrorFields(error))}`);
+        throw error;
+      }
+    },
+  };
+  return { repo, workflow: new SuggestionUpdateWorkflow(updatePort, repo) };
+}
+
+async function logNotUpdated(
+  repo: ReviewLedgerRepository,
+  target: SuggestionLike,
+  text: string,
+  status: string
+): Promise<void> {
+  try {
+    const proposal = await proposalText(target.id);
+    const entry = await repo.entry(target.id);
+    const document = await inspectDocument();
+    log(
+      `EVIDENCE update-not-updated ${JSON.stringify({
+        id: target.id,
+        requested: text,
+        status,
+        proposal,
+        entry,
+        document,
+      })}`
+    );
+  } catch (error) {
+    log(`EVIDENCE update-not-updated-log-failed ${describeError(error)}`);
+  }
+}
+
+async function updateProposal(
+  workflow: SuggestionUpdateWorkflow,
+  repo: ReviewLedgerRepository,
+  target: SuggestionLike,
+  text: string,
+  origin: "author" | "alternative"
+) {
+  try {
+    const outcome = await workflow.updateSuggestion(target, text, origin);
+    if (outcome.status !== "updated") {
+      await logNotUpdated(repo, target, text, outcome.status);
+    }
+    return outcome;
+  } catch (error) {
+    await logNotUpdated(repo, target, text, "threw");
+    throw error;
+  }
 }
 
 async function prepare(): Promise<void> {
@@ -124,6 +194,13 @@ async function prepare(): Promise<void> {
     [P1, P2, P3].forEach((text) => document.body.insertParagraph(text, "End"));
     await context.sync();
     (await findTextInParagraph(context, P1, "second cup")).font.bold = true;
+    await context.sync();
+    document.body.insertOoxml(
+      buildPackage(
+        '<w:ins w:id="901" w:author="Otra Autora" w:date="2026-12-30T00:00:00Z"><w:r><w:t xml:space="preserve">WORDPROBE Otra autora afuera.</w:t></w:r></w:ins>'
+      ),
+      Word.InsertLocation.end
+    );
     await context.sync();
     document.changeTrackingMode = Word.ChangeTrackingMode.trackAll;
     (await findTextInParagraph(context, P3, "alpha")).insertText("beta", Word.InsertLocation.replace);
@@ -147,25 +224,74 @@ async function prepare(): Promise<void> {
 async function updateRestore(): Promise<void> {
   const { repo, workflow } = production();
   check((await repo.restore()).status === "restored", "ledger restored");
-  const card = (await repo.entry(S1.id))!.suggestion;
-  const initial = await word.readSuggestionMark(card);
-  check(initial.present && initial.proposal === "first proposal" && initial.originalText === S1.anchor, "initial mark");
-  check((await workflow.updateSuggestion(card, "second proposal", "author")).status === "updated", "change s1");
+  const initial = await inspectDocument();
+  const commentsBefore = initial.comments as string[];
+  const foreignBefore = (initial.tracked as string[]).filter((change) => change.endsWith(":Otra Autora"));
+  check(commentsBefore.length === 1 && commentsBefore[0]!.includes("[Lab]"), "commented suggestion has its comment and the others do not");
+  check(foreignBefore.length >= 1, "another author's change exists outside the marks");
+  check((await trackingMode()) === TRACK_ON, "tracking starts on");
+  let card = (await repo.entry(S1.id))!.suggestion;
+  check((await proposalText(S1.id)) === "first proposal", "initial mark");
+  check((await updateProposal(workflow, repo, card, "second proposal", "author")).status === "updated", "change s1");
   let after = await repo.entry(S1.id);
   check(after!.initialText === "first proposal" && after!.origin === "author" && !after!.update, "ledger after change");
-  check((await word.readSuggestionMark(after!.suggestion)).proposal === "second proposal", "mark shows second");
-  check((await countComments()) >= 1, "comment stays");
-  check((await workflow.updateSuggestion(after!.suggestion, "third proposal", "author")).status === "updated", "change twice");
+  check((await proposalText(S1.id)) === "second proposal", "mark shows second");
+  check((await updateProposal(workflow, repo, after!.suggestion, "third proposal", "author")).status === "updated", "change twice");
   after = await repo.entry(S1.id);
   check(after!.initialText === "first proposal", "initial kept");
-  check((await workflow.updateSuggestion(after!.suggestion, "first proposal", "author")).status === "updated", "restore");
+  check((await updateProposal(workflow, repo, after!.suggestion, "first proposal", "author")).status === "updated", "restore");
   after = await repo.entry(S1.id);
   check(after!.initialText === undefined && after!.origin === undefined && !after!.update, "restore clears fields");
+  check((await updateProposal(workflow, repo, after!.suggestion, "", "author")).status === "updated", "delete s1");
+  after = await repo.entry(S1.id);
+  check(after!.suggestion.suggestedText === "", "ledger delete s1");
+  check((await updateProposal(workflow, repo, after!.suggestion, "first proposal", "author")).status === "updated", "restore from delete");
+  after = await repo.entry(S1.id);
+  check(after!.suggestion.suggestedText === "first proposal" && after!.initialText === undefined && after!.origin === undefined, "delete restore clears fields");
+  check((await updateProposal(workflow, repo, after!.suggestion, "**old phrase**", "author")).status === "updated", "bold s1");
+  after = await repo.entry(S1.id);
+  check(after!.suggestion.suggestedText === "**old phrase**", "ledger bold s1");
+  check((await updateProposal(workflow, repo, after!.suggestion, "*old phrase*", "author")).status === "updated", "italic s1");
+  after = await repo.entry(S1.id);
+  check(after!.suggestion.suggestedText === "*old phrase*", "ledger italic s1");
+  check((await updateProposal(workflow, repo, after!.suggestion, "first proposal", "author")).status === "updated", "restore from formatting");
+  after = await repo.entry(S1.id);
+  check(after!.suggestion.suggestedText === "first proposal" && after!.initialText === undefined && after!.origin === undefined, "formatting restore clears fields");
+  check((await proposalText(S2.id)) === "third cup", "neighbor s2 unchanged by s1 edits");
+  check(JSON.stringify((await inspectDocument()).comments) === JSON.stringify(commentsBefore), "comments unchanged after s1 edits");
+  check((await trackingMode()) === TRACK_ON, "tracking stays on after edits");
+
   const neighbor = (await repo.entry(S2.id))!.suggestion;
-  check((await workflow.updateSuggestion(neighbor, "fourth cup", "author")).status === "updated", "change s2");
-  check((await word.readSuggestionMark(after!.suggestion)).proposal === "first proposal", "s1 unchanged");
-  const neighborAfter = (await repo.entry(S2.id))!.suggestion;
-  await workflow.updateSuggestion(neighborAfter, "third cup", "author");
+  check((await updateProposal(workflow, repo, neighbor, "fourth cup", "author")).status === "updated", "change s2");
+  check((await proposalText(S2.id)) === "fourth cup", "mark shows s2 change");
+  check((await proposalText(S1.id)) === "first proposal", "s1 unchanged");
+  check((await undoOnce()) === true, "one undo succeeds");
+  check((await proposalText(S2.id)) === "third cup", "one undo restores the mark");
+  let neighborAfter = await repo.entry(S2.id);
+  check(neighborAfter?.suggestion.suggestedText === "fourth cup", "ledger keeps card-sent text after undo");
+  check((await updateProposal(workflow, repo, neighborAfter!.suggestion, "third cup", "author")).status === "updated", "align s2 after undo");
+
+  await setTrackingMode("Off");
+  check((await trackingMode()) === TRACK_OFF, "tracking set off");
+  neighborAfter = await repo.entry(S2.id);
+  check((await updateProposal(workflow, repo, neighborAfter!.suggestion, "off cup", "author")).status === "updated", "change s2 with tracking off");
+  check((await proposalText(S2.id)) === "off cup", "mark shows tracking-off change");
+  check((await trackingMode()) === TRACK_OFF, "tracking stays off after edit");
+  neighborAfter = await repo.entry(S2.id);
+  check((await updateProposal(workflow, repo, neighborAfter!.suggestion, "third cup", "author")).status === "updated", "restore s2 with tracking off");
+  check((await proposalText(S2.id)) === "third cup", "mark restored with tracking off");
+  check((await trackingMode()) === TRACK_OFF, "tracking still off after restore");
+  await setTrackingMode("TrackAll");
+  check((await trackingMode()) === TRACK_ON, "tracking restored on");
+
+  const final = await inspectDocument();
+  check(JSON.stringify(final.comments) === JSON.stringify(commentsBefore), "comments unchanged");
+  check(
+    JSON.stringify((final.tracked as string[]).filter((change) => change.endsWith(":Otra Autora"))) ===
+      JSON.stringify(foreignBefore),
+    "another author's change unchanged"
+  );
+  check((await proposalText(S1.id)) === "first proposal" && (await proposalText(S2.id)) === "third cup", "neighbors restored");
   await saveDocument();
 }
 
@@ -179,10 +305,17 @@ async function verify(): Promise<void> {
   check(evidence.comments.length >= 1, "comment persisted");
   check(evidence.tracked.some((change: string) => change.includes("Formatted")), "bold revision persisted");
   check(evidence.tracked.some((change: string) => change.includes(":beta:")), "foreign revision persisted");
-  const { repo } = production();
+  check(evidence.tracked.some((change: string) => change.includes("Otra autora afuera.") && change.includes("Otra Autora")), "another author change persisted");
+  const { repo, workflow } = production();
   await repo.restore();
   const entry = await repo.entry(S1.id);
   check(entry?.suggestion.suggestedText === "first proposal" && !entry.update, "ledger restored s1");
+  check((await updateProposal(workflow, repo, entry!.suggestion, "after reopen", "author")).status === "updated", "edit after reopen");
+  check((await proposalText(S1.id)) === "after reopen", "reopened edit shown");
+  const edited = await repo.entry(S1.id);
+  check((await updateProposal(workflow, repo, edited!.suggestion, "first proposal", "author")).status === "updated", "restore after reopen");
+  const restored = await repo.entry(S1.id);
+  check(restored?.suggestion.suggestedText === "first proposal" && restored.initialText === undefined, "reopen edit restored");
 }
 
 /** Runs both special suggestions through change, restore, accept and reject, plus plain accept and reject. */
@@ -211,40 +344,24 @@ async function acceptance(): Promise<void> {
     analysisId: `acceptance-${Date.now()}`, isSelection: false, recordedAt: new Date().toISOString(),
     suggestions: cases, failures: [],
   });
-  const originalRead = word.readSuggestionMark.bind(word);
-  let reads = 0;
-  word.readSuggestionMark = async (target: SuggestionLike) => {
-    reads += 1;
-    return originalRead(target);
-  };
   for (const item of cases) {
     let card = (await repo.entry(item.id))!.suggestion;
-    const mark = await word.readSuggestionMark(card);
-    log(`EVIDENCE ${item.id} originalText=${JSON.stringify(mark.originalText)} proposal=${JSON.stringify(mark.proposal)}`);
+    log(`EVIDENCE ${item.id} proposal=${JSON.stringify(await proposalText(item.id))}`);
     if (item.special) {
-      const changed = await workflow.updateSuggestion(card, "otra propuesta", "author");
+      const changed = await updateProposal(workflow, repo, card, "otra propuesta", "author");
       check(changed.status === "updated", `${item.id} changed`);
       card = (await repo.entry(item.id))!.suggestion;
-      const restored = await workflow.updateSuggestion(card, item.suggestedText, "author");
+      const restored = await updateProposal(workflow, repo, card, item.suggestedText, "author");
       check(restored.status === "updated", `${item.id} restored`);
       card = (await repo.entry(item.id))!.suggestion;
-      const finalChange = await workflow.updateSuggestion(card, "propuesta final", "author");
+      const finalChange = await updateProposal(workflow, repo, card, "propuesta final", "author");
       check(finalChange.status === "updated", `${item.id} changed before resolution`);
       card = (await repo.entry(item.id))!.suggestion;
     }
-    reads = 0;
-    const guard = new SuggestionProposalGuard(
-      {
-        acceptSuggestion: (target, comment) => word.acceptSuggestion(target),
-        rejectSuggestion: (target, comment) => word.rejectSuggestion(target),
-      },
-      workflow
-    );
     const result = item.action === "accept"
-      ? await guard.acceptSuggestion(card)
-      : await guard.rejectSuggestion(card);
+      ? await word.acceptSuggestion(card)
+      : await word.rejectSuggestion(card);
     check(result.status === (item.action === "accept" ? "accepted" : "rejected"), `${item.id} ${item.action}`);
-    if (!item.special) check(reads === 0, `${item.id} did not read the mark for accept/reject`);
   }
 }
 
@@ -274,6 +391,43 @@ async function findTextInParagraph(context: Word.RequestContext, paragraphText: 
   await context.sync();
   if (hits.items.length !== 1) throw new Error(`"${needle}" found ${hits.items.length} times`);
   return hits.items[0];
+}
+
+
+async function proposalText(id: string): Promise<string | undefined> {
+  return Word.run(async (context) => {
+    const controls = context.document.contentControls;
+    controls.load("items/tag,items/text");
+    await context.sync();
+    const tag = `${STYLISTIC_TAG_PREFIX}track-change:${id}`;
+    const control = controls.items.find((item) => item.tag === tag);
+    return control ? control.text : undefined;
+  });
+}
+
+
+async function trackingMode(): Promise<string> {
+  return Word.run(async (context) => {
+    context.document.load("changeTrackingMode");
+    await context.sync();
+    return String(context.document.changeTrackingMode);
+  });
+}
+
+async function setTrackingMode(mode: "TrackAll" | "Off"): Promise<void> {
+  await Word.run(async (context) => {
+    context.document.changeTrackingMode =
+      mode === "Off" ? Word.ChangeTrackingMode.off : Word.ChangeTrackingMode.trackAll;
+    await context.sync();
+  });
+}
+
+async function undoOnce(): Promise<boolean> {
+  return Word.run(async (context) => {
+    const result = context.document.undo(1);
+    await context.sync();
+    return result.value === true;
+  });
 }
 
 async function saveDocument(): Promise<void> {

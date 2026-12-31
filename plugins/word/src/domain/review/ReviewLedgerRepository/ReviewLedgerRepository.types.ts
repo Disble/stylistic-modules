@@ -6,7 +6,7 @@ type ReviewLedgerUnavailableReason =
 
 /** Outcome of restoring the ledger when the task pane opens. */
 export type ReviewLedgerRestoreResult =
-  | { status: "restored"; ledger: ReviewLedger; recoveryConflicts?: number }
+  | { status: "restored"; ledger: ReviewLedger }
   | { status: "unavailable"; reason: ReviewLedgerUnavailableReason };
 
 /** The repository's view of the stored ledger once it has been read. */

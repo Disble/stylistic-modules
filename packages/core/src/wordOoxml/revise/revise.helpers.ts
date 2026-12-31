@@ -142,12 +142,22 @@ function ensureRPr(run: Element, prefix: string): Element {
   return rPr
 }
 
+/** Whether a WordprocessingML on/off property is explicitly enabled. */
+function propertyEnabled(el: Element): boolean {
+  const value = el.getAttributeNS(W, 'val') || el.getAttribute('w:val') || ''
+  if (value === '') {
+    return true
+  }
+  const lower = value.toLowerCase()
+  return lower !== '0' && lower !== 'false' && lower !== 'off'
+}
+
 /** A copy of the properties as they were (without an earlier change record), and whether `tag` is already set. */
 function previousProperties(rPr: Element, tag: string, prefix: string): { previous: Element; hasTag: boolean } {
   const previous = rPr.ownerDocument.createElementNS(W, prefix + 'rPr')
   let hasTag = false
   for (let c = rPr.firstChild; c; c = c.nextSibling) {
-    if (isElement(c) && isW(c, tag)) {
+    if (isElement(c) && isW(c, tag) && propertyEnabled(c)) {
       hasTag = true
     }
     if (isElement(c) && !isW(c, 'rPrChange')) {
@@ -185,7 +195,16 @@ export function formatRun(run: Element, tag: string, meta: Meta, changeId: numbe
   const rPr = ensureRPr(run, prefix)
   const found = previousProperties(rPr, tag, prefix)
   dropPropertyChanges(rPr)
-  if (!found.hasTag) addFormat(rPr, tag, prefix)
+  if (!found.hasTag) {
+    for (let c = rPr.firstChild; c; ) {
+      const next = c.nextSibling
+      if (isElement(c) && isW(c, tag)) {
+        rPr.removeChild(c)
+      }
+      c = next
+    }
+    addFormat(rPr, tag, prefix)
+  }
   const change = doc.createElementNS(W, prefix + 'rPrChange')
   change.setAttributeNS(W, prefix + 'id', String(changeId))
   change.setAttributeNS(W, prefix + 'author', meta.author)

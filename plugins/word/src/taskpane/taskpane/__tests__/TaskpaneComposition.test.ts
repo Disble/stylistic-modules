@@ -17,7 +17,6 @@ const doubles = vi.hoisted(() => ({
   navigateToText: vi.fn(),
   acceptSuggestion: vi.fn(),
   rejectSuggestion: vi.fn(),
-  readSuggestionMark: vi.fn(),
   updatePendingSuggestion: vi.fn(),
   ledgerLoad: vi.fn(),
   ledgerSave: vi.fn(),
@@ -30,10 +29,7 @@ const doubles = vi.hoisted(() => ({
 vi.mock("../../../adapters/word/WordAdapter", () => ({
   WordAdapter: class {
     navigateToText = doubles.navigateToText;
-    readSuggestionMark = doubles.readSuggestionMark;
     updatePendingSuggestion = doubles.updatePendingSuggestion;
-    putBackPendingSuggestion = vi.fn().mockResolvedValue(true);
-    cleanupSuggestionUpdateOperation = vi.fn().mockResolvedValue(undefined);
   },
 }));
 vi.mock("../../../adapters/word/ledger/WordCustomXmlReviewLedgerAdapter", () => ({
@@ -71,9 +67,18 @@ vi.mock("../../../domain/review/ReviewLedgerRecordingResolver", () => ({
 }));
 
 import { createTaskpaneComposition } from "../taskpane.helpers";
-import { CONFLICT_UPDATE_MESSAGE } from "../../../domain/suggestion/SuggestionUpdateWorkflow/SuggestionUpdateWorkflow.constants";
+import { registerWordTaskQueue } from "../../ResolutionQueueStore";
 import type { Hub } from "@stylistic/hub-client";
-import { ReviewLedger } from "@stylistic/ui";
+import {
+  editResultsPanelSuggestion,
+  getResultsPanelState,
+  resetResultsPanelState,
+  restoreResultsPanel,
+  restoreResultsPanelSuggestion,
+  saveResultsPanelSuggestion,
+  setResultsPanelSuggestionDraft,
+  ReviewLedger,
+} from "@stylistic/ui";
 import type { Suggestion } from "@stylistic/ui";
 
 describe("createTaskpaneComposition", () => {
@@ -84,12 +89,6 @@ describe("createTaskpaneComposition", () => {
     doubles.diagnosticsOptions = undefined;
     doubles.diagnosticsHub = undefined;
     doubles.readInquiry.mockReset().mockResolvedValue({ paragraphs: [] });
-    doubles.readSuggestionMark.mockReset().mockImplementation(async (target: Suggestion) => ({
-      present: true,
-      proposal: target.suggestedText,
-      originalText: target.anchor,
-      original: "intact",
-    }));
     doubles.updatePendingSuggestion.mockReset().mockResolvedValue(undefined);
     doubles.ledgerLoad.mockReset().mockResolvedValue({ status: "absent" });
     doubles.ledgerSave.mockReset().mockResolvedValue(undefined);
@@ -242,7 +241,7 @@ describe("createTaskpaneComposition", () => {
     expect(doubles.updatePendingSuggestion).toHaveBeenCalledOnce();
   });
 
-  it("reports a failed update when the host reading throws", async () => {
+  it("reports a failed update without touching the ledger when the host write throws", async () => {
     doubles.ledgerLoad.mockResolvedValue({
       status: "loaded",
       snapshot: ReviewLedger.empty()
@@ -255,15 +254,21 @@ describe("createTaskpaneComposition", () => {
         })
         .toSnapshot(),
     });
-    doubles.readSuggestionMark.mockRejectedValueOnce(new Error("host busy"));
-    const { bootstrapRuntime } = createTaskpaneComposition();
+    doubles.updatePendingSuggestion.mockRejectedValueOnce(new Error("host busy"));
+    const { bootstrapRuntime, reviewLedgerRepository } = createTaskpaneComposition();
 
     await expect(
       bootstrapRuntime.cardRendererDeps.updateSuggestion!(SUGGESTION, "nuevo", "author")
     ).resolves.toEqual({ status: "failed" });
+    expect(doubles.updatePendingSuggestion).toHaveBeenCalledOnce();
+    expect(doubles.ledgerSave).not.toHaveBeenCalled();
+    const entry = await reviewLedgerRepository.entry(SUGGESTION.id);
+    expect(entry?.suggestion.suggestedText).toBe("texto sugerido");
+    expect(entry).not.toHaveProperty("initialText");
+    expect(entry).not.toHaveProperty("origin");
   });
 
-  it("does not write the mark or announce success when the checkpoint save fails", async () => {
+  it("records the completed Word edit in memory when metadata storage fails after it", async () => {
     doubles.ledgerLoad.mockResolvedValue({
       status: "loaded",
       snapshot: ReviewLedger.empty()
@@ -281,119 +286,86 @@ describe("createTaskpaneComposition", () => {
 
     await expect(
       bootstrapRuntime.cardRendererDeps.updateSuggestion!(SUGGESTION, "turquesa", "author")
-    ).resolves.toEqual({ status: "failed" });
-    expect(doubles.updatePendingSuggestion).not.toHaveBeenCalled();
+    ).resolves.toEqual({ status: "updated" });
+    expect(doubles.updatePendingSuggestion).toHaveBeenCalledOnce();
+    expect(doubles.ledgerSave).toHaveBeenCalledOnce();
     const entry = await reviewLedgerRepository.entry(SUGGESTION.id);
-    expect(entry?.suggestion.suggestedText).toBe("texto sugerido");
-    expect(entry).not.toHaveProperty("update");
+    expect(entry).toMatchObject({
+      suggestion: { suggestedText: "turquesa" },
+      initialText: "texto sugerido",
+      origin: "author",
+    });
   });
 
-  it("reports failure and preserves the recovery checkpoint when final persistence fails", async () => {
-    doubles.ledgerLoad.mockResolvedValue({
-      status: "loaded",
-      snapshot: ReviewLedger.empty()
-        .recordAnalysis({
-          analysisId: "a1",
-          isSelection: false,
-          recordedAt: "2026-12-30T10:00:00.000Z",
-          suggestions: [SUGGESTION],
-          failures: [],
-        })
-        .toSnapshot(),
-    });
-    let saves = 0;
-    doubles.ledgerSave.mockImplementation(async () => {
-      saves += 1;
-      if (saves === 2) throw new Error("host busy");
-    });
-    const { bootstrapRuntime, reviewLedgerRepository } = createTaskpaneComposition();
+  it("fails without writing when the ledger is absent, blocked or unreadable", async () => {
+    doubles.ledgerLoad.mockResolvedValue({ status: "unsupported", schemaVersion: 9 });
+    const { bootstrapRuntime } = createTaskpaneComposition();
 
     await expect(
-      bootstrapRuntime.cardRendererDeps.updateSuggestion!(SUGGESTION, "turquesa", "author")
+      bootstrapRuntime.cardRendererDeps.updateSuggestion!(SUGGESTION, "nuevo", "author")
     ).resolves.toEqual({ status: "failed" });
-    expect(doubles.updatePendingSuggestion).toHaveBeenCalledOnce();
-    const entry = await reviewLedgerRepository.entry(SUGGESTION.id);
-    expect(entry?.suggestion.suggestedText).toBe("texto sugerido");
-    expect(entry?.update).toEqual({ from: "texto sugerido", to: "turquesa" });
-  });
-
-  it("propagates the guard conflict error shape unchanged and adopts the known document proposal", async () => {
-    const stale = { ...SUGGESTION, suggestedText: "celeste" };
-    doubles.ledgerLoad.mockResolvedValue({
-      status: "loaded",
-      snapshot: ReviewLedger.empty()
-        .recordAnalysis({
-          analysisId: "a1",
-          isSelection: false,
-          recordedAt: "2026-12-30T10:00:00.000Z",
-          suggestions: [stale],
-          failures: [],
-        })
-        .startUpdate(SUGGESTION.id, "celeste", "turquesa", "author")
-        .finishUpdate(SUGGESTION.id)
-        .toSnapshot(),
-    });
-    doubles.readSuggestionMark.mockResolvedValueOnce({
-      present: true,
-      proposal: "celeste",
-      originalText: SUGGESTION.anchor,
-      original: "intact",
-    });
-    const { bootstrapRuntime, reviewLedgerRepository } = createTaskpaneComposition();
-
-    const failure = await bootstrapRuntime.cardRendererDeps
-      .acceptSuggestion({ ...SUGGESTION, suggestedText: "turquesa" }, "comentario")
-      .catch((error: unknown) => error);
-
-    expect(failure).toMatchObject({
-      message: CONFLICT_UPDATE_MESSAGE,
-      status: "conflict",
-      text: "celeste",
-    });
-    expect(doubles.acceptSuggestion).not.toHaveBeenCalled();
-    expect(doubles.rejectSuggestion).not.toHaveBeenCalled();
-    expect((await reviewLedgerRepository.entry(SUGGESTION.id))?.suggestion.suggestedText).toBe(
-      "celeste"
-    );
-  });
-  it("refuses a changed-original resolution without adoption or resolving", async () => {
-    const stale = { ...SUGGESTION, suggestedText: "celeste" };
-    doubles.ledgerLoad.mockResolvedValue({
-      status: "loaded",
-      snapshot: ReviewLedger.empty()
-        .recordAnalysis({
-          analysisId: "a1",
-          isSelection: false,
-          recordedAt: "2026-12-30T10:00:00.000Z",
-          suggestions: [stale],
-          failures: [],
-        })
-        .startUpdate(SUGGESTION.id, "celeste", "turquesa", "author")
-        .finishUpdate(SUGGESTION.id)
-        .toSnapshot(),
-    });
-    doubles.readSuggestionMark.mockResolvedValueOnce({
-      present: true,
-      proposal: "turquesa",
-      originalText: "gris",
-      original: "intact",
-    });
-    const { bootstrapRuntime, reviewLedgerRepository } = createTaskpaneComposition();
-
-    const failure = await bootstrapRuntime.cardRendererDeps
-      .acceptSuggestion({ ...SUGGESTION, suggestedText: "turquesa" }, "comentario")
-      .catch((error: unknown) => error);
-
-    expect(failure).toMatchObject({
-      message: CONFLICT_UPDATE_MESSAGE,
-      status: "conflict",
-    });
-    expect(failure).not.toHaveProperty("text");
-    expect(doubles.acceptSuggestion).not.toHaveBeenCalled();
-    expect(doubles.rejectSuggestion).not.toHaveBeenCalled();
+    expect(doubles.updatePendingSuggestion).not.toHaveBeenCalled();
     expect(doubles.ledgerSave).not.toHaveBeenCalled();
-    expect((await reviewLedgerRepository.entry(SUGGESTION.id))?.suggestion.suggestedText).toBe(
-      "turquesa"
-    );
+  });
+
+  it("edits and restores a panel card through the real serial queue without deadlocking", async () => {
+    const snapshot = ReviewLedger.empty()
+      .recordAnalysis({
+        analysisId: "a1",
+        isSelection: false,
+        recordedAt: "2026-12-30T10:00:00.000Z",
+        suggestions: [SUGGESTION],
+        failures: [],
+      })
+      .toSnapshot();
+    doubles.ledgerLoad.mockResolvedValue({ status: "loaded", snapshot });
+    registerWordTaskQueue();
+    resetResultsPanelState();
+    const { bootstrapRuntime, reviewLedgerRepository } = createTaskpaneComposition();
+    restoreResultsPanel(snapshot.entries, bootstrapRuntime.cardRendererDeps);
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const work = (async () => {
+        editResultsPanelSuggestion(SUGGESTION.id);
+        setResultsPanelSuggestionDraft(SUGGESTION.id, "nuevo");
+        await saveResultsPanelSuggestion(SUGGESTION.id);
+        expect(getResultsPanelState().cards[0]).toMatchObject({
+          suggestion: { suggestedText: "nuevo" },
+          initialText: "texto sugerido",
+          updateAnnouncement: "Propuesta guardada. La sugerencia sigue pendiente.",
+        });
+        await restoreResultsPanelSuggestion(SUGGESTION.id);
+      })();
+      await Promise.race([
+        work,
+        new Promise<never>((_, reject) => {
+          deadline = setTimeout(() => reject(new Error("queue deadlocked")), 1000);
+        }),
+      ]);
+      expect(getResultsPanelState().cards[0]).toMatchObject({
+        suggestion: { suggestedText: "texto sugerido" },
+        updateAnnouncement: "Propuesta inicial restaurada. La sugerencia sigue pendiente.",
+      });
+      expect(doubles.updatePendingSuggestion).toHaveBeenCalledTimes(2);
+      expect(doubles.ledgerSave).toHaveBeenCalledTimes(2);
+      expect((await reviewLedgerRepository.entry(SUGGESTION.id))?.suggestion.suggestedText).toBe(
+        "texto sugerido"
+      );
+    } finally {
+      if (deadline) {
+        clearTimeout(deadline);
+      }
+      resetResultsPanelState();
+    }
+  });
+
+  it("accepts and rejects directly through the recording resolver", async () => {
+    const { bootstrapRuntime } = createTaskpaneComposition();
+
+    await bootstrapRuntime.cardRendererDeps.acceptSuggestion(SUGGESTION, "comentario");
+    await bootstrapRuntime.cardRendererDeps.rejectSuggestion(SUGGESTION, "comentario");
+
+    expect(doubles.acceptSuggestion).toHaveBeenCalledOnce();
+    expect(doubles.rejectSuggestion).toHaveBeenCalledOnce();
   });
 });

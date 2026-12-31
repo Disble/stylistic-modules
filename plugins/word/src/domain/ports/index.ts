@@ -10,4 +10,3 @@ export type {
   IUserCorrectionPreferencesPort,
   IUserPreferencesPort,
 } from "./ports.types";
-export type { SuggestionMarkReading, SuggestionUpdateRecoveryAction } from "./ports.types";

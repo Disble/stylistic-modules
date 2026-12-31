@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DocumentSnapshot } from "../../domain/addressing/DocumentSnapshot.types";
-import { ReviewLedger } from "@stylistic/ui";
+import { REVIEW_LEDGER_SCHEMA_VERSION, ReviewLedger } from "@stylistic/ui";
 import type { ReviewLedgerSnapshot } from "@stylistic/ui";
 import {
   createOffice,
@@ -537,5 +537,32 @@ describe("taskpane review ledger wiring", () => {
     );
     expect(saved).toEqual(["resolution-requested", "resolved"]);
     expect(getResultsPanelState().cards[0].state).toBe("accepted");
+  });
+
+  it("restores a pending card from a stored entry with an obsolete update field without reading or writing Word", async () => {
+    const legacyEntry = {
+      analysisId: "a1",
+      recordedAt: "2026-12-08T09:00:00.000Z",
+      isSelection: false,
+      suggestion: makeSuggestion({ id: "s-1", suggestedText: "celeste" }),
+      review: { kind: "pending" as const },
+      update: { from: "celeste", to: "turquesa" },
+    };
+    const snapshot: ReviewLedgerSnapshot = {
+      schemaVersion: REVIEW_LEDGER_SCHEMA_VERSION,
+      entries: [legacyEntry],
+    };
+    mocks.ledgerLoad.mockResolvedValue({ status: "loaded", snapshot });
+    mocks.getPendingSuggestionIds.mockResolvedValue(new Set(["s-1"]));
+
+    const opened = await openTaskpane();
+
+    expect(opened.getTaskpaneShellState().status.visible).toBe(false);
+    expect(mocks.updatePendingSuggestion).not.toHaveBeenCalled();
+    expect(mocks.ledgerSave).not.toHaveBeenCalled();
+    expect(opened.getResultsPanelState().cards[0]).toMatchObject({
+      cardGroup: "active",
+      state: "pending",
+    });
   });
 });

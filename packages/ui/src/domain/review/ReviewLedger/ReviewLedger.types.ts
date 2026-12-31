@@ -1,4 +1,4 @@
-import type { ProposalOrigin, UpdateCheckpoint } from "@stylistic/core";
+import type { ProposalOrigin } from "@stylistic/core";
 import type {
   LocateFailureStage,
   SuggestionApplicationFailure,
@@ -57,8 +57,6 @@ export interface LedgerEntry {
   initialText?: string;
   /** Where the current proposal came from, when it is not the initial one. */
   origin?: ProposalOrigin;
-  /** The checkpoint of an update in progress, removed when the document matches it. */
-  update?: UpdateCheckpoint;
 }
 
 /** Plain, serializable form of the ledger, as stored in the document. */

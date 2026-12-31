@@ -37,7 +37,6 @@ import type {
 import { ReviewLedgerRecordingResolver } from "../../domain/review/ReviewLedgerRecordingResolver";
 import { ReviewLedgerRepository } from "../../domain/review/ReviewLedgerRepository";
 import { ReviewSessionMediator } from "../../domain/review/ReviewSessionMediator";
-import { SuggestionProposalGuard } from "../../domain/suggestion/SuggestionProposalGuard";
 import { SuggestionUpdateWorkflow } from "../../domain/suggestion/SuggestionUpdateWorkflow";
 import { proposalOfEntry } from "../../domain/suggestion/SuggestionProposal";
 import { DEFAULT_PROFILES, POLL_INTERVAL_MS } from "../../infrastructure/config";
@@ -45,7 +44,6 @@ import { createFetchRequest } from "../../infrastructure/hub/HubFetchTransport";
 import { buildHubApiBaseUrl, readHubToken } from "../../infrastructure/hub/HubConnection.helpers";
 import type { ResultsPanelDeps } from "@stylistic/ui";
 import type { TaskpaneAnalysisHandlersRuntime } from "../TaskpaneAnalysisHandlers";
-import { enqueueWordTask } from "../ResolutionQueueStore";
 import { refreshCleanupVisibility } from "../TaskpaneBootstrap";
 import type { TaskpaneBootstrapRuntime } from "../TaskpaneBootstrap";
 import type { TaskpaneComposition } from "./taskpane.types";
@@ -88,8 +86,7 @@ export function createTaskpaneComposition(): TaskpaneComposition {
     );
   const reviewLedgerRepository = new ReviewLedgerRepository(
     new WordCustomXmlReviewLedgerAdapter(),
-    new WordPendingSuggestionArtifactsAdapter(),
-    documentPort
+    new WordPendingSuggestionArtifactsAdapter()
   );
   const reviewSessionMediator = new ReviewSessionMediator(
     documentPort,
@@ -101,7 +98,6 @@ export function createTaskpaneComposition(): TaskpaneComposition {
     reviewLedgerRepository
   );
   const updateWorkflow = new SuggestionUpdateWorkflow(documentPort, reviewLedgerRepository);
-  const resolutionGuard = new SuggestionProposalGuard(recordingResolver, updateWorkflow);
   const runningUpdates = new Map<
     string,
     { text: string; origin: ProposalOrigin; promise: Promise<UpdateOutcome> }
@@ -117,14 +113,9 @@ export function createTaskpaneComposition(): TaskpaneComposition {
         ? running.promise
         : Promise.resolve({ status: "failed" });
     }
-    let outcome: UpdateOutcome = { status: "failed" };
-    const promise = enqueueWordTask(async () => {
-      try {
-        outcome = await updateWorkflow.updateSuggestion(target, text, origin);
-      } catch {
-        outcome = { status: "failed" };
-      }
-    }).then(() => outcome);
+    const promise = updateWorkflow
+      .updateSuggestion(target, text, origin)
+      .catch((): UpdateOutcome => ({ status: "failed" }));
     runningUpdates.set(target.id, { text, origin, promise });
     void promise.finally(() => {
       runningUpdates.delete(target.id);
@@ -168,8 +159,8 @@ export function createTaskpaneComposition(): TaskpaneComposition {
   // Deps injected into the card renderer: closures over the ports above.
   const cardRendererDeps: ResultsPanelDeps = {
     navigateToText: (target) => documentPort.navigateToText(target),
-    acceptSuggestion: (s, comment) => resolutionGuard.acceptSuggestion(s, comment),
-    rejectSuggestion: (s, comment) => resolutionGuard.rejectSuggestion(s, comment),
+    acceptSuggestion: (s, comment) => recordingResolver.acceptSuggestion(s, comment),
+    rejectSuggestion: (s, comment) => recordingResolver.rejectSuggestion(s, comment),
     discardSuggestions: (ids) => reviewLedgerRepository.discard(ids),
     reinstateSuggestions: (discarded) => reviewLedgerRepository.reinstate(discarded),
     inquiries,
