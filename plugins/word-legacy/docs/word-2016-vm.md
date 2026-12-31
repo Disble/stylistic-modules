@@ -36,10 +36,11 @@ From an elevated PowerShell in the plugin folder, one command creates a fresh VM
 
 It takes `-VmName` (default `oldword`), `-Root` (default `E:\vm`) and `-WordBuild` (default `16.0.9126.2116`). With no
 `STYLISTIC_VM_PASSWORD` it generates one and saves it in `<Root>\<VmName>.credential.xml`. It stops if a VM or disk with
-that name exists and never deletes or overwrites one. It builds the VM with `build-vm.ps1` (179 s), waits for boot
-(~50 s) and PowerShell Direct, and runs `install-office.ps1`, which copies `office2016.xml` and runs the Office Deployment
-Tool `/configure` directly with `Version="16.0.9126.2116" Channel="Current"`, `es-es`, ProPlusRetail with every app
-except Word excluded, and `<Updates Enabled="FALSE" />`. The old route (install current Office and then run
+that name exists and never deletes or overwrites one. Measured on `oldword3` in an elevated session: build 300 s,
+boot 64 s, pinned Office install 317 s; the generated credential file works and Word 16.0.9126.2116 edits. It builds the
+VM with `build-vm.ps1`, waits for boot and PowerShell Direct, and runs `install-office.ps1`, which copies
+`office2016.xml` and runs the Office Deployment Tool `/configure` directly with `Version="16.0.9126.2116"
+Channel="Current"`, `es-es`, ProPlusRetail with every app except Word excluded, and `<Updates Enabled="FALSE" />`. The old route (install current Office and then run
 `OfficeC2RClient.exe /update user updatetoversion=...`) does not work and is not used. It disables the Office update
 tasks, then checks that Word opens a synthetic document, closes the Spanish sign-in window, enters a sentence and reads
 it back. It prints the Word build, whether Word edits and the day the Office trial ends.
@@ -74,7 +75,7 @@ Details and evidence are in [odd/tasks/legacy-addin.md](../odd/tasks/legacy-addi
 
 | Fault in Word 2016 (WordApi 1.1, Trident) | Consequence | How the module copes | Evidence |
 | --- | --- | --- | --- |
-| On start, unactivated Office 2016 opens the Spanish sign-in window «Iniciar sesión para configurar Office». | Word.run waits until it is dismissed; English dialog labels do not find it. | Click its X at (989, 78) on the 1024×768 guest desktop; also try the Spanish dialog labels. | oldword2 run, 2026-12-31 |
+| On start, unactivated Office 2016 opens the Spanish sign-in window «Iniciar sesión para configurar Office»; a fresh Windows 10 also shows the «Redes» discoverability flyout over it. | Word.run waits until the sign-in window is dismissed; the flyout catches a click meant for the window's X. | `build-vm.ps1` writes `HKLM\SYSTEM\CurrentControlSet\Control\Network\NewNetworkWindowOff` into the offline SYSTEM hive before first logon, so the flyout stays away; the check clicks the sign-in X at (989, 78) on the 1024×768 guest desktop. | oldword2 run, 2026-12-31; oldword3 creation, 2026-12-31 |
 | `paragraph.search` trims a trailing space from the hit. | A target ending in a space loses it when marked or found by search. | Read marks and original text from OOXML; never infer a conflict from search. | L6, L7; [legacy-addin.md](../odd/tasks/legacy-addin.md) |
 | `paragraph.text` carries U+0005 where a comment is referenced and leaves out deleted text. | Displayed text cannot tell a comment reference or a deletion from edits. | Read text and marks from `getOoxml` with the library. | L6; [legacy-addin.md](../odd/tasks/legacy-addin.md) |
 | The body package ends with one empty paragraph the document does not have. | Paragraph counts differ by one on a real document. | `readDocument` drops the extra final empty paragraph. | L11; [legacy-addin.md](../odd/tasks/legacy-addin.md) |
