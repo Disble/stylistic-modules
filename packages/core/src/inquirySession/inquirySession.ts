@@ -378,7 +378,12 @@ export class InquirySession {
     const partial = this.livePartial
     this.attemptToken += 1
     this.endAttempt()
-    if (active) this.pushAttempt(active, { kind: 'stopped' }, steps, partial)
+    if (active) {
+      const failure: InquiryFailure = { kind: 'stopped' }
+      if (active.model !== undefined) failure.model = active.model
+      if (active.provider !== undefined) failure.provider = active.provider
+      this.pushAttempt(active, failure, steps, partial)
+    }
     this.notify()
   }
 

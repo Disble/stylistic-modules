@@ -1081,6 +1081,8 @@ describe('continuity of an inquiry', () => {
     const session = new InquirySession(card, surrounding, ask, undefined, {
       progress: true,
       stopOf,
+      models: modelOptions,
+      defaultModel: 'a/uno',
       later: () => () => undefined
     })
     session.edit('¿Por qué?')
@@ -1095,11 +1097,19 @@ describe('continuity of an inquiry', () => {
     expect(session.history).toHaveLength(1)
     expect(session.history[0]).toMatchObject({
       kind: 'attempt',
-      attempt: { question: '¿Por qué?', failure: { kind: 'stopped' }, steps: [], retried: false }
+      attempt: {
+        question: '¿Por qué?',
+        failure: { kind: 'stopped', model: 'a/uno', provider: 'Proveedor A' },
+        steps: [],
+        retried: false
+      }
     })
     const stopped = session.history[0]
     expect(stopped?.kind === 'attempt' ? inquiryNotice(stopped.attempt.failure, undefined, []) : undefined)
       .toMatchObject({ kind: 'stopped', title: 'Detuviste la respuesta' })
+    session.chooseModel('b/dos')
+    expect(stopped?.kind === 'attempt' ? inquiryNotice(stopped.attempt.failure, 'b/dos', modelOptions) : undefined)
+      .toMatchObject({ kind: 'stopped', actions: [{ id: 'retry', label: 'Reintentar con Dos', primary: true }] })
     late.resolve(reply)
     return sent.then(() => {
       expect(session.history).toHaveLength(1)
