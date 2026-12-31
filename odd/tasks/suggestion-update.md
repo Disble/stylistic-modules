@@ -31,11 +31,12 @@ S4. Known facts of real Word (Word 16.0.20625).
 - In Word 2016 the same call was measured on 2026-12-16 for marking, accepting and rejecting; changing a proposal there is still to be proved.
 - Cleaning controls while tracking is on leaves revisions that block later marks: clean with tracking off and restore the author's setting. Word sometimes leaves empty Added revisions next to a wrapper: compare only revisions with text. Time and check with a real read after the write, never an empty `sync`.
 
-S5. The Hub learns the text the author accepted. Today feedback sends only id, action and comment, so accepting «turquesa» would teach the profile that «celeste» was right.
-- `GET /inquiries/availability` adds `proposalText: true`. Only then a client sends the new optional fields; a Hub that does not announce it receives today's bytes, and today's clients keep working.
-- Feedback: optional `proposal: { text, origin }`, `origin` is `alternative` (came from the inquiry, also if edited later) or `author`; sent only when the final proposal is not the initial one, on accept and on reject. The Hub stores it with the decision and every reader that says what was accepted or rejected (profile update, feedback step, metrics text) uses it. The initial suggestion is never overwritten.
-- Inquiry follow-up: optional `currentText`, sent when the proposal is not the one of the first question, so the investigator knows it. The stored first card does not change.
-- OPEN question (not decided): whether the Hub should learn the text retouched by hand in Word — read the mark on accept, send that text, accept anyway if it cannot be read.
+S5. One rule: what the card holds at that moment is what counts.
+- On accept and on reject, that text is what the profile learns, through the usual workflow, which does not change. The Hub code at ca6353c already does this: keep it.
+- On asking the investigator, first question or follow-up, it receives what the card holds then. Check it with the real panel and Hub.
+- The state (consulted; final wording initial, alternative or edited; an alternative edited later stays an alternative) is only stored as data for metrics. No screen, no reader for now.
+- What is done outside the extension, such as retouching or undoing in Word, is not detected, read or sent.
+- The optional fields and `proposalText` stay as the way to send it.
 
 S6. «Consultar» after a restart. User, with every beta.3 installed: «oye, estoy con las betas y desaparecio la nueva feature por completo». The plugin asked once while the Hub was restarting and took the refused connection for a denial.
 - No answer (no connection, 5xx, 408, 429) is not a denial. The panel asks again every 5 seconds until it is answered; the entries then appear by themselves. Any other 4xx, or `available` not true, is final until the next review or token.
@@ -69,21 +70,24 @@ Panel host: `ResultsPanelDeps.updateSuggestion?(target, text, origin): Promise<U
 - [ ] T2 | S1, S2, S7 | worker | Shared card and Obsidian, end to end
 - [ ] T3 | S1-S4 | worker | Word: one step, remove the recovery, real run | Risk: item 1
 - [ ] T4 | S1-S4, S7 | worker | Word before 2024: one step, remove the recovery, card | Risk: item 1
-- [x] T5 | S5 | worker, Hub | Final text and origin in feedback and follow-up | Risk: item 3 | 3dc3a6f initial implementation; follow-ups pending
-- [ ] T6 | S1-S7 | verifier | Real Word, Word 2016 included, Obsidian code paths, both directions of compatibility; then the judges read the finished code
+- [ ] T5 | S5 | worker, Hub | done as far as learning goes; left: store whether the suggestion was consulted, if it is not stored yet
+- [ ] T6 | S1-S7 | verifier | Real use of the three plugins (Word, Word 2016 included, Obsidian), both directions of compatibility; then the standard code review. No judges for code: they are for the parent's plans.
 - [ ] T7 | S4 | worker | Word 2016 VM that can be created again with one command; administrator rights only to create it
+- [ ] T8 | S7, mockups 10/11 | worker | Panel in the three plugins and what the Hub needs for it: «Detener respuesta» and the notices with «Reintentar»; detail to be written after comparing mockups 10 and 11 with the three panels
+
+Acceptance for T8: what is in the mockups is built, demo pieces apart; what is not in them is removed.
+
+Tests are written per functionality the author can use (edit, restore, accept, reject, ask, stop, retry), never per variable, branch or helper; tests of deleted pieces are deleted. VM and lab tools are deprioritized.
 
 Word 2016 proof (the T6 part and T7) is legacy compatibility: important, but not blocking for the rest; it does not hold back Word, Obsidian or the Hub. Only the release of the old plugin waits for it.
 
 Integration: `44d59d6` (2399 tests). Hub suite: 3519 tests.
 
 Limits agreed with the user: one git worktree per writer; complete assignments, back only with the gate's quick checks and the coverage of their files passing; one verification, one correction round, one beta. Before passing eight assignments the parent stops and says why.
-Left for later: «Detener respuesta» and the notices with «Reintentar» of mockup 11.
 
 ## Known limitations
 
 - Another person's tracked changes inside the same mark are not handled when the proposal is edited from the panel.
-- If the author retouches in Word and then presses «Editar», the field shows the earlier proposal.
 
 ## Log
 
@@ -102,3 +106,9 @@ L11. 2026-12-30. On another person's change inside the mark: «si eso pasa, qué
 L12. 2026-12-30. On Word 2016: «No, lo vamos a hacer funcionar allí.» «hay que probarlo en el word.» «necesitamos poder recrear la VM para testing si es necesario volverla a crear en el futuro, marcando que se necesita admin para conseguirlo»
 L13. 2026-12-30. Facts: the first version was wrong because it removed the mark and made another in about eight steps; all the recovery came from that. In a synthetic document it deleted another author's insertion. Judgment Day round 1 rejected the first redesign with 23 severe findings (18 and 5). Two real-Word runs were measured with their result tables in brief: the first run passed the five S3 rows, Ctrl+Z then accept, external edit and neighbours, and legacy mark/change/restore/accept/reject/save/reopen/put-back; the second run passed the six update transitions accept/reject, outside changes and comments in the complex case, shape detection without writing, one undo, save/reopen and second change, tracking on/off, and modern baselines, while legacy resolve/updateMark failed on nested `w:sdt` and left foreign changes untouched. Nothing of this was in the published betas.
 L14. 2026-12-30. «lo del word 2016 es compatibilidad legacy, importante sí, bloqueante para lo demás, no.»
+L15. 2026-12-30. «Lo que está en las maquetas es lo que yo evaluaré. Si algo no está, no lo aprobaré. Así de simple. Si algo está demás, tampoco lo aprobaré.»
+L16. 2026-12-30. «Aprende lo que tenga la tarjeta en el momento que rechazaste.»
+L17. 2026-12-30. «El investigador debe saber lo que tenga la tarjeta en ese momento. Como es lógico y natural. Hay que hacer que suceda.»
+L18. 2026-12-30. «Lo que hagan por fuera de la extensión no es nuestro problema.»
+L19. 2026-12-30. «de momento, guarda datos»
+L20. 2026-12-30. «SIempre hacen microtesting. Si puedieron harían un test por cada variable en lugar de funcionalidad.»
