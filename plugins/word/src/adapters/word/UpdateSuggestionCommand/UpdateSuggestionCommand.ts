@@ -32,11 +32,10 @@ export class UpdateSuggestionCommand {
     const controls = context.document.contentControls.getByTag(
       `${STYLISTIC_TAG_PREFIX}comment-only:${target.id}`
     );
-    // eslint-disable-next-line office-addins/no-navigational-load -- Comment-only marks are found by their exact tag.
-    controls.load("items,items/text");
+    const control = controls.getFirstOrNullObject();
+    control.load("text");
     await context.sync();
-    const control = controls.items[0];
-    if (!control) {
+    if (control.isNullObject) {
       return { present: false, original: "unknown" };
     }
     const comment = await new SuggestionLocator(target).findColocatedStylisticComment(
@@ -67,14 +66,14 @@ export class UpdateSuggestionCommand {
         const innerControls = context.document.contentControls.getByTag(
           `${STYLISTIC_TAG_PREFIX}track-change:${target.id}`
         );
-        // eslint-disable-next-line office-addins/no-navigational-load -- The mark's proposal is the text inside its inserted-side control.
-        innerControls.load("items,items/text");
+        const inner = innerControls.getFirstOrNullObject();
+        inner.load("text");
         const comment = await locator.findColocatedStylisticComment(context, wrapper);
         await context.sync();
         const originalText = this.stripParagraphMark(original.value);
         return {
           present: true,
-          proposal: this.proposalFromMark(target, innerControls.items[0]?.text),
+          proposal: this.proposalFromMark(target, inner.isNullObject ? undefined : inner.text),
           originalText,
           original: "intact",
           hasComment: comment !== null,
@@ -160,7 +159,7 @@ export class UpdateSuggestionCommand {
       await this.verifyWrittenMark(target, text, originalText);
     } catch (error) {
       if (operationCreated) {
-        await this.putBackIfMissing(target, originalText).catch(() => undefined);
+        await this.putBackIfMissing(target, originalText, hadComment).catch(() => undefined);
       }
       throw error;
     } finally {
@@ -171,31 +170,39 @@ export class UpdateSuggestionCommand {
   }
 
   /** Puts the previous proposal back when the saved document lost its mark but kept the place control. */
-  async putBack(target: Suggestion, text: string, originalText: string): Promise<boolean> {
+  async putBack(
+    target: Suggestion,
+    text: string,
+    originalText: string,
+    hadComment = false
+  ): Promise<boolean> {
     try {
       const applied = await Word.run(async (context) => {
         const operation = await this.findOperationControl(context, target);
         if (!operation) {
-          return false;
+          return null;
         }
         const operationRange = operation.getRange();
         const restoredText = this.stripParagraphMark(operation.text);
         if (restoredText !== originalText) {
-          return false;
+          return null;
         }
         const hits = operationRange.search(originalText, { matchCase: true });
         hits.load("items");
         await context.sync();
         if (hits.items.length !== 1) {
-          return false;
+          return null;
         }
-        const result = await this.applyOnRange(context, hits.items[0], target, text, restoredText);
-        return result.success;
+        return this.applyOnRange(context, hits.items[0], target, text, restoredText);
       });
-      if (applied) {
-        await this.cleanupOperation(target);
+      if (!applied?.success) {
+        return false;
       }
-      return applied;
+      if (hadComment && applied.pendingComment) {
+        await new PendingCommentExecutor().insertAll([applied.pendingComment]);
+      }
+      await this.cleanupOperation(target);
+      return true;
     } catch {
       return false;
     }
@@ -204,11 +211,10 @@ export class UpdateSuggestionCommand {
   /** Removes the update operation control with Track Changes temporarily off. */
   async cleanupOperation(target: Suggestion): Promise<void> {
     await Word.run(async (context) => {
-      const controls = context.document.contentControls.getByTag(this.operationTag(target));
-      // eslint-disable-next-line office-addins/no-navigational-load -- Exact-tag lookup needs the matched controls before deleting them.
-      controls.load("items");
+      const controls = context.document.contentControls;
+      controls.load("items/tag");
       await context.sync();
-      const items = controls.items;
+      const items = controls.items.filter((control) => control.tag === this.operationTag(target));
       if (items.length === 0) {
         return;
       }
@@ -281,10 +287,14 @@ export class UpdateSuggestionCommand {
   }
 
   /** Restores the previous proposal if the failure happened after the mark was rejected. */
-  private async putBackIfMissing(target: Suggestion, originalText: string): Promise<void> {
+  private async putBackIfMissing(
+    target: Suggestion,
+    originalText: string,
+    hadComment: boolean
+  ): Promise<void> {
     const mark = await this.readMark(target);
     if (!mark.present && mark.original === "intact") {
-      await this.putBack(target, proposalText(target), originalText);
+      await this.putBack(target, proposalText(target), originalText, hadComment);
     }
   }
 
@@ -293,11 +303,10 @@ export class UpdateSuggestionCommand {
     context: Word.RequestContext,
     target: Suggestion
   ): Promise<Word.ContentControl | null> {
-    const controls = context.document.contentControls.getByTag(this.operationTag(target));
-    // eslint-disable-next-line office-addins/no-navigational-load -- Exact-tag lookup needs the matched controls before reading the operation range.
-    controls.load("items,items/text,items/title");
+    const controls = context.document.contentControls;
+    controls.load("items/tag,items/text,items/title");
     await context.sync();
-    const items = controls.items;
+    const items = controls.items.filter((control) => control.tag === this.operationTag(target));
     return items.length === 1 ? (items[0] as Word.ContentControl) : null;
   }
 

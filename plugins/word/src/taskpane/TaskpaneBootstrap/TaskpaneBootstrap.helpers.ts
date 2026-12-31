@@ -1,9 +1,11 @@
 import { isApplyFailureReportingEnabled } from "../../domain/diagnostics/PreferenceGatedApplyFailureDiagnostics";
+import { CONFLICT_UPDATE_MESSAGE } from "../../domain/suggestion/SuggestionUpdateWorkflow/SuggestionUpdateWorkflow.constants";
 import type { AnalysisProfileId } from "@stylistic/ui";
 import {
   restoreResultsPanel,
   setTaskpaneDisableTrackChangesCtaVisible,
   setTaskpaneRestoringReview,
+  showTaskpaneStatus,
 } from "@stylistic/ui";
 import type { TaskpaneBootstrapRuntime } from "./TaskpaneBootstrap.types";
 
@@ -76,6 +78,9 @@ export async function refreshTrackChangesCtaVisibility(
 export async function restoreReviewLedger(runtime: TaskpaneBootstrapRuntime): Promise<void> {
   try {
     const restored = await runtime.reviewLedgerRepository.restore();
+    if (restored.status === "restored" && restored.recoveryConflicts) {
+      showTaskpaneStatus(CONFLICT_UPDATE_MESSAGE, "error");
+    }
     if (restored.status !== "restored" || restored.ledger.isEmpty()) {
       return;
     }

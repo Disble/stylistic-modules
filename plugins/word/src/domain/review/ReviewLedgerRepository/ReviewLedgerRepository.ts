@@ -69,7 +69,11 @@ export class ReviewLedgerRepository {
       if (recovered.changed || reconciled.changed) {
         await this.persist(reconciled.ledger);
       }
-      return { status: "restored", ledger: reconciled.ledger };
+      return {
+        status: "restored",
+        ledger: reconciled.ledger,
+        ...(recovered.conflicts > 0 ? { recoveryConflicts: recovered.conflicts } : {}),
+      };
     });
   }
 
@@ -91,17 +95,17 @@ export class ReviewLedgerRepository {
     to: string,
     origin: ProposalOrigin
   ): Promise<void> {
-    return this.mutate((ledger) => ledger.startUpdate(suggestionId, from, to, origin));
+    return this.updateMutation((ledger) => ledger.startUpdate(suggestionId, from, to, origin));
   }
 
   /** Clears the checkpoint once the document shows the new proposal. */
   finishUpdate(suggestionId: string): Promise<void> {
-    return this.mutate((ledger) => ledger.finishUpdate(suggestionId));
+    return this.updateMutation((ledger) => ledger.finishUpdate(suggestionId));
   }
 
   /** Clears the checkpoint once the document kept the previous proposal. */
   undoUpdate(suggestionId: string): Promise<void> {
-    return this.mutate((ledger) => ledger.undoUpdate(suggestionId));
+    return this.updateMutation((ledger) => ledger.undoUpdate(suggestionId));
   }
 
   /** Shows a known document proposal on one entry without changing the document. */
@@ -111,7 +115,7 @@ export class ReviewLedgerRepository {
 
   /** Recovers one interrupted update from the document state and persists the result. */
   recoverUpdate(suggestionId: string): Promise<SuggestionUpdateRecoveryAction> {
-    return this.enqueue<SuggestionUpdateRecoveryAction>("conflict", async () => {
+    return this.exclusive(async () => {
       const state = await this.loaded();
       if (state.status !== "ready" || !this.suggestionUpdatePort) {
         return "none";
@@ -123,7 +127,7 @@ export class ReviewLedgerRepository {
         return "none";
       }
       const recovered = await this.recoverOne(state.ledger, entry.suggestion, entry.update);
-      await this.persist(recovered.ledger);
+      await this.commit(recovered.ledger);
       return recovered.action;
     });
   }
@@ -131,12 +135,13 @@ export class ReviewLedgerRepository {
   /** Recovers every checkpoint entry before reconcile would treat a missing mark as resolved outside. */
   private async recoverPendingUpdates(
     ledger: ReviewLedger
-  ): Promise<{ ledger: ReviewLedger; changed: boolean }> {
+  ): Promise<{ ledger: ReviewLedger; changed: boolean; conflicts: number }> {
     if (!this.suggestionUpdatePort) {
-      return { ledger, changed: false };
+      return { ledger, changed: false, conflicts: 0 };
     }
     let current = ledger;
     let changed = false;
+    let conflicts = 0;
     for (const entry of ledger.entries) {
       if (!entry.update) {
         continue;
@@ -144,8 +149,11 @@ export class ReviewLedgerRepository {
       const recovered = await this.recoverOne(current, entry.suggestion, entry.update);
       current = recovered.ledger;
       changed = true;
+      if (recovered.action === "conflict") {
+        conflicts += 1;
+      }
     }
-    return { ledger: current, changed };
+    return { ledger: current, changed, conflicts };
   }
 
   /** Applies the S3 recovery decision for one checkpoint entry. */
@@ -185,9 +193,8 @@ export class ReviewLedgerRepository {
     console.warn(
       `[ReviewLedger] Update checkpoint for suggestion "${suggestion.id}" conflicts with the document.`
     );
-    await this.cleanupOperationSafely(port, suggestion);
     return {
-      ledger: this.clearUpdateCheckpoint(ledger, suggestion.id),
+      ledger: this.closeRecoveryConflict(ledger, suggestion.id),
       action: "conflict",
     };
   }
@@ -229,14 +236,17 @@ export class ReviewLedgerRepository {
     return changed ? ReviewLedger.fromSnapshot({ ...snapshot, entries }) : ledger;
   }
 
-  /** Removes one entry's checkpoint without changing its proposal. */
-  private clearUpdateCheckpoint(ledger: ReviewLedger, suggestionId: string): ReviewLedger {
+  /** Closes one entry whose interrupted update conflicts with the document. */
+  private closeRecoveryConflict(ledger: ReviewLedger, suggestionId: string): ReviewLedger {
     const snapshot = ledger.toSnapshot();
     const entries = snapshot.entries.map((entry) => {
       if (entry.suggestion.id !== suggestionId) {
         return entry;
       }
-      const next: LedgerEntry = { ...entry };
+      const next: LedgerEntry = {
+        ...entry,
+        review: { kind: "closed", status: "proposal-conflict" },
+      };
       delete next.update;
       return next;
     });
@@ -315,6 +325,39 @@ export class ReviewLedgerRepository {
       this.state = { status: "ready", ledger: ReviewLedger.empty() };
       return true;
     });
+  }
+
+  private updateMutation(change: (ledger: ReviewLedger) => ReviewLedger): Promise<void> {
+    return this.exclusive(async () => {
+      const state = await this.loaded();
+      if (state.status === "blocked") {
+        console.warn(`[ReviewLedger] Not recording: stored ledger is ${state.reason}.`);
+        throw new Error(`Review ledger unavailable: ${state.reason}`);
+      }
+      const next = change(state.ledger);
+      if (next !== state.ledger) {
+        await this.commit(next);
+      }
+    });
+  }
+
+  private async commit(ledger: ReviewLedger): Promise<void> {
+    try {
+      await this.ledgerPort.save(ledger.toSnapshot());
+    } catch (error) {
+      console.error("[ReviewLedger] Could not save the review memory.", error);
+      throw error;
+    }
+    this.state = { status: "ready", ledger };
+  }
+
+  private exclusive<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.tail.then(task);
+    this.tail = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
   }
 
   private mutate(change: (ledger: ReviewLedger) => ReviewLedger): Promise<void> {

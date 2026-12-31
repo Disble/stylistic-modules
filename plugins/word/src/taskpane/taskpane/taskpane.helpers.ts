@@ -102,7 +102,10 @@ export function createTaskpaneComposition(): TaskpaneComposition {
   );
   const updateWorkflow = new SuggestionUpdateWorkflow(documentPort, reviewLedgerRepository);
   const resolutionGuard = new SuggestionProposalGuard(recordingResolver, updateWorkflow);
-  const runningUpdates = new Map<string, Promise<UpdateOutcome>>();
+  const runningUpdates = new Map<
+    string,
+    { text: string; origin: ProposalOrigin; promise: Promise<UpdateOutcome> }
+  >();
   const updateSuggestion = (
     target: Parameters<NonNullable<ResultsPanelDeps["updateSuggestion"]>>[0],
     text: string,
@@ -110,7 +113,9 @@ export function createTaskpaneComposition(): TaskpaneComposition {
   ): Promise<UpdateOutcome> => {
     const running = runningUpdates.get(target.id);
     if (running) {
-      return running;
+      return running.text === text && running.origin === origin
+        ? running.promise
+        : Promise.resolve({ status: "failed" });
     }
     let outcome: UpdateOutcome = { status: "failed" };
     const promise = enqueueWordTask(async () => {
@@ -120,7 +125,7 @@ export function createTaskpaneComposition(): TaskpaneComposition {
         outcome = { status: "failed" };
       }
     }).then(() => outcome);
-    runningUpdates.set(target.id, promise);
+    runningUpdates.set(target.id, { text, origin, promise });
     void promise.finally(() => {
       runningUpdates.delete(target.id);
     });

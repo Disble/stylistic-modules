@@ -1,5 +1,6 @@
 export {
   documentProposal,
+  originalMatchesAnchor,
   proposalOutputText,
   proposalOfEntry,
   proposalText,

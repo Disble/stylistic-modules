@@ -361,7 +361,7 @@ describe("SuggestionUpdateWorkflow.assertResolutionMatches", () => {
     expect(calls).toEqual([]);
   });
 
-  it("throws the conflict and takes the initial proposal when the mark went back to it", async () => {
+  it("throws the conflict with known text and takes the initial proposal when the mark went back to it", async () => {
     const ledger = new FakeUpdateLedger();
     ledger.current = entry({
       suggestion: { ...entry().suggestion, suggestedText: "nuevo" },
@@ -375,9 +375,9 @@ describe("SuggestionUpdateWorkflow.assertResolutionMatches", () => {
     });
     const workflow = new SuggestionUpdateWorkflow(port, ledger);
 
-    await expect(workflow.assertResolutionMatches(ledger.current!.suggestion)).rejects.toThrow(
-      CONFLICT_UPDATE_MESSAGE
-    );
+    await expect(
+      workflow.assertResolutionMatches(ledger.current!.suggestion)
+    ).rejects.toMatchObject({ message: CONFLICT_UPDATE_MESSAGE, status: "conflict", text: "gato" });
     expect(ledger.calls).toEqual(["proposal:s1:gato"]);
     expect(ledger.current?.suggestion.suggestedText).toBe("gato");
   });
@@ -401,27 +401,6 @@ describe("SuggestionUpdateWorkflow.assertResolutionMatches", () => {
       workflow.assertResolutionMatches(ledger.current!.suggestion)
     ).resolves.toBeUndefined();
     expect(ledger.calls).toEqual([]);
-  });
-
-  it("lets anything else proceed with initialText: unknown proposal, missing mark or changed original", async () => {
-    for (const reading of [
-      { present: true, proposal: "raro", original: "intact" as const },
-      { present: true, original: "intact" as const },
-      { present: false, original: "unknown" as const },
-    ]) {
-      const ledger = new FakeUpdateLedger();
-      ledger.current = entry({
-        suggestion: { ...entry().suggestion, suggestedText: "nuevo" },
-        initialText: "gato",
-      });
-      const { port } = makePort(reading);
-      const workflow = new SuggestionUpdateWorkflow(port, ledger);
-
-      await expect(
-        workflow.assertResolutionMatches(ledger.current!.suggestion)
-      ).resolves.toBeUndefined();
-      expect(ledger.calls).toEqual([]);
-    }
   });
 });
 
@@ -466,6 +445,36 @@ describe("SuggestionProposalGuard", () => {
     expect(inner.rejectSuggestion).toHaveBeenCalledOnce();
   });
 
+  it("stops accept and reject after an undo to deletion even when initialText is empty", async () => {
+    const ledger = new FakeUpdateLedger();
+    const { port } = makePort({
+      present: true,
+      proposal: "",
+      originalText: "perro",
+      original: "intact",
+    });
+    const workflow = new SuggestionUpdateWorkflow(port, ledger);
+    const inner = {
+      acceptSuggestion: vi.fn(async () => result()),
+      rejectSuggestion: vi.fn(async () => ({ ...result(), status: "rejected" as const })),
+    };
+    const guard = new SuggestionProposalGuard(inner, workflow);
+
+    for (const resolve of [
+      guard.acceptSuggestion.bind(guard),
+      guard.rejectSuggestion.bind(guard),
+    ]) {
+      ledger.current = entry({
+        suggestion: { ...entry().suggestion, suggestedText: "gato" },
+        initialText: "",
+      });
+      await expect(resolve(ledger.current.suggestion)).rejects.toThrow(CONFLICT_UPDATE_MESSAGE);
+      expect(ledger.current.suggestion.suggestedText).toBe("");
+    }
+    expect(inner.acceptSuggestion).not.toHaveBeenCalled();
+    expect(inner.rejectSuggestion).not.toHaveBeenCalled();
+  });
+
   it("stops accept and reject before calling the inner resolver on a conflict", async () => {
     const ledger = new FakeUpdateLedger();
     ledger.current = entry({
@@ -490,7 +499,11 @@ describe("SuggestionProposalGuard", () => {
         suggestion: { ...entry().suggestion, suggestedText: "nuevo" },
         initialText: "gato",
       });
-      await expect(calls(ledger.current.suggestion)).rejects.toThrow(CONFLICT_UPDATE_MESSAGE);
+      await expect(calls(ledger.current.suggestion)).rejects.toMatchObject({
+        message: CONFLICT_UPDATE_MESSAGE,
+        status: "conflict",
+        text: "gato",
+      });
     }
     expect(inner.acceptSuggestion).not.toHaveBeenCalled();
     expect(inner.rejectSuggestion).not.toHaveBeenCalled();

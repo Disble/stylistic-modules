@@ -50,3 +50,23 @@ Same Word 16.0.20625 and safety rules; the probe now runs `prepare`,
 
 The old rows/Ctrl+Z/external-edit/edge phases were removed from the script after
 their results above; the template now lives in `assets/word-template.docx`.
+
+
+## Third real run (correction round)
+
+Word 16.0.20625 (the installed current Word, not the Word 2016 VM), synthetic
+copies only, own `/x` process per phase, lab manifest only during the run, port
+3010, no new probe framework and temp files removed afterwards.
+
+| Case | Result |
+| --- | --- |
+| Current plugin interrupted recovery: saved document with missing mark and unknown place `corr000000000001`, reopened through `restore` | `recoveryConflicts` once, entry closed `proposal-conflict`, checkpoint cleared, mark read once, no document content writes, second reopen no read/write and same closed review |
+| Guard on live external edit: change to second proposal, external replace with esmeralda, accept; then replace with known first proposal and accept | unknown mismatch refused `status: "conflict"` with S2 message and no `text`, no resolution/feedback, ledger unchanged; known proposal refused with `text: "first proposal"` and ledger adopted it |
+| External edit under the mark | conflict, zero writes, no stray operation control |
+| Two neighbours in one paragraph | one changed, the other stayed intact and accepted afterwards |
+| Legacy compiled ES5 in the same Word, tracking off | marked bold, comment and two suggestions in one paragraph; change, restore, change again, accept one, reject another, save, reopen and read; missing mark with intact original put back; texts and neighbour paragraph XML matched ignoring `w:rsid*` |
+
+Finding recorded in `docs/word-automation-windows.md`: saving changes
+`w:rsidR`/`w:rsidRDefault` on untouched paragraphs (`w14:paraId`/`w14:textId`
+stay the same); paragraph `getOoxml()` returns the whole package, so compare the
+sliced paragraph XML ignoring `w:rsid*`.
