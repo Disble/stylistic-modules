@@ -4,6 +4,7 @@ import type { Flow, FlowState } from '../../flow/flow.types'
 import type { Item } from '../../domain/item/item.types'
 import { createLocalPreferences } from '../../domain/preferences/preferences'
 import { mountApp } from '../app/app'
+import { stopAllInquiries } from '../inquiryActions/inquiryActions'
 
 /** Builds a synthetic card. */
 function item(id: string, status: Item['status'] = 'marked', suggestion: Partial<Item['suggestion']> = {}): Item {
@@ -115,9 +116,7 @@ function press(h: Harness, keyCode: number, shiftKey = false): boolean { return 
 
 beforeEach(function () { ;(window as unknown as { requestAnimationFrame: unknown }).requestAnimationFrame = function () { return 0 } })
 
-afterEach(function () {
-  document.body.innerHTML = ''
-})
+afterEach(function () { stopAllInquiries(); document.body.innerHTML = '' })
 
 describe('the entry on a card', () => {
   it('is not there when the hub is too old or the scope is missing, and the review stays as it was', () => {
