@@ -6,6 +6,24 @@ param(
   [string]$Root = 'E:\vm'
 )
 $ErrorActionPreference = 'Stop'
+# Turns off the Windows 10 Networks discoverability flyout on the offline image before first logon.
+function Disable-NetworkFlyout([string]$WindowsDir) {
+  $hive = 'STYLISTIC_SYSTEM_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+  $hiveFile = "$WindowsDir\Windows\System32\config\SYSTEM"
+  & reg.exe load "HKLM\$hive" $hiveFile | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Could not load the offline SYSTEM hive from $hiveFile" }
+  try {
+    $current = [int](Get-ItemProperty -LiteralPath "Registry::HKEY_LOCAL_MACHINE\$hive\Select" -Name Current -ErrorAction Stop).Current
+    $set = 'ControlSet{0:D3}' -f $current
+    & reg.exe add "HKLM\$hive\$set\Control\Network\NewNetworkWindowOff" /f | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not write NewNetworkWindowOff in the offline SYSTEM hive' }
+  } finally {
+    [gc]::Collect()
+    [gc]::WaitForPendingFinalizers()
+    & reg.exe unload "HKLM\$hive" | Out-Null
+  }
+}
+
 . (Join-Path $PSScriptRoot 'credential.ps1')
 $password = Get-TesterPassword -VmName $VmName -Root $Root
 $iso = Join-Path $Root 'win10-eval.iso'
@@ -33,6 +51,7 @@ try {
     Expand-WindowsImage -ImagePath $wim -Index 1 -ApplyPath "$w\" | Out-Null
     New-Item -ItemType Directory -Force "$w\Windows\Panther" | Out-Null
     Copy-Item -LiteralPath $unattend -Destination "$w\Windows\Panther\unattend.xml"
+    Disable-NetworkFlyout $w
     & "$w\Windows\System32\bcdboot.exe" "$w\Windows" /s $s /f UEFI | Out-Host
     Dismount-VHD -Path $vhd
   } finally { Dismount-DiskImage -ImagePath $iso | Out-Null }
