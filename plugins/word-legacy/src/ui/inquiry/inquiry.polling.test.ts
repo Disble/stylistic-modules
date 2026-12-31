@@ -335,20 +335,30 @@ describe('continuity of a waiting question', () => {
     await vi.advanceTimersByTimeAsync(500)
     const log = one<HTMLElement>(m.panel, '.inquiry-log')
     Object.defineProperty(log, 'clientHeight', { configurable: true, get: function () { return 100 } })
-    Object.defineProperty(log, 'scrollHeight', { configurable: true, get: function () { return 300 } })
-    log.scrollTop = 190
+    Object.defineProperty(log, 'scrollHeight', {
+      configurable: true,
+      get: function () {
+        const partial = m.panel.querySelector('.partial')
+        return 120 + (partial && partial.textContent ? partial.textContent.length : 0) * 8
+      }
+    })
+    log.scrollTop = 20
     m.setPartial('Texto **en** curso [1] con cita.')
     await vi.advanceTimersByTimeAsync(500)
     const partial = one(m.panel, '.partial')
     expect(partial.textContent).toBe('Texto en curso con cita.')
     expect(partial.querySelector('strong')).toBeNull()
     expect(partial.querySelector('.cite')).toBeNull()
-    expect(log.scrollTop).toBe(300)
+    expect(log.scrollTop).toBe(log.scrollHeight)
     log.scrollTop = 50
-    m.setPartial('Otro **texto** más [2] largo.')
+    m.setPartial('Otro **texto** más [2] largo y con más palabras para dar un salto grande.')
     await vi.advanceTimersByTimeAsync(500)
-    expect(one(m.panel, '.partial').textContent).toBe('Otro texto más largo.')
+    expect(one(m.panel, '.partial').textContent).toBe('Otro texto más largo y con más palabras para dar un salto grande.')
     expect(log.scrollTop).toBe(50)
+    const stop = one<HTMLButtonElement>(m.panel, '[aria-label="Detener respuesta"]')
+    stop.focus()
+    stop.click()
+    expect(log.scrollTop).toBeGreaterThanOrEqual(log.scrollHeight - log.clientHeight)
   })
 
   it('keeps an interrupted attempt under its question with the cut step, partial mark and notice', async function () {

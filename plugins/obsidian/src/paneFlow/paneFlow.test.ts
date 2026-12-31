@@ -98,7 +98,7 @@ describe('the pane over the real session', () => {
     expect(text()).toContain('Ellas llegaron tarde.')
     expect(getResultsPanelState().cards.find((card) => card.suggestion.id === 'a')).toMatchObject({ state: 'accepted', isResolving: false })
     expect(getResultsPanelState().cards.find((card) => card.suggestion.id === 'b')).toMatchObject({ state: 'pending' })
-    expect(ports.feedback).toHaveBeenCalledWith('a', 'accept', undefined)
+    expect(ports.feedback).toHaveBeenCalledWith('a', 'accept', undefined, undefined, undefined)
   })
 
   it('sends the comment typed on the card with the accept', async () => {
@@ -106,7 +106,7 @@ describe('the pane over the real session', () => {
     await session.analyse()
     useResultsPanelStore.setState((state) => ({ cards: state.cards.map((card) => ({ ...card, feedbackComment: 'Gracias' })) }))
     await acceptResultsPanelSuggestion('a')
-    expect(ports.feedback).toHaveBeenCalledWith('a', 'accept', 'Gracias')
+    expect(ports.feedback).toHaveBeenCalledWith('a', 'accept', 'Gracias', undefined, undefined)
   })
 
   it('discards a card that was not applied, offers the undo, and brings it back', async () => {
@@ -334,8 +334,8 @@ describe('the pane updates the pending proposal through the real Obsidian entry'
 
     expect(text()).toContain('Ellas llegaron ya tarde.')
     expect(text()).toContain('Marta nadie más aquí ya dijo nada.')
-    expect(ports.feedback).toHaveBeenCalledWith('b', 'accept', undefined, { text: 'nadie más aquí ya', origin: 'alternative' })
-    expect(ports.feedback).toHaveBeenCalledWith('a', 'accept', undefined, { text: 'llegaron ya', origin: 'author' })
+    expect(ports.feedback).toHaveBeenCalledWith('b', 'accept', undefined, { text: 'nadie más aquí ya', origin: 'alternative' }, undefined)
+    expect(ports.feedback).toHaveBeenCalledWith('a', 'accept', undefined, { text: 'llegaron ya', origin: 'author' }, undefined)
   })
 
   it('loads a review stored by beta.3 and lets it be edited and accepted', async () => {
@@ -352,7 +352,7 @@ describe('the pane updates the pending proposal through the real Obsidian entry'
     await saveResultsPanelSuggestion('a')
     await acceptResultsPanelSuggestion('a')
     expect(text()).toContain('Ellas llegaron ya tarde.')
-    expect(ports.feedback).toHaveBeenCalledWith('a', 'accept', undefined, { text: 'llegaron ya', origin: 'author' })
+    expect(ports.feedback).toHaveBeenCalledWith('a', 'accept', undefined, { text: 'llegaron ya', origin: 'author' }, undefined)
   })
 
   it('keeps the announcement and the focus request when Obsidian feeds a saved or restored proposal', async () => {
@@ -420,7 +420,7 @@ describe('the pane updates the pending proposal through the real Obsidian entry'
     expect(textReads).not.toHaveBeenCalled()
     expect(markReads).not.toHaveBeenCalled()
     expect(rejected.saved.review?.cards[0]?.status).toBe('rejected')
-    expect(rejected.feedback).toHaveBeenCalledWith('a', 'reject', undefined)
+    expect(rejected.feedback).toHaveBeenCalledWith('a', 'reject', undefined, undefined, undefined)
     expect(rejected.text()).toBe('Ellas llegó tarde. Marta nadie dijo nada. Algo que no esta.\n')
   })
 

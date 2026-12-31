@@ -80,6 +80,7 @@ export function InquiryPanel(): React.JSX.Element | null {
         aria-label={INQUIRY_PANEL_COPY.conversation}
         aria-live="off"
         className={classes.body}
+        onScroll={view.onBodyScroll}
         ref={view.onBodyRef}
         role="log"
         tabIndex={0}

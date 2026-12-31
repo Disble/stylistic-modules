@@ -182,7 +182,7 @@ describe('session feedback', () => {
     await accepted.accept('a', 'Me gusta.')
     const rejected = await analysed(sent)
     await rejected.reject('a', undefined)
-    expect(sent).toEqual([['a', 'accept', 'Me gusta.'], ['a', 'reject', undefined]])
+    expect(sent).toEqual([['a', 'accept', 'Me gusta.', undefined, undefined], ['a', 'reject', undefined, undefined, undefined]])
   })
 
   it('sends nothing when the accept could not be applied or the card was already settled', async () => {
@@ -191,7 +191,7 @@ describe('session feedback', () => {
     await session.reject('a')
     await session.reject('a')
     await session.accept('a')
-    expect(sent).toEqual([['a', 'reject', undefined]])
+    expect(sent).toEqual([['a', 'reject', undefined, undefined, undefined]])
 
     const edited = fakeNote('Otra cosa distinta.\n')
     const stale = createSession(portsWith({}, { present: true }, {
@@ -451,14 +451,14 @@ describe('session pending proposal updates', () => {
     await accepted.session.update('a', 'extenso', 'amplio', 'alternative')
     await accepted.session.accept('a', 'Bien.')
     expect(accepted.note.text()).toContain('El viaje fue amplio y cansado.')
-    expect(accepted.feedback).toHaveBeenCalledWith('a', 'accept', 'Bien.', { text: 'amplio', origin: 'alternative' })
+    expect(accepted.feedback).toHaveBeenCalledWith('a', 'accept', 'Bien.', { text: 'amplio', origin: 'alternative' }, undefined)
 
     const rejectedSaved: { review?: Review } = {}
     const rejected = await analysed({}, rejectedSaved)
     await rejected.session.update('a', 'extenso', 'amplio', 'author')
     await rejected.session.reject('a')
     expect(rejected.note.text()).toBe(NOTE_TEXT)
-    expect(rejected.feedback).toHaveBeenCalledWith('a', 'reject', undefined, { text: 'amplio', origin: 'author' })
+    expect(rejected.feedback).toHaveBeenCalledWith('a', 'reject', undefined, { text: 'amplio', origin: 'author' }, undefined)
   })
 
   it('omits the proposal when the initial one was restored', async () => {
@@ -467,7 +467,7 @@ describe('session pending proposal updates', () => {
     await session.update('a', 'extenso', 'amplio', 'alternative')
     await session.update('a', 'amplio', 'extenso', 'author')
     await session.accept('a')
-    expect(feedback).toHaveBeenCalledWith('a', 'accept', undefined)
+    expect(feedback).toHaveBeenCalledWith('a', 'accept', undefined, undefined, undefined)
   })
 
   it('loads and works a review stored by beta.3 without update fields', async () => {
@@ -489,7 +489,7 @@ describe('session pending proposal updates', () => {
     expect(await session.update('a', 'extenso', 'amplio', 'author')).toEqual({ status: 'updated' })
     await session.accept('a')
     expect(note.text()).toContain('El viaje fue amplio y cansado.')
-    expect(feedback).toHaveBeenCalledWith('a', 'accept', undefined, { text: 'amplio', origin: 'author' })
+    expect(feedback).toHaveBeenCalledWith('a', 'accept', undefined, { text: 'amplio', origin: 'author' }, undefined)
   })
 })
 
