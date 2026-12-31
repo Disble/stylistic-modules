@@ -1246,9 +1246,11 @@ describe('continuity of an inquiry', () => {
     const sent = session.send()!
     scheduler.runNext(500)
     return ticks(4).then(() => {
+      session.pausePolling()
       firstAsk.reject(new Error('sin respuesta'))
       return sent
     }).then(() => {
+      session.resumePolling()
       expect(session.history[session.history.length - 1]).toMatchObject({ kind: 'attempt', attempt: { partial: 'Algo escrito' } })
       return session.retry()!
     }).then(() => {

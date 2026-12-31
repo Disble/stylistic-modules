@@ -406,6 +406,10 @@ export class InquirySession {
       this.cancelPendingAttempt(true)
       return
     }
+    if (this.pending) {
+      this.cancelWaiting()
+      return
+    }
     const changed = this.liveSteps.length > 0 || this.liveStepsAt !== 0 || this.livePartial !== ''
     this.finishWaiting()
     if (changed) this.notify()
@@ -414,6 +418,10 @@ export class InquirySession {
   /** Stops polling while nobody sees the card; a question already asked still goes on. */
   pausePolling(): void {
     this.pollingPaused = true
+    if (this.pending) {
+      this.cancelWaiting()
+      return
+    }
     const changed = this.liveSteps.length > 0 || this.liveStepsAt !== 0 || this.livePartial !== ''
     this.finishWaiting()
     if (changed) this.notify()
@@ -613,8 +621,8 @@ export class InquirySession {
     if (progressId !== undefined && this.progressAvailable() && !this.pollingPaused) this.schedulePoll(token, progressId)
   }
 
-  /** Stops the current chain without dropping the live steps of the question it was reading. */
-  private restartWaiting(progressId: string): void {
+  /** Stops the current polling chain without dropping the live state of the running question. */
+  private cancelWaiting(): void {
     this.waitingToken += 1
     if (this.pollCancel) {
       const cancel = this.pollCancel
@@ -622,6 +630,11 @@ export class InquirySession {
       cancel()
     }
     this.polling = false
+  }
+
+  /** Stops the current chain and starts a new one when polling is still available. */
+  private restartWaiting(progressId: string): void {
+    this.cancelWaiting()
     const token = this.waitingToken
     if (this.progressAvailable() && !this.pollingPaused) this.schedulePoll(token, progressId)
   }
@@ -639,13 +652,7 @@ export class InquirySession {
   }
 
   private finishWaiting(): void {
-    this.waitingToken += 1
-    if (this.pollCancel) {
-      const cancel = this.pollCancel
-      this.pollCancel = undefined
-      cancel()
-    }
-    this.polling = false
+    this.cancelWaiting()
     this.liveSteps = []
     this.liveStepsAt = 0
     this.livePartial = ''
