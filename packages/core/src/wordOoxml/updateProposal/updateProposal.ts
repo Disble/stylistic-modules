@@ -225,8 +225,12 @@ function withCommentsPart(paragraphInner: string, commentsPart: string): string 
       '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/></Relationships>'
   )
   return base
-    .replace('<pkg:part pkg:name="/word/document.xml"', rels + '<pkg:part pkg:name="/word/document.xml"')
-    .replace('</pkg:package>', commentsPart + '</pkg:package>')
+    .replace('<pkg:part pkg:name="/word/document.xml"', function () {
+      return rels + '<pkg:part pkg:name="/word/document.xml"'
+    })
+    .replace('</pkg:package>', function () {
+      return commentsPart + '</pkg:package>'
+    })
 }
 
 /** Collects the unique comment ids referenced by the markers. */

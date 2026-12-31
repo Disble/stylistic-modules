@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
+import { W, parseXml } from "@stylistic/core";
 import { ApplySuggestionIdentityBuilder } from "../../apply-suggestion/ApplySuggestionIdentityBuilder";
 import { UpdateSuggestionCommand } from "../UpdateSuggestionCommand";
 import {
@@ -17,6 +18,13 @@ const identity = new ApplySuggestionIdentityBuilder();
 /** Title the application stores for one suggestion state. */
 function titleFor(target: ReturnType<typeof suggestion>): string {
   return identity.serializeReplaceIdentity(identity.buildReplaceIdentity(target));
+}
+
+/** The visible text of every comment in a package, paragraph by paragraph. */
+function commentTexts(packageXml: string): Array<string | null> {
+  return Array.from(parseXml(packageXml).getElementsByTagNameNS(W, "comment")).flatMap((comment) =>
+    Array.from(comment.getElementsByTagNameNS(W, "t")).map((text) => text.textContent)
+  );
 }
 
 describe("UpdateSuggestionCommand", () => {
@@ -44,6 +52,7 @@ describe("UpdateSuggestionCommand", () => {
     expect(fake.insertedPackages).toHaveLength(1);
     expect(fake.insertedPackages[0]).toContain("[Lab]");
     expect(fake.insertedPackages[0]).toContain("/word/comments.xml");
+    expect(commentTexts(fake.insertedPackages[0]!)).toEqual(commentTexts(packageXml));
     expect(fake.insertedPackages[0]).not.toContain("Comentario ajeno");
     expect(markersOf(fake.insertedPackages[0]!)).toEqual(["E0", "S2", "E2", "S4", "E4", "S6"]);
     expect(fake.insertedPackages[0]!.indexOf('<w:customXmlInsRangeStart w:id="6"')).toBeGreaterThan(
