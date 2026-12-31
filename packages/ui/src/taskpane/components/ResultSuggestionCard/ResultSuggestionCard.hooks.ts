@@ -69,6 +69,7 @@ export function useResultSuggestionCard(
     fieldInput: styles.fieldInput,
     editActions: styles.editActions,
     saveButton: styles.saveButton,
+    cancelButton: styles.cancelButton,
     more: styles.more,
     moreButton: styles.moreButton,
     updateError: styles.updateError,

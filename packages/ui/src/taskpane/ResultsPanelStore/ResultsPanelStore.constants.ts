@@ -50,6 +50,7 @@ export const SUGGESTION_UPDATE_COPY = {
   fieldLabel: "Tu propuesta",
   save: "Guardar propuesta",
   cancel: "Cancelar",
-  restore: "Restaurar propuesta inicial",
+  restore: "Restaurar",
+  restoreAriaLabel: "Restaurar propuesta inicial",
   removal: "Eliminar este texto",
 };

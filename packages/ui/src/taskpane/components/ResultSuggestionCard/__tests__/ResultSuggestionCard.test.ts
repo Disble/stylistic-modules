@@ -311,6 +311,13 @@ describe("ResultSuggestionCard proposal updates", () => {
     expect(textOf(label)).toBe("Tu propuesta");
     expect(label.props.htmlFor).toBe(textarea.props.id);
     expect(textarea.props).toMatchObject({ rows: 2, value: "turquesa" });
+    expect(
+      findElements(
+        getByTestId(view, "card-edit-field"),
+        (element) => element.props.className === "editActions"
+      )
+    ).toHaveLength(1);
+    expect(getByTestId(view, "card-cancel-edit").props.className).toContain("cancelButton");
     textarea.props.onChange({ target: { value: "nueva" } });
     expect(update.onTextChange).toHaveBeenCalledWith("s1", "nueva");
 
@@ -363,10 +370,10 @@ describe("ResultSuggestionCard proposal updates", () => {
     expect(textOf(getByTestId(closed.view, "card-initial-text"))).toBe(
       "Propuesta inicial: celeste"
     );
-    expect(textOf(getByTestId(closed.view, "card-restore-proposal"))).toBe(
-      "Restaurar propuesta inicial"
-    );
-    getByTestId(closed.view, "card-restore-proposal").props.onClick();
+    const restore = getByTestId(closed.view, "card-restore-proposal");
+    expect(restore.props["aria-label"]).toBe("Restaurar propuesta inicial");
+    expect(textOf(restore)).toBe("Restaurar");
+    restore.props.onClick();
     expect(closed.update.onRestore).toHaveBeenCalledWith("s1");
 
     const field = { focus: vi.fn(), setSelectionRange: vi.fn(), value: "turquesa" };

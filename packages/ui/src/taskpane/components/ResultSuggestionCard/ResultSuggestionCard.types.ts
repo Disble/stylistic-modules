@@ -75,6 +75,7 @@ export type ResultSuggestionCardClasses = Readonly<
     | "fieldInput"
     | "editActions"
     | "saveButton"
+    | "cancelButton"
     | "more"
     | "moreButton"
     | "updateError"

@@ -5,7 +5,6 @@ import {
   RESULTS_PANEL_SESSION,
   useResultsPanelStore,
 } from "./ResultsPanelStore.constants";
-import { updateResultsPanelCards } from "./ResultsPanelStore.helpers";
 import {
   findOpenInquiry,
   findResultsPanelCard,
@@ -30,16 +29,16 @@ function canEditCard(card: ResultsPanelCardState | undefined): card is ResultsPa
 
 /** Changes one card in place, letting the change keep or delete its optional fields. */
 function changeCard(cardId: string, change: (card: MutableCard) => void): void {
-  updateResultsPanelCards((cards) =>
-    cards.map((card) => {
+  useResultsPanelStore.setState((state) => ({
+    cards: state.cards.map((card) => {
       if (card.suggestion.id !== cardId) {
         return card;
       }
       const copy = { ...card } as MutableCard;
       change(copy);
       return copy;
-    })
-  );
+    }),
+  }));
 }
 
 /** Keeps the conversation of a card showing the proposal its suggestion has now. */
@@ -256,4 +255,23 @@ export function saveResultsPanelSuggestion(cardId: string): Promise<void> {
 /** Restores the initial proposal through the same queued operation. */
 export function restoreResultsPanelSuggestion(cardId: string): Promise<void> {
   return requestUpdate(cardId, "restore");
+}
+
+/** Applies the existing update-conflict path to a resolution conflict, adopting only a known proposal. */
+export function applyResolutionConflict(cardId: string, text: string | undefined): void {
+  let proposalChanged = false;
+  changeCard(cardId, (copy) => {
+    copy.isUpdating = false;
+    copy.updateProblem = "conflict";
+    delete copy.updateAnnouncement;
+    if (typeof text === "string") {
+      const before = copy.suggestion.suggestedText;
+      const from = before ?? "";
+      applyConflictText(copy, from, from, copy.origin ?? "author", text);
+      proposalChanged = copy.suggestion.suggestedText !== before;
+    }
+  });
+  if (proposalChanged) {
+    syncProposal(cardId);
+  }
 }

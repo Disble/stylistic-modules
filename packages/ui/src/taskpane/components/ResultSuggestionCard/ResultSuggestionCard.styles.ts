@@ -292,6 +292,9 @@ export const useResultSuggestionCardStyles = makeStyles({
     gap: "4px",
     marginTop: "4px",
   },
+  cancelButton: {
+    minWidth: "auto",
+  },
   saveButton: {
     ":disabled": {
       border: `1px solid ${tokens.colorNeutralStrokeDisabled}`,

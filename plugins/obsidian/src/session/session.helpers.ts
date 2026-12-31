@@ -4,11 +4,6 @@ import type { Card, Placement, Review, Selection } from '../review/review.types'
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import type { NoteHandle } from './session.types'
 
-/** Whether card `id` of the review still waits for the author. */
-export function isPending(review: Review, id: string): boolean {
-  return review.cards.some((card) => card.id === id && card.status === 'pending')
-}
-
 /** Whether card `id` of the review was accepted. */
 export function isAccepted(review: Review, id: string): boolean {
   return review.cards.some((card) => card.id === id && card.status === 'accepted')
@@ -42,4 +37,9 @@ export function proposalOf(card: Card | undefined): { text: string; origin: Prop
 /** The text the note has at a conflicting mark, when it is one of the proposals the card knows. */
 export function conflictTextOf(text: string, from: string, to: string, initialText?: string): string | undefined {
   return text === from || text === to || (initialText !== undefined && text === initialText) ? text : undefined
+}
+
+/** Whether a track-change card's mark no longer covers its original text. */
+export function markConflict(card: Card, marked: ReturnType<typeof markedText>): boolean {
+  return card.type === 'track-change' && (card.original === undefined || marked === undefined || marked.text !== card.original)
 }

@@ -34,11 +34,17 @@ export function cardsMatchPanel(cards: ReadonlyArray<Card>, panel: ReadonlyArray
       return false
     }
     const suggestion = suggestionOf(card)
+    if (
+      panelCard.suggestion.context !== suggestion.context ||
+      panelCard.suggestion.anchor !== suggestion.anchor ||
+      panelCard.suggestion.justification !== suggestion.justification
+    ) {
+      return false
+    }
+    // While a card updates, the UI outcome settles its new proposal and announcement itself.
+    if (panelCard.isUpdating === true && card.status === 'pending') return true
     return (
-      panelCard.suggestion.context === suggestion.context &&
-      panelCard.suggestion.anchor === suggestion.anchor &&
       panelCard.suggestion.suggestedText === suggestion.suggestedText &&
-      panelCard.suggestion.justification === suggestion.justification &&
       panelCard.initialText === card.initialText &&
       panelCard.origin === card.origin
     )

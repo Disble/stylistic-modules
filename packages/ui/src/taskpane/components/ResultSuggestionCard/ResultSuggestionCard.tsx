@@ -190,6 +190,7 @@ export function ResultSuggestionCard({
       {canEditProposal(card, update) ? (
         <Button
           appearance="subtle"
+          aria-label={SUGGESTION_UPDATE_COPY.restoreAriaLabel}
           className={classes.changedButton}
           data-action="restore-proposal"
           data-testid="card-restore-proposal"
@@ -218,8 +219,7 @@ export function ResultSuggestionCard({
   ) : null;
 
   const field = card.editOpen ? (
-    <div>
-      <div className={classes.field} data-testid="card-edit-field">
+    <div className={classes.field} data-testid="card-edit-field">
         <label className={classes.fieldLabel} htmlFor={fieldId}>
           {SUGGESTION_UPDATE_COPY.fieldLabel}
         </label>
@@ -248,8 +248,7 @@ export function ResultSuggestionCard({
           </Caption1>
         ) : null}
         {problemView}
-      </div>
-      <div className={classes.editActions}>
+        <div className={classes.editActions}>
         <Button
           appearance="primary"
           className={classes.saveButton}
@@ -265,6 +264,7 @@ export function ResultSuggestionCard({
         </Button>
         <Button
           appearance="secondary"
+          className={classes.cancelButton}
           data-action="cancel-edit"
           data-testid="card-cancel-edit"
           disabled={card.isUpdating === true}
@@ -275,7 +275,7 @@ export function ResultSuggestionCard({
         >
           {SUGGESTION_UPDATE_COPY.cancel}
         </Button>
-      </div>
+        </div>
     </div>
   ) : null;
 

@@ -12,7 +12,9 @@ import {
   getResultsPanelState,
   openResultsPanelInquiry,
   resetResultsPanelState,
+  getTaskpaneShellState,
   resetTaskpaneShellState,
+  restoreResultsPanelSuggestion,
   saveResultsPanelSuggestion,
   sendResultsPanelInquiry,
   setResultsPanelSuggestionDraft,
@@ -41,6 +43,7 @@ function pane(suggestions: HubSuggestion[], hub?: Partial<Hub>, initialText = TE
   const saved: { review?: Review } = {}
   let path = 'a.md'
   const saves: string[] = []
+  const feedback = vi.fn()
   const note: NoteHandle = {
     get path() {
       return path
@@ -60,7 +63,7 @@ function pane(suggestions: HubSuggestion[], hub?: Partial<Hub>, initialText = TE
     analyse: async () => ({ ok: true, suggestions }),
     resume: async () => ({ ok: true, suggestions: [] }),
     later: () => () => undefined,
-    feedback: vi.fn(),
+    feedback,
     reportFailures: () => undefined,
     profile: () => 'general',
     newId: () => 'doc-1',
@@ -76,7 +79,7 @@ function pane(suggestions: HubSuggestion[], hub?: Partial<Hub>, initialText = TE
     saved.review = next.review
     await session.restore()
   }
-  return { session, ports, saves, text: () => text, type: (typed: string) => void (text = typed), saved, showNote }
+  return { session, ports, saves, feedback, text: () => text, type: (typed: string) => void (text = typed), saved, showNote }
 }
 
 beforeEach(() => {
@@ -306,6 +309,75 @@ describe('the pane updates the pending proposal through the real Obsidian entry'
     await acceptResultsPanelSuggestion('a')
     expect(text()).toContain('Ellas llegaron ya tarde.')
     expect(ports.feedback).toHaveBeenCalledWith('a', 'accept', undefined, { text: 'llegaron ya', origin: 'author' })
+  })
+
+  it('keeps the announcement and the focus request when Obsidian feeds a saved or restored proposal', async () => {
+    const { session } = pane([change('a', 'Ellas llego tarde.', 'llego', 'llegaron')])
+    await session.analyse()
+    await vi.waitFor(() => expect(getResultsPanelState().canUpdate).toBe(true))
+
+    editResultsPanelSuggestion('a')
+    setResultsPanelSuggestionDraft('a', 'llegaron ya')
+    await saveResultsPanelSuggestion('a')
+    await vi.waitFor(() => expect(getResultsPanelState().cards[0]).toMatchObject({
+      editOpen: false,
+      updateAnnouncement: 'Propuesta guardada. La sugerencia sigue pendiente.',
+      suggestion: { suggestedText: 'llegaron ya' },
+    }))
+    expect(getResultsPanelState().cards[0]?.editFocus).toBeGreaterThan(0)
+
+    const beforeRestore = getResultsPanelState().cards[0]?.editFocus
+    await restoreResultsPanelSuggestion('a')
+    await vi.waitFor(() => expect(getResultsPanelState().cards[0]).toMatchObject({
+      updateAnnouncement: 'Propuesta inicial restaurada. La sugerencia sigue pendiente.',
+      suggestion: { suggestedText: 'llegaron' },
+    }))
+    expect(getResultsPanelState().cards[0]?.editFocus).toBeGreaterThan(beforeRestore ?? 0)
+  })
+
+  it('does not retry inquiry access after editing a proposal once the hub gave a definitive denial', async () => {
+    const availability = vi.fn(async () => ({ available: false, progress: false }))
+    const hub = {
+      canInquire: async () => false,
+      inquiryAvailability: availability,
+      inquire: vi.fn(),
+    } as unknown as Partial<Hub>
+    const { session } = pane([change('a', 'Ellas llego tarde.', 'llego', 'llegaron')], hub)
+    await session.analyse()
+    await vi.waitFor(() => expect(availability).toHaveBeenCalledTimes(1))
+    expect(getResultsPanelState().canInquire).toBe(false)
+
+    editResultsPanelSuggestion('a')
+    setResultsPanelSuggestionDraft('a', 'llegaron ya')
+    await saveResultsPanelSuggestion('a')
+    await vi.waitFor(() => expect(getResultsPanelState().cards[0]?.suggestion.suggestedText).toBe('llegaron ya'))
+    await restoreResultsPanelSuggestion('a')
+    await vi.waitFor(() => expect(getResultsPanelState().cards[0]?.suggestion.suggestedText).toBe('llegaron'))
+    expect(availability).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the S2 conflict and keeps the pending review when accepting or rejecting after an external edit', async () => {
+    for (const action of ['accept', 'reject'] as const) {
+      const { session, saved, type, text, feedback } = pane([change('a', 'Ellas llego tarde.', 'llego', 'llegaron')])
+      await session.analyse()
+      await vi.waitFor(() => expect(getResultsPanelState().canUpdate).toBe(true))
+      editResultsPanelSuggestion('a')
+      setResultsPanelSuggestionDraft('a', 'llegaron ya')
+      await saveResultsPanelSuggestion('a')
+      const reviewBefore = structuredClone(saved.review)
+      type('Ellas llegó tarde. Marta nadie dijo nada. Algo que no esta.\n')
+      feedback.mockClear()
+
+      if (action === 'accept') await acceptResultsPanelSuggestion('a')
+      else await (await import('@stylistic/ui')).rejectResultsPanelSuggestion('a')
+
+      expect(getTaskpaneShellState().status.message).toBe('El texto cambió en el documento. No se modificó nada.')
+      expect(saved.review).toEqual(reviewBefore)
+      expect(session.state().review).toEqual(reviewBefore)
+      expect(feedback).not.toHaveBeenCalled()
+      expect(text()).toBe('Ellas llegó tarde. Marta nadie dijo nada. Algo que no esta.\n')
+      expect(getResultsPanelState().cards.find((card) => card.suggestion.id === 'a')).toMatchObject({ cardGroup: 'active' })
+    }
   })
 
   it('does not send currentText in a follow-up to a hub that did not announce proposalText', async () => {

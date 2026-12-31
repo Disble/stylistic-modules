@@ -19,6 +19,7 @@ type LedgerClosedStatus =
   | "ambiguous-location"
   | "mixed-group"
   | "cc-not-found"
+  | "proposal-conflict"
   | "resolved-outside-stylistic";
 
 /**

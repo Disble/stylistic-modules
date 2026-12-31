@@ -7,6 +7,8 @@ import {
   toResolutionReviewRecord,
 } from "../ReviewLedger.helpers";
 import type { LedgerEntry, LedgerReviewRecord } from "../ReviewLedger.types";
+import { ReviewLedger } from "../ReviewLedger";
+import { REVIEW_LEDGER_SCHEMA_VERSION } from "../ReviewLedger.constants";
 
 /** Builds a ledger entry whose suggestion and review record are the given ones. */
 function entry(
@@ -81,6 +83,20 @@ describe("ReviewLedger helpers", () => {
     expect(isOpenReview(entry("a", { kind: "pending" }))).toBe(true);
     expect(isOpenReview(entry("a", { kind: "resolution-requested", action: "reject" }))).toBe(true);
     expect(isOpenReview(entry("a", { kind: "resolved", action: "accept" }))).toBe(false);
+  });
+
+  it("keeps a closed proposal-conflict review unchanged across a snapshot roundtrip and leaves it closed", () => {
+    const closed = entry("pc", { kind: "closed", status: "proposal-conflict" });
+    const restored = ReviewLedger.fromSnapshot({
+      schemaVersion: REVIEW_LEDGER_SCHEMA_VERSION,
+      entries: [closed],
+    });
+    expect(restored.toSnapshot().entries[0]?.review).toEqual({
+      kind: "closed",
+      status: "proposal-conflict",
+    });
+    expect(isOpenReview(closed)).toBe(false);
+    expect(reconcileReviewRecord(closed, true)).toBe(closed.review);
   });
 
   it("merges several ledgers keeping the first copy of each suggestion, oldest first", () => {

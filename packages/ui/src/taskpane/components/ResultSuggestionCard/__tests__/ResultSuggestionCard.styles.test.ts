@@ -66,6 +66,7 @@ describe("proposal update styles", () => {
       gap: "4px",
       marginTop: "4px",
     });
+    expect(slotOf(card, "cancelButton")).toMatchObject({ minWidth: "auto" });
     expect(slotOf(card, "more")).toMatchObject({
       display: "flex",
       flexWrap: "wrap",

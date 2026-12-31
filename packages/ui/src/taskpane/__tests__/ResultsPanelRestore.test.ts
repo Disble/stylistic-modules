@@ -188,6 +188,20 @@ describe("restoreResultsPanel", () => {
     });
   });
 
+  it("shows a closed proposal conflict as a non-actionable processed card with the conflict note and no announcement", () => {
+    restoreResultsPanel([entry("pc", { kind: "closed", status: "proposal-conflict" })], makeDeps());
+
+    const card = cardOf("pc");
+    expect(card).toMatchObject({
+      cardGroup: "processed",
+      hideActions: true,
+      isFailed: false,
+      resolutionNote: "El texto cambió en el documento. No se modificó nada.",
+    });
+    expect(card).not.toHaveProperty("updateAnnouncement");
+    expect(card).not.toHaveProperty("updateProblem");
+  });
+
   it("shows a suggestion resolved outside Stylistic as a processed card with a visible note", () => {
     restoreResultsPanel(
       [entry("o", { kind: "closed", status: "resolved-outside-stylistic" })],
