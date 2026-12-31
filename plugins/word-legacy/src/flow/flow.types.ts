@@ -79,6 +79,8 @@ export interface Flow {
   reveal(suggestionId: string): Promise<void>
   /** Changes a pending proposal, keeping it pending; `text` is the full new proposal. */
   updateSuggestion?(suggestionId: string, text: string, origin?: ProposalOrigin): Promise<UpdateOutcome>
+  /** Records that a question about one suggestion was answered; kept as data only. */
+  noteConsulted?(suggestionId: string): void
 }
 
 /** What the flow keeps beside its state and adds to what it publishes. */

@@ -1,4 +1,5 @@
 import {
+  INQUIRY_CONTINUITY_COPY,
   inquiryDuration,
   inquiryStepDetail,
   inquiryStepLabel,
@@ -17,6 +18,7 @@ import { createButton } from '../kit/button/button'
 import { clear, el, setClass } from '../kit/dom/dom'
 import { createIcon } from '../kit/icon/icon'
 import { INQUIRY_COPY } from './inquiry.constants'
+import { createActivityDisclosure } from './inquiry.helpers'
 import { createAlternatives } from './inquiry.alternatives'
 import {
   createAvatarIcon,
@@ -29,13 +31,6 @@ import type { ConversationActions } from './inquiry.types'
 /** Removes a node from its place, when it has one. */
 export function removeNode(node: HTMLElement | undefined): void {
   if (node && node.parentNode) node.parentNode.removeChild(node)
-}
-
-/** Why the last question got no answer. */
-export function errorLine(text: string): HTMLElement {
-  const line = el('div', 'inquiry-error', text)
-  line.setAttribute('role', 'alert')
-  return line
 }
 
 /** Opens or closes a disclosure and its list without rebuilding it. */
@@ -129,18 +124,10 @@ export function createLiveLine(label: string, elapsed: string): { line: HTMLElem
 /** The summary and the folded list of finished steps of one answer. */
 function appendActivity(activity: HTMLElement, turn: InquiryTurn, turnIndex: number, sent: InquirySentContext | undefined): void {
   const listId = 'inquiry-steps-' + turnIndex
-  const summary = el('button', 'step-line summary inquiry-summary') as HTMLButtonElement
-  summary.setAttribute('type', 'button')
-  summary.setAttribute('aria-expanded', 'false')
-  summary.setAttribute('aria-controls', listId)
   const check = createIcon({ name: 'check', size: 12 })
   check.setAttribute('class', 'icon check')
-  summary.appendChild(check)
-  summary.appendChild(el('span', 'summary-label', inquiryStepsSummary(turn.steps, turn.sources, turn.elapsedMs)))
-  summary.appendChild(createChevronRightIcon(12, 'chevron'))
-  const steps = el('div', 'steps inquiry-steps')
-  steps.id = listId
-  steps.hidden = true
+  const disclosure = createActivityDisclosure(listId, check, inquiryStepsSummary(turn.steps, turn.sources, turn.elapsedMs))
+  const steps = disclosure.steps
   for (let i = 0; i < turn.steps.length; i++) {
     const step = turn.steps[i]
     if (!step) continue
@@ -148,10 +135,7 @@ function appendActivity(activity: HTMLElement, turn: InquiryTurn, turnIndex: num
     steps.appendChild(built.line)
     if (built.detail) steps.appendChild(built.detail)
   }
-  summary.addEventListener('click', function () {
-    setExpanded(summary, steps, summary.getAttribute('aria-expanded') !== 'true')
-  })
-  activity.appendChild(summary)
+  activity.appendChild(disclosure.summary)
   activity.appendChild(steps)
 }
 
@@ -479,6 +463,16 @@ function createSources(
   }
 }
 
+/** The single activity line of an answer that did not search the web. */
+function webDeclinedActivity(): HTMLElement {
+  const line = el('div', 'step-line inquiry-step inquiry-web-declined')
+  const icon = createIcon({ name: 'dismiss', size: 12 })
+  icon.setAttribute('class', 'icon dismiss')
+  line.appendChild(icon)
+  line.appendChild(el('span', 'step-label', INQUIRY_CONTINUITY_COPY.webDeclinedActivity))
+  return line
+}
+
 /** One turn's answer: activity first, then the paragraphs and their citations, then the sources. */
 export function createAnswer(turn: InquiryTurn, turnIndex: number, actions: ConversationActions, session: InquirySession, choice?: CitationChoice): HTMLElement {
   const answer = el('div', 'answer inquiry-answer')
@@ -486,9 +480,14 @@ export function createAnswer(turn: InquiryTurn, turnIndex: number, actions: Conv
   head.appendChild(createAvatar())
   const activity = el('div', 'activity inquiry-activity')
   const sent = sentContext(session, turnIndex)
-  if (turn.steps.length > 0) appendActivity(activity, turn, turnIndex, sent)
+  if (turn.webDeclined) activity.appendChild(webDeclinedActivity())
+  else if (turn.steps.length > 0) appendActivity(activity, turn, turnIndex, sent)
   head.appendChild(activity)
   answer.appendChild(head)
+  if (turn.webDeclined) {
+    appendAnswer(answer, turn, {}, function () {})
+    return answer
+  }
   const citations: { [number: string]: HTMLButtonElement[] } = {}
   const origin: { [number: string]: HTMLButtonElement } = {}
   const sourcesView = turn.sources.length > 0 ? createSources(turn, turnIndex, actions, citations, origin) : undefined
@@ -518,10 +517,12 @@ export function createWebPrompt(actions: ConversationActions): HTMLElement {
     onClick: actions.allowWeb
   })
   allow.className = allow.className + ' inquiry-permission-allow'
-  node.appendChild(allow)
   const decline = createButton({ label: INQUIRY_COPY.permissionDecline, onClick: actions.declineWeb })
   decline.className = decline.className + ' inquiry-permission-decline'
-  node.appendChild(decline)
+  const buttons = el('div', 'actions inquiry-permission-actions')
+  buttons.appendChild(allow)
+  buttons.appendChild(decline)
+  node.appendChild(buttons)
   node.appendChild(el('p', 'small inquiry-permission-note', INQUIRY_COPY.permissionNote))
   return node
 }

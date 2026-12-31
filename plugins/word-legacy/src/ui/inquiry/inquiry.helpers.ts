@@ -1,12 +1,12 @@
 import type { Item } from "../../domain/item/item.types"
+import { inquiryModelGroups } from "@stylistic/core"
 import type { InquirySession } from "@stylistic/core"
-import { createSelect } from "../kit/select/select"
 import { renderBadges } from "../card/card.helpers"
 import { createButton } from "../kit/button/button"
 import { el } from "../kit/dom/dom"
 import { createIcon } from "../kit/icon/icon"
 import { INQUIRY_COPY } from "./inquiry.constants"
-import { createChevronUpIcon } from "./inquiry.icons"
+import { createChevronRightIcon, createChevronUpIcon } from "./inquiry.icons"
 import type { Reference } from "./inquiry.types"
 
 /** One line whose first words only a screen reader hears. */
@@ -92,32 +92,112 @@ export function createReference(item: Item, onLayout: () => void): Reference {
   return { node: node, collapse: function () { setOpen(false) } }
 }
 
-/** The model selector, drawn only when the hub announced models. */
+/** The model selector: the Workflow default first, the other models under a temporary scope group. */
 export function createModelSelect(session: InquirySession): HTMLSelectElement | undefined {
   if (session.modelOptions.length === 0) return undefined
-  const choices: { value: string; label: string }[] = []
-  let initial = ''
+  const groups = inquiryModelGroups(session.modelOptions)
+  const select = el('select', 'select') as HTMLSelectElement
+  select.setAttribute('aria-label', INQUIRY_COPY.model)
+  let defaultId = ''
   for (let i = 0; i < session.modelOptions.length; i++) {
     const model = session.modelOptions[i]
-    if (!model) continue
-    if (i === 0) initial = model.id
-    choices.push({
-      value: model.id,
-      label: model.name + (model.isDefault ? INQUIRY_COPY.modelDefault : '')
-    })
+    if (model && model.isDefault) defaultId = model.id
   }
-  return createSelect({
-    ariaLabel: INQUIRY_COPY.model,
-    choices: choices,
-    value: session.selectedModel !== undefined ? session.selectedModel : initial,
-    onChange: function (value) {
-      let isDefault = false
-      for (let i = 0; i < session.modelOptions.length; i++) {
-        const model = session.modelOptions[i]
-        if (model && model.id === value && model.isDefault) isDefault = true
-      }
-      if (isDefault) session.chooseModel(undefined)
-      else session.chooseModel(value)
+  let first = ''
+  for (let g = 0; g < groups.length; g++) {
+    const group = groups[g]
+    if (!group) continue
+    const optgroup = document.createElement('optgroup')
+    optgroup.setAttribute('label', group.label)
+    for (let o = 0; o < group.options.length; o++) {
+      const choice = group.options[o]
+      if (!choice) continue
+      const option = document.createElement('option')
+      option.value = choice.id
+      option.textContent = choice.label
+      if (!first) first = choice.id
+      optgroup.appendChild(option)
     }
+    select.appendChild(optgroup)
+  }
+  const selected = session.selectedModel !== undefined ? session.selectedModel : first
+  select.value = selected
+  select.addEventListener('change', function () {
+    session.chooseModel(select.value === defaultId ? undefined : select.value)
   })
+  return select
+}
+
+/** Whether the selected model is a temporary one instead of the Workflow default. */
+function isTemporaryModel(session: InquirySession): boolean {
+  const selected = session.selectedModel
+  if (selected === undefined) return false
+  let defaultId = ''
+  for (let i = 0; i < session.modelOptions.length; i++) {
+    const model = session.modelOptions[i]
+    if (model && model.isDefault) defaultId = model.id
+  }
+  return selected !== defaultId
+}
+
+
+/** Keeps the model selector and its temporary-scope line in step with the session. */
+export function syncModelControls(select: HTMLSelectElement | undefined, scope: HTMLElement, session: InquirySession): void {
+  if (!select) return
+  if (select.disabled) select.disabled = false
+  const desired = session.selectedModel
+  if (desired !== undefined && select.value !== desired) select.value = desired
+  scope.hidden = !isTemporaryModel(session)
+}
+
+/** Sends the focus to the right control when the one that had it disappeared during a wait. */
+export function focusAfterWaitChange(
+  session: InquirySession,
+  conversationNode: HTMLElement,
+  box: HTMLTextAreaElement,
+  activeBefore: HTMLElement | null,
+  wasPending: boolean
+): void {
+  if (!activeBefore || document.documentElement.contains(activeBefore)) return
+  if (session.pending && !wasPending) {
+    box.focus()
+    return
+  }
+  if (session.pending || !wasPending) return
+  const last = session.history.length > 0 ? session.history[session.history.length - 1] : undefined
+  if (last && last.kind === 'attempt') {
+    const retryButton = conversationNode.querySelector('[data-notice-action="retry"]') as HTMLElement | null
+    if (retryButton) retryButton.focus()
+    else box.focus()
+    return
+  }
+  const summaries = conversationNode.querySelectorAll('.inquiry-answer .inquiry-summary')
+  const summary = summaries.length > 0 ? summaries[summaries.length - 1] as HTMLElement : null
+  if (summary) summary.focus()
+  else box.focus()
+}
+
+
+/** The summary button and folded step list shared by answers and interrupted attempts. */
+export function createActivityDisclosure(
+  listId: string,
+  icon: Element,
+  label: string
+): { summary: HTMLButtonElement; steps: HTMLElement } {
+  const summary = el("button", "step-line summary inquiry-summary") as HTMLButtonElement
+  summary.setAttribute("type", "button")
+  summary.setAttribute("aria-expanded", "false")
+  summary.setAttribute("aria-controls", listId)
+  summary.appendChild(icon)
+  summary.appendChild(el("span", "summary-label", label))
+  summary.appendChild(createChevronRightIcon(12, "chevron"))
+  const steps = el("div", "steps inquiry-steps")
+  steps.id = listId
+  steps.hidden = true
+  summary.addEventListener("click", function () {
+    const open = summary.getAttribute("aria-expanded") !== "true"
+    summary.setAttribute("aria-expanded", open ? "true" : "false")
+    steps.hidden = !open
+  })
+  return { summary: summary, steps: steps }
 }

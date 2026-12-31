@@ -24,7 +24,7 @@ export function startPane(): void {
     start: function (documentId, body) { return getHub().start(documentId, body) },
     poll: function (id) { return getHub().poll(id) },
     cancel: function (id) { return getHub().cancel(id) },
-    feedback: function (id, action, comment, proposal) { return getHub().feedback(id, action, comment, proposal) },
+    feedback: function (id, action, comment, proposal, consulted) { return getHub().feedback(id, action, comment, proposal, consulted) },
     canInquire: function () {
       return Promise.resolve().then(function () { return getHub().canInquire() }).catch(function () { return false })
     },
@@ -44,7 +44,13 @@ export function startPane(): void {
     inquiryProgress: function (progressId) {
       return Promise.resolve().then(function () {
         const current = getHub()
-        return current.inquiryProgress ? current.inquiryProgress(progressId) : []
+        return current.inquiryProgress ? current.inquiryProgress(progressId) : { steps: [] }
+      })
+    },
+    inquiryStop: function (progressId) {
+      return Promise.resolve().then(function () {
+        const current = getHub()
+        return current.inquiryStop ? current.inquiryStop(progressId) : Promise.resolve()
       })
     },
     inquire: function (body) { return getHub().inquire(body) },
@@ -59,6 +65,7 @@ export function startPane(): void {
       canInquire: lazyHub.canInquire,
       inquiryAvailability: lazyHub.inquiryAvailability,
       inquiryProgress: lazyHub.inquiryProgress,
+      inquiryStop: lazyHub.inquiryStop,
       inquire: lazyHub.inquire,
       readInquiry: function (_cardId: string, card: Suggestion) { return readInquiryDocument(card) }
     }

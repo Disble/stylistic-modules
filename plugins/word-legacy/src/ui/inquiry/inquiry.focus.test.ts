@@ -31,7 +31,7 @@ afterEach(function () {
 })
 
 describe('the focus after a waiting step disappears', () => {
-  it('sends the focus to the question box when a focused waiting step disappears on failure, never stealing it elsewhere', async function () {
+  it('sends the focus to the retry button when a focused waiting step disappears on failure, never stealing it elsewhere', async function () {
     vi.useFakeTimers()
     try {
       const root = document.createElement('div')
@@ -80,21 +80,26 @@ describe('the focus after a waiting step disappears', () => {
       box.dispatchEvent(new Event('input'))
       find<HTMLButtonElement>('.inquiry-composer .btn-primary').click()
       await vi.advanceTimersByTimeAsync(500)
+      box.value = 'Next draft'
+      box.dispatchEvent(new Event('input'))
       const step = find<HTMLButtonElement>('.inquiry-steps .step-line')
       step.focus()
       expect(document.activeElement).toBe(step)
       fail!(new Error('offline'))
       await vi.advanceTimersByTimeAsync(0)
-      expect(document.activeElement).toBe(box)
-      expect(box.value).toBe('Why?')
+      const retry = find<HTMLButtonElement>('.notice [data-notice-action="retry"]')
+      expect(document.activeElement).toBe(retry)
+      expect(box.value).toBe('Next draft')
+      expect(find('.notice .notice-title').textContent).toBe('Se cortó la conexión')
 
-      find<HTMLButtonElement>('.inquiry-composer .btn-primary').click()
+      retry.click()
       await vi.advanceTimersByTimeAsync(500)
       const toggle = find<HTMLButtonElement>('.inquiry-toggle')
       toggle.focus()
       fail!(new Error('offline'))
       await vi.advanceTimersByTimeAsync(0)
       expect(document.activeElement).toBe(toggle)
+      expect(find('.notice .notice-title').textContent).toBe('Se cortó la conexión')
     } finally {
       vi.useRealTimers()
     }

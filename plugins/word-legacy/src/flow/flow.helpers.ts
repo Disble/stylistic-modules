@@ -1,10 +1,9 @@
 import type { LedgerEntry } from '../domain/ledger/ledger.types'
 import type { Item } from '../domain/item/item.types'
 import type { Suggestion } from '../domain/suggestion/suggestion.types'
-import { markdownFormatting, suggestionTag } from '@stylistic/core'
+import { suggestionTag } from '@stylistic/core'
 import type { ProposalOrigin } from '@stylistic/core'
 import { RESOLVED_OUTSIDE_NOTE } from '@stylistic/design'
-import { CONFLICT_UPDATE_MESSAGE } from '../domain/updateMessages/updateMessages.constants'
 import type { FlowState, PublishContext } from './flow.types'
 
 /** Whether the entry still waits for the author. */
@@ -32,7 +31,6 @@ export function itemOf(entry: LedgerEntry): Item {
     case 'closed':
       item.status = 'closed'
       if (review.status === 'resolved-outside-stylistic') item.message = RESOLVED_OUTSIDE_NOTE
-      else if (review.status === 'proposal-conflict') item.message = CONFLICT_UPDATE_MESSAGE
       break
     default:
       break
@@ -54,7 +52,6 @@ function copyItem(item: Item): Item {
   if (item.target) copy.target = item.target
   if (item.initialText !== undefined) copy.initialText = item.initialText
   if (item.origin !== undefined) copy.origin = item.origin
-  if (item.updateNotice !== undefined) copy.updateNotice = item.updateNotice
   return copy
 }
 
@@ -80,43 +77,11 @@ export function snapshotOf(state: FlowState, context: PublishContext): FlowState
   if (state.tracked !== undefined) copy.tracked = state.tracked
   return { ...copy, ...reviewFields(state, context) }
 }
-import type { MarkReading } from '../word/word.types'
 
 /** The proposal the card shows and asks the document to hold. */
 export function proposalText(suggestion: Suggestion): string {
   if (suggestion.type === 'comment-only') return ''
   return suggestion.suggestedText === undefined ? '' : suggestion.suggestedText
-}
-
-/** Whether the mark proposes the text that marking `text` produces, format changes included. */
-export function markProposes(reading: MarkReading, suggestion: Suggestion, text: string): boolean {
-  if (!reading.present || suggestion.type === 'comment-only') return false
-  const formatting = markdownFormatting(text, suggestion.anchor)
-  if (formatting !== null) return reading.proposal === undefined || reading.proposal === text
-  return reading.proposal === text
-}
-
-/** Whether the document mark is still the one the card shows, with the original text the card knows. */
-export function markMatches(reading: MarkReading, suggestion: Suggestion, text: string, original?: string): boolean {
-  if (!reading.present) return false
-  if (original !== undefined && reading.originalText !== original) return false
-  if (suggestion.type === 'comment-only') return reading.proposal === undefined
-  return markProposes(reading, suggestion, text)
-}
-
-/** The other proposals a card knows about, for the Ctrl+Z case: the initial one and a checkpoint's. */
-export function otherKnownProposals(entry: LedgerEntry | undefined, current: string): string[] {
-  const out: string[] = []
-  function add(text: string | undefined): void {
-    if (text !== undefined && text !== current && out.indexOf(text) < 0) out.push(text)
-  }
-  if (!entry) return out
-  add(entry.initialText)
-  if (entry.update) {
-    add(entry.update.from)
-    add(entry.update.to)
-  }
-  return out
 }
 
 /** Which suggestion ids still have a tagged control in the document. */
@@ -127,17 +92,6 @@ export function presentControlIds(tags: string[]): { [id: string]: boolean } {
     if (match) present[match[1] as string] = true
   }
   return present
-}
-
-/** The cards a restored ledger draws, with the one-time recovery notices attached. */
-export function restoredItems(entries: LedgerEntry[], notices: { [id: string]: string }): Item[] {
-  const items = entries.map(itemOf)
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i] as Item
-    const notice = notices[item.suggestion.id]
-    if (notice !== undefined) item.updateNotice = notice
-  }
-  return items
 }
 
 /** Whether any open entry of the ledger has a change Word tracked itself. */

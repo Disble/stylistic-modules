@@ -1,5 +1,3 @@
-/** Said when the document changed under a proposal and nothing was written. */
-export const CONFLICT_UPDATE_MESSAGE = 'El texto cambió en el documento. No se modificó nada.'
 /** Said when Word did not accept the new proposal. */
 export const FAILED_UPDATE_MESSAGE = 'No se pudo cambiar la propuesta. La sugerencia sigue como estaba.'
 /** The card's action that opens the proposal field. */

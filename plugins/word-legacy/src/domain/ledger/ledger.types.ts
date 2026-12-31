@@ -1,4 +1,4 @@
-import type { ProposalOrigin, UpdateCheckpoint } from '@stylistic/core'
+import type { ProposalOrigin } from '@stylistic/core'
 import type { Suggestion } from '../suggestion/suggestion.types'
 
 /** What the author did with a suggestion. */
@@ -8,7 +8,7 @@ export type LedgerAction = 'accept' | 'reject'
  * Why a suggestion left the review without this pane changing Word for it. The main add-in has three more
  * (identity-lost, ambiguous-location, mixed-group) that come from its wrapper metadata, which has no equivalent here.
  */
-type LedgerClosedStatus = 'cc-not-found' | 'resolved-outside-stylistic' | 'proposal-conflict'
+type LedgerClosedStatus = 'cc-not-found' | 'resolved-outside-stylistic'
 
 /**
  * Where one suggestion stands in the author's review.
@@ -44,8 +44,8 @@ export interface LedgerEntry {
   initialText?: string
   /** Where the current proposal came from, when it is not the initial one. */
   origin?: ProposalOrigin
-  /** The checkpoint of an update in progress, removed when the document matches it. */
-  update?: UpdateCheckpoint
+  /** Whether a question about this suggestion was answered while the proposal could be sent. */
+  consulted?: boolean
 }
 
 /** The ledger as stored: its version and entries. */

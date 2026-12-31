@@ -21,6 +21,4 @@ export interface Item {
   initialText?: string
   /** Where the current proposal came from. */
   origin?: ProposalOrigin
-  /** One-time notice from recovery, never persisted in the ledger. */
-  updateNotice?: string
 }

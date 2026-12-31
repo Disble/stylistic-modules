@@ -2,7 +2,7 @@
 // there is no DOM here. Stages: check the hub, read the document, send it, poll, place the suggestions, mark them.
 import type { Item } from '../domain/item/item.types'
 import type { Suggestion } from '../domain/suggestion/suggestion.types'
-import { serializeLedger, recordAnalysis, parseLedger, reconcile, discard, reinstate, recordResolutionRequest, recordResolution } from '../domain/ledger/ledger'
+import { serializeLedger, recordAnalysis, parseLedger, reconcile, discard, reinstate, recordResolutionRequest, recordResolution, markConsulted } from '../domain/ledger/ledger'
 import type { LedgerEntry, DiscardedEntry } from '../domain/ledger/ledger.types'
 import { buildAnalysisText } from '@stylistic/core'
 import type { HubAnalysis } from '@stylistic/hub-client'
@@ -26,10 +26,9 @@ import type { Meta } from '../../lib/revise/revise.types'
 import type { AnalysisProfileId } from '../domain/hubWire/hubWire.types'
 import { splitText } from '../domain/chunker/chunker'
 import type { FlowState, Ports, Flow } from './flow.types'
-import { snapshotOf, tagOf, proposalText, resolutionProposal, otherKnownProposals, markMatches, presentControlIds, restoredItems, hasOpenTracked } from './flow.helpers'
+import { snapshotOf, tagOf, resolutionProposal, presentControlIds, itemOf, hasOpenTracked } from './flow.helpers'
 import { POLL_INTERVAL_MS, AUTHOR, TRACKED_MESSAGE } from './flow.constants'
-import { CONFLICT_UPDATE_MESSAGE } from '../domain/updateMessages/updateMessages.constants'
-import { readMarking, conflictOf as conflictOutcome, recoverEntry, runUpdate } from './flow.update'
+import { runUpdate } from './flow.update'
 import type { UpdateHost } from './flow.update.types'
 
 /** Whether the pane may accept or reject this item itself. */
@@ -72,11 +71,6 @@ export function createFlow(ports: Ports): Flow {
     })
   }
 
-  /** Writes the ledger back for an update, where a failed save must abort or recover. */
-  function persistStrict(): Promise<void> {
-    if (ledgerBlocked) return Promise.reject(new Error('La memoria de revisión no se puede escribir.'))
-    return ports.ledger.save(serializeLedger(ledger))
-  }
 
   function find(suggestionId: string): Item | undefined {
     for (let i = 0; i < state.items.length; i++) {
@@ -93,7 +87,7 @@ export function createFlow(ports: Ports): Flow {
     state: function () { return state },
     setState: function (next) { state = next },
     publish: function () { publish(state) },
-    persist: persistStrict
+    persist: persist
   }
 
   /** Polls until the analysis stops running. */
@@ -352,34 +346,17 @@ export function createFlow(ports: Ports): Flow {
         if (loaded.status === 'unsupported' || loaded.status === 'unreadable') ledgerBlocked = true
         if (loaded.status !== 'loaded') return false
         ledger = loaded.snapshot.entries
-        const notices: { [id: string]: string } = {}
-        let recovered = false
-        let chain: Promise<void> = Promise.resolve()
-        for (let i = 0; i < ledger.length; i++) {
-          const entry = ledger[i] as LedgerEntry
-          if (!entry.update) continue
-          const id = entry.suggestion.id
-          chain = chain.then(function () {
-            return recoverEntry(host, id).then(function (action) {
-              if (action === 'none') return
-              recovered = true
-              if (action === 'conflict') notices[id] = CONFLICT_UPDATE_MESSAGE
-            })
-          })
-        }
-        return chain.then(function () {
-          return ports.ledger.tags().then(function (tags) {
-            const settled = reconcile(ledger, presentControlIds(tags))
-            ledger = settled.entries
-            if (ledger.length === 0) return false
-            if (settled.changed || recovered) void persist()
-            selection = (ledger[ledger.length - 1] as LedgerEntry).isSelection
-            profile = undefined
-            chunkErrors = 0
-            fresh = false
-            publish({ phase: 'done', items: restoredItems(ledger, notices), tracked: hasOpenTracked(ledger), reviewId: nextReviewId() })
-            return true
-          })
+        return ports.ledger.tags().then(function (tags) {
+          const settled = reconcile(ledger, presentControlIds(tags))
+          ledger = settled.entries
+          if (ledger.length === 0) return false
+          if (settled.changed) void persist()
+          selection = (ledger[ledger.length - 1] as LedgerEntry).isSelection
+          profile = undefined
+          chunkErrors = 0
+          fresh = false
+          publish({ phase: 'done', items: ledger.map(itemOf), tracked: hasOpenTracked(ledger), reviewId: nextReviewId() })
+          return true
         })
       }, function () {
         return false
@@ -438,32 +415,33 @@ export function createFlow(ports: Ports): Flow {
       if (!foundItem || !canResolve(state, foundItem)) return Promise.reject(new Error('Este cambio ya no se puede aceptar ni rechazar desde el panel.'))
       const item = foundItem
       const entry = ledger.filter(function (candidate) { return candidate.suggestion.id === suggestionId })[0]
-      const current = proposalText(item.suggestion)
       const reported = resolutionProposal(entry, item.suggestion)
-      function proceed(): Promise<void> {
-        ledger = recordResolutionRequest(ledger, suggestionId, action)
-        return persist().then(function () {
-          return ports.resolveChange(item.tag, action)
-        }).then(function () {
-          item.status = action === 'accept' ? 'accepted' : 'rejected'
-          publish(state)
-          ledger = recordResolution(ledger, suggestionId, action, action === 'accept' ? 'accepted' : 'rejected')
-          void persist()
-          const sent = reported ? ports.hub.feedback(suggestionId, action, comment, reported) : ports.hub.feedback(suggestionId, action, comment)
-          return sent.then(undefined, function () {
-            // Feedback never undoes a resolved change.
-          })
+      const consulted = !!(entry && entry.consulted === true)
+      ledger = recordResolutionRequest(ledger, suggestionId, action)
+      return persist().then(function () {
+        return ports.resolveChange(item.tag, action)
+      }).then(function () {
+        item.status = action === 'accept' ? 'accepted' : 'rejected'
+        publish(state)
+        ledger = recordResolution(ledger, suggestionId, action, action === 'accept' ? 'accepted' : 'rejected')
+        void persist()
+        const sent = consulted
+          ? ports.hub.feedback(suggestionId, action, comment, reported, true)
+          : reported
+            ? ports.hub.feedback(suggestionId, action, comment, reported)
+            : ports.hub.feedback(suggestionId, action, comment)
+        return sent.then(undefined, function () {
+          // Feedback never undoes a resolved change.
         })
-      }
-      if (!entry || (entry.initialText === undefined && entry.update === undefined)) return proceed()
-      return readMarking(host, item).then(function (reading) {
-        const expectedOriginal = item.target && item.target.text !== undefined ? item.target.text : undefined
-        if (markMatches(reading, item.suggestion, current, expectedOriginal)) return proceed()
-        conflictOutcome(host, item, reading, otherKnownProposals(entry, current))
-        return Promise.reject(new Error(CONFLICT_UPDATE_MESSAGE))
-      }, function () {
-        return Promise.reject(new Error(CONFLICT_UPDATE_MESSAGE))
       })
+    },
+    noteConsulted: function (suggestionId) {
+      const next = markConsulted(ledger, suggestionId)
+      let changed = false
+      for (let i = 0; i < next.length; i++) if (next[i] !== ledger[i]) changed = true
+      if (!changed) return
+      ledger = next
+      void persist()
     },
     updateSuggestion: function (suggestionId, text, origin) {
       const flying = updates[suggestionId]

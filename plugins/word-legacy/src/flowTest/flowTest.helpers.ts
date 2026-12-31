@@ -77,13 +77,13 @@ export function setup(overrides: Partial<Ports> = {}, result: HubAnalysis = done
         calls.push('cancel')
         return Promise.resolve()
       },
-      feedback: function (id, action, comment) {
-        calls.push('feedback ' + id + ' ' + action + (comment !== undefined ? ' ' + comment : ''))
+      feedback: function (id, action, comment, proposal, consulted) {
+        calls.push('feedback ' + id + ' ' + action + (comment !== undefined ? ' ' + comment : '') + (proposal ? ' proposal=' + proposal.text + ':' + proposal.origin : '') + (consulted ? ' consulted' : ''))
         return Promise.resolve()
       },
       canInquire: function () { return Promise.resolve(false) },
       inquiryAvailability: function () { return Promise.resolve({ available: false, progress: false }) },
-      inquiryProgress: function () { return Promise.resolve([]) },
+      inquiryProgress: function () { return Promise.resolve({ steps: [] }) },
       inquire: function () {
         return Promise.reject(new Error('The analysis flow asks no questions'))
       },

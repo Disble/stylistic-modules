@@ -270,16 +270,9 @@ describe('editing a pending proposal on the card', () => {
     expect(document.activeElement?.textContent).toBe('Editar')
   })
 
-  it('keeps the field text and shows the conflict or failure text, updating the card to a known document proposal', async function () {
-    let conflict = true
+  it('keeps the field text and shows the failed message when Word cannot change the proposal', async function () {
     const h = mount({
-      update: function (_id, _text, _origin, push) {
-        if (conflict) {
-          push!({ phase: 'done', items: [item('a', { initialText: 'gato', origin: 'author' }, { suggestedText: 'gato' })] })
-          return Promise.resolve({ status: 'conflict', text: 'gato' })
-        }
-        return Promise.resolve({ status: 'failed' })
-      }
+      update: function () { return Promise.resolve({ status: 'failed' }) }
     })
     await settle()
     h.push({ phase: 'done', items: [item('a', { initialText: 'gato', origin: 'author' }, { suggestedText: 'nuevo' })] })
@@ -291,17 +284,12 @@ describe('editing a pending proposal on the card', () => {
     button(card(h.root, 'a'), 'Guardar propuesta').click()
     await settle()
     expect(one<HTMLTextAreaElement>(card(h.root, 'a'), '.field textarea').value).toBe('autor')
-    expect(card(h.root, 'a').textContent).toContain('El texto cambió en el documento. No se modificó nada.')
-    expect(card(h.root, 'a').querySelector('.diff-suggested')).toBeNull()
-
-    conflict = false
-    button(card(h.root, 'a'), 'Guardar propuesta').click()
-    await settle()
-    expect(one<HTMLTextAreaElement>(card(h.root, 'a'), '.field textarea').value).toBe('autor')
     expect(card(h.root, 'a').textContent).toContain('No se pudo cambiar la propuesta. La sugerencia sigue como estaba.')
+    expect(card(h.root, 'a').querySelector('.diff-suggested')).toBeNull()
+    expect(document.activeElement).toBe(one(card(h.root, 'a'), '.field textarea'))
     button(card(h.root, 'a'), 'Cancelar').click()
     await settle()
-    expect(one(card(h.root, 'a'), '.diff-suggested').textContent).toBe('gato')
+    expect(one(card(h.root, 'a'), '.diff-suggested').textContent).toBe('nuevo')
   })
 })
 

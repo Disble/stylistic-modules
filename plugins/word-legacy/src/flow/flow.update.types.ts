@@ -2,7 +2,7 @@ import type { LedgerEntry } from '../domain/ledger/ledger.types'
 import type { Item } from '../domain/item/item.types'
 import type { FlowState, Ports } from './flow.types'
 
-/** What the update and recovery functions need from the analysis flow. */
+/** What the proposal update needs from the analysis flow. */
 export interface UpdateHost {
   ports: Ports
   entries(): LedgerEntry[]

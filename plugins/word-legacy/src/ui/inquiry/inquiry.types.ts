@@ -1,4 +1,4 @@
-import type { InquirySession } from '@stylistic/core'
+import type { InquiryAttempt, InquirySession } from '@stylistic/core'
 import type { Item } from '../../domain/item/item.types'
 
 /** What a panel is built from. */
@@ -32,6 +32,10 @@ export interface ConversationActions {
   allowWeb: () => void
   /** Hides the web prompt without sending anything. */
   declineWeb: () => void
+  /** Repeats the last interrupted attempt in the same conversation. */
+  retry: () => void
+  /** Focuses the model selector and opens it when the host allows it. */
+  focusModel: () => void
   /** Opens a source link outside the pane when it is http or https. */
   openOriginal: (url: string) => void
   /** A part around the conversation changed its height. */
@@ -79,4 +83,16 @@ export interface PendingStepView {
   hasDetail: boolean
   running: boolean
   signature: string
+}
+
+/** One rendered item of the conversation, kept so only new or changed nodes are touched. */
+export type RenderedHistoryEntry = {
+  id: number
+  kind: 'turn' | 'attempt'
+  nodes: HTMLElement[]
+  mine?: HTMLElement
+  answer?: HTMLElement
+  attempt?: InquiryAttempt
+  noticeNode?: HTMLElement
+  noticeSignature?: string
 }

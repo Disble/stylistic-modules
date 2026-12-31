@@ -64,14 +64,17 @@ describe('the editable inquiry layout', () => {
     expect((composerCss as RegExpExecArray)[1]).toContain('padding: 12px 16px')
   })
 
-  it('shows the model selector only when the hub offers models, sends the chosen one and keeps the send button at the right', function () {
+  it('shows the model selector with the Workflow default and temporary models, sends the chosen one and keeps the send button at the right', function () {
     const asked: { model?: string }[] = []
     const card = item()
     const ask: AskInquiry = function (request) {
       asked.push(request as { model?: string })
       return Promise.resolve({ threadId: 't1', answer: 'Because.' })
     }
-    const models = [{ id: 'a/one', name: 'Uno' }, { id: 'b/two', name: 'Dos' }]
+    const models = [
+      { id: 'a/one', name: 'Uno', provider: 'A' },
+      { id: 'b/two', name: 'Dos', provider: 'B' }
+    ]
     const session = new InquirySession(card.suggestion, { before: 'The ', after: ' ship.' }, ask, undefined, {
       models: models,
       defaultModel: 'b/two'
@@ -79,11 +82,28 @@ describe('the editable inquiry layout', () => {
     const panel = createInquiryPanel({ item: card, session: session, onBack: function () {}, onLayout: function () {} })
     document.body.appendChild(panel.node)
     const select = one<HTMLSelectElement>(panel.node, '.compose-row select')
+    const groups = select.querySelectorAll('optgroup')
+    expect(groups.length).toBe(2)
+    expect(groups[0]?.getAttribute('label')).toBe('Predeterminado del Workflow')
+    expect(groups[1]?.getAttribute('label')).toBe('Solo en esta consulta')
+    const options = select.querySelectorAll('option')
     expect(select.options.length).toBe(2)
-    expect(select.options[0]?.value).toBe('b/two')
-    expect(select.options[0]?.textContent).toBe('Dos (habitual)')
-    expect(select.options[1]?.value).toBe('a/one')
+    expect(options[0]?.value).toBe('b/two')
+    expect(options[0]?.textContent).toBe('Dos (Workflow)')
+    expect(options[1]?.value).toBe('a/one')
+    expect(options[1]?.textContent).toBe('Uno')
     expect(select.value).toBe('b/two')
+    const scope = one(panel.node, '.scope')
+    expect(scope.hidden).toBe(true)
+    select.value = 'a/one'
+    select.dispatchEvent(new Event('change'))
+    expect(scope.hidden).toBe(false)
+    expect(scope.textContent).toContain('Solo en esta consulta.')
+    const back = one<HTMLButtonElement>(scope, '.link')
+    expect(back.textContent).toBe('Volver al del Workflow')
+    back.click()
+    expect(select.value).toBe('b/two')
+    expect(scope.hidden).toBe(true)
     select.value = 'a/one'
     select.dispatchEvent(new Event('change'))
     const box = one<HTMLTextAreaElement>(panel.node, 'textarea')
@@ -121,7 +141,9 @@ describe('the editable inquiry layout', () => {
     box.value = 'Why?'
     box.dispatchEvent(new Event('input'))
     one<HTMLButtonElement>(panel.node, '.inquiry-composer .btn-primary').click()
-    expect(box.readOnly).toBe(true)
+    expect(box.readOnly).toBe(false)
+    expect(one(panel.node, '[aria-label="Detener respuesta"]')).toBeDefined()
+    expect(panel.node.querySelector('.inquiry-composer .btn-primary')).toBeNull()
     expect(one(panel.node, '.step-line.live .live-dot')).toBeDefined()
     return vi.advanceTimersByTimeAsync(500).then(function () {
       const lines = panel.node.querySelectorAll('.inquiry-steps .step-line')

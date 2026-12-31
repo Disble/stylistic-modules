@@ -354,7 +354,6 @@ p { margin: 0; }
 .inquiry button:focus-visible, .inquiry select:focus-visible, .inquiry textarea:focus-visible, .inquiry [tabindex]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 .inquiry .consult-body:focus, .inquiry .consult-body:focus-visible { outline-offset: -2px; }
 .inquiry .ref-toggle:focus, .inquiry .ref-toggle:focus-visible, .inquiry .sources-toggle:focus, .inquiry .sources-toggle:focus-visible { outline-offset: -2px; }
-.inquiry .inquiry-error { color: var(--color-danger-text); }
 .inquiry .inquiry-allowed { color: var(--color-text-secondary); }
 @media (min-height: 601px) { .inquiry .composer textarea { min-height: 54px; } }
 @media (max-height: 600px) { .inquiry .consult .composer { padding: 8px 16px; } .inquiry .composer textarea { max-height: 74px; } }
@@ -387,6 +386,26 @@ p { margin: 0; }
 .more .btn { padding: 5px 8px; min-width: 0; }
 .more .btn:hover { color: var(--color-text-secondary); }
 .more .card-inquire { margin: 0; }
+/* Continuity: partial text, interrupted notices, temporary model scope and link button. */
+.inquiry .partial { display: -ms-flexbox; display: flex; -ms-flex-direction: column; flex-direction: column; width: 100%; color: var(--color-text-secondary); white-space: pre-wrap; }
+.inquiry .partial > * + * { margin-top: 4px; }
+.inquiry .partial-mark { font-size: var(--font-size-caption); line-height: var(--line-height-caption); font-weight: 600; }
+.inquiry .notice { display: -ms-flexbox; display: flex; -ms-flex-direction: column; flex-direction: column; width: 100%; padding: 12px; border: 1px solid #fdcfb4; border-radius: var(--radius-s); background: #fff9f5; }
+.inquiry .notice > * + * { margin-top: 8px; }
+.inquiry .notice-title { display: -ms-flexbox; display: flex; -ms-flex-align: start; align-items: flex-start; font-weight: 600; }
+.inquiry .notice-title > * + * { margin-left: 8px; }
+.inquiry .notice-help { font-size: var(--font-size-body); line-height: var(--line-height-body); color: var(--color-text); }
+.inquiry .notice-title svg { -ms-flex: none; flex: none; color: #bc4b09; }
+.inquiry .notice.stopped { border-color: var(--color-stroke-quiet); background: var(--color-surface-quiet); }
+.inquiry .notice.stopped .notice-title svg { color: var(--color-text-muted); }
+.inquiry .notice .btn { white-space: normal; }
+.inquiry .notice-actions { display: -ms-flexbox; display: flex; -ms-flex-wrap: wrap; flex-wrap: wrap; -ms-flex-align: center; align-items: center; }
+.inquiry .notice-actions > * { margin-right: 4px; margin-bottom: 4px; }
+.inquiry .scope { display: -ms-flexbox; display: flex; -ms-flex-wrap: wrap; flex-wrap: wrap; -ms-flex-align: center; align-items: center; }
+.inquiry .scope > * + * { margin-left: 4px; }
+.inquiry .scope .small { font-size: var(--font-size-caption); line-height: var(--line-height-caption); color: var(--color-text-muted); }
+.inquiry .link { min-height: 24px; padding: 0 2px; border: 0; border-radius: var(--radius-s); background: transparent; color: var(--color-brand-foreground); font-family: inherit; font-size: var(--font-size-caption); line-height: var(--line-height-caption); font-weight: 400; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.inquiry .link:hover { background: var(--color-surface-hover); color: var(--color-brand-foreground); }
 .inquiry .use-alternative { width: 100%; }
 .inquiry .alts-note { margin: 0; }
 @supports (display: grid) {
@@ -448,6 +467,16 @@ p { margin: 0; }
   .more { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 -4px -8px; }
   .more > * { margin-right: 0; margin-bottom: 0; }
   .more .btn { padding: 5px 8px; min-width: 0; }
+  .inquiry .partial { display: grid; gap: 4px; }
+  .inquiry .partial > * + * { margin-top: 0; }
+  .inquiry .notice { display: grid; gap: 8px; }
+  .inquiry .notice > * + * { margin-top: 0; }
+  .inquiry .notice-title { gap: 8px; }
+  .inquiry .notice-title > * + * { margin-left: 0; }
+  .inquiry .notice-actions { gap: 4px; }
+  .inquiry .notice-actions > * { margin-right: 0; margin-bottom: 0; }
+  .inquiry .scope { gap: 0 4px; }
+  .inquiry .scope > * + * { margin-left: 0; }
 }
 /* Waiting screen (AnalysisProgressHero): rows 12 px apart, padding 0/4/14/4, the actions pushed to the bottom. */
 .wait { display: -ms-flexbox; display: flex; -ms-flex-direction: column; flex-direction: column; box-sizing: border-box; padding: 0 var(--space-4) var(--space-14) var(--space-4); animation: enter 400ms cubic-bezier(0.22, 1, 0.36, 1) both; }

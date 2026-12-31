@@ -1,5 +1,5 @@
 import { inquiryExcerpt, InquirySession, sameInquiryCard } from '@stylistic/core'
-import type { InquiryAvailability, InquiryCard, InquiryDocument, InquiryModel, InquiryStep } from '@stylistic/core'
+import type { InquiryAvailability, InquiryCard, InquiryDocument, InquiryModel, InquiryProgress, InquiryStep } from '@stylistic/core'
 import type { AppContext } from '../app/app.types'
 import type { Item } from '../../domain/item/item.types'
 import type { Suggestion } from '../../domain/suggestion/suggestion.types'
@@ -68,10 +68,12 @@ function sessionOf(ctx: AppContext, item: Item): InquirySession {
   const suggestion = item.suggestion
   const host = ctx.env.inquiries as AppContext['env']['inquiries'] & {
     readInquiry?: (cardId: string, suggestion: Suggestion) => InquiryDocument | Promise<InquiryDocument | undefined> | undefined
-    inquiryProgress?: (progressId: string) => Promise<readonly InquiryStep[]>
+    inquiryProgress?: (progressId: string) => Promise<InquiryProgress | readonly InquiryStep[]>
+    inquiryStop?: (progressId: string) => Promise<void>
   }
   const readInquiry = host.readInquiry
   const progressOf = host.inquiryProgress
+  const stopOf = host.inquiryStop
   return new InquirySession(
     suggestion,
     inquiryExcerpt(suggestion),
@@ -84,6 +86,11 @@ function sessionOf(ctx: AppContext, item: Item): InquirySession {
       models: ctx.inquiry.models as readonly InquiryModel[] | undefined,
       defaultModel: ctx.inquiry.defaultModel,
       ...(progressOf ? { progressOf: function (id: string) { return progressOf(id) } } : {}),
+      ...(stopOf ? { stopOf: function (id: string) { return stopOf(id) } } : {}),
+      onAnswered: function () {
+        const flow = ctx.s && ctx.s.flow
+        if (flow && flow.noteConsulted) flow.noteConsulted(suggestion.id)
+      },
       later: function (run: () => void, ms: number) {
         const timer = setTimeout(run, ms)
         return function () { clearTimeout(timer) }
@@ -115,7 +122,7 @@ function panelKey(ctx: AppContext, item: Item, onUseAlternative?: (text: string)
 
 /** A fresh session when the card changed before any question; otherwise the session with the conversation. */
 function sessionAfterChange(ctx: AppContext, item: Item, previous: InquirySession): InquirySession {
-  if (previous.turns.length > 0 || previous.pending) return previous
+  if (previous.history.length > 0 || previous.pending) return previous
   const next = sessionOf(ctx, item)
   if (previous.draft) next.edit(previous.draft)
   const model = previous.selectedModel

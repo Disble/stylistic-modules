@@ -18,7 +18,6 @@ export const INQUIRY_COPY = {
   question: 'Pregunta sobre este cambio',
   send: 'Enviar pregunta',
   model: 'Modelo',
-  modelDefault: ' (habitual)',
   sources: 'Fuentes',
   sourceKindSpecialist: 'Fuente especializada',
   sourceKindWeb: 'Página web',
