@@ -31,7 +31,7 @@ export function createPaneActions({ session, hub, store, profile, setProfile }: 
       return found.inquiryStop(progressId)
     },
     noteConsulted: (cardId: string) => {
-      void session.markConsulted(cardId)
+      void session.markConsulted(cardId).catch(() => undefined)
     },
     inquire: async (request: Parameters<Hub['inquire']>[0]) => hubOrRefuse().inquire(request),
     cardOf,

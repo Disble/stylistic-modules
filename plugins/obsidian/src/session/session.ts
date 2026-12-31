@@ -107,7 +107,10 @@ export function createSession(ports: SessionPorts): Session {
   }
 
 
-  /** Sends feedback with the proposal and consulted data only when the card carries them. */
+  /**
+   * Sends feedback with the optional proposal and consulted data. The hub client forwards them only when the hub
+   * announced proposalText, and sends consulted only to such a hub.
+   */
   function sendFeedback(
     action: 'accept' | 'reject',
     id: string,
@@ -116,10 +119,7 @@ export function createSession(ports: SessionPorts): Session {
     card: Card | undefined
   ): void {
     const consulted = card?.consulted === true ? true : undefined
-    if (proposal && consulted) ports.feedback(id, action, comment, proposal, true)
-    else if (proposal) ports.feedback(id, action, comment, proposal)
-    else if (consulted) ports.feedback(id, action, comment, undefined, true)
-    else ports.feedback(id, action, comment)
+    ports.feedback(id, action, comment, proposal, consulted)
   }
   /** What the author has selected in the open note, if anything. */
   function selected(): SelectionPreview | undefined {

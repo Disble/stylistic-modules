@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HttpRequest } from '@stylistic/hub-client'
-import { editResultsPanelInquiry, getResultsPanelState, openResultsPanelInquiry, refreshResultsPanelInquiries, resetResultsPanelState, restoreResultsPanel, sendResultsPanelInquiry, setResultsPanelInquiryModel } from '@stylistic/ui'
+import { inquiryNotice } from '@stylistic/core'
+import { editResultsPanelInquiry, getResultsPanelState, openResultsPanelInquiry, refreshResultsPanelInquiries, resetResultsPanelState, restoreResultsPanel, retryResultsPanelInquiry, sendResultsPanelInquiry, setResultsPanelInquiryModel } from '@stylistic/ui'
 import type { ResultsPanelDeps } from '@stylistic/ui'
 import { makeSuggestion } from '@stylistic/ui/testing'
 import { expectedProof } from '../hubGuard/hubGuard.helpers'
@@ -186,12 +187,13 @@ function entry(id: string, suggestion = makeSuggestion({ id })) {
 }
 
 /** Loads the plugin over a transport whose inquiry answers the test controls. */
-async function loadWithTransport(availability: () => { status: number; body: string } | Error, posts: unknown[] = []) {
+async function loadWithTransport(availability: () => { status: number; body: string } | Error, posts: unknown[] = [], proofReady: () => boolean = () => true) {
   const loaded = await load()
   const seen: string[] = []
   loaded.plugin.request = async (request: HttpRequest) => {
     const url = new URL(request.url)
     if (url.pathname === '/hub-proof') {
+      if (!proofReady()) throw new Error('refused')
       return { status: 200, body: JSON.stringify({ proof: await expectedProof(registered.data.token, url.searchParams.get('nonce') ?? '') }) }
     }
     seen.push(request.method + ' ' + url.pathname)
@@ -214,20 +216,37 @@ describe('asking again when the hub has no answer', () => {
     vi.useFakeTimers()
     try {
       let calls = 0
-      const { deps } = await loadWithTransport(() => {
-        calls++
-        return calls < 3 ? new Error('refused') : { status: 200, body: JSON.stringify({ available: true }) }
-      })
+      let proofAttempts = 0
+      let hubUp = false
+      const { deps } = await loadWithTransport(
+        () => {
+          calls++
+          return calls < 3 ? new Error('refused') : { status: 200, body: JSON.stringify({ available: true }) }
+        },
+        [],
+        () => {
+          proofAttempts++
+          return hubUp
+        }
+      )
       restoreResultsPanel([entry('a')], deps)
+      await waitFor(() => proofAttempts === 1 && vi.getTimerCount() === 1)
+      expect(calls).toBe(0)
+      expect(getResultsPanelState().canInquire).toBe(false)
+      expect(vi.getTimerCount()).toBe(1)
+
+      hubUp = true
+      await vi.advanceTimersByTimeAsync(5000)
       await waitFor(() => calls === 1)
       expect(calls).toBe(1)
       expect(getResultsPanelState().canInquire).toBe(false)
       expect(vi.getTimerCount()).toBe(1)
-
       await vi.advanceTimersByTimeAsync(5000)
+      await waitFor(() => calls === 2)
       expect(calls).toBe(2)
       expect(getResultsPanelState().canInquire).toBe(false)
       await vi.advanceTimersByTimeAsync(5000)
+      await waitFor(() => getResultsPanelState().canInquire)
       expect(calls).toBe(3)
       expect(getResultsPanelState().canInquire).toBe(true)
       expect(vi.getTimerCount()).toBe(0)
@@ -336,7 +355,8 @@ describe('asking again when the hub has no answer', () => {
       const posts: unknown[] = []
       const { deps } = await loadWithTransport(
         () => (mode === 'refuse' ? new Error('refused') : { status: 200, body: JSON.stringify({ available: true }) }),
-        posts
+        posts,
+        () => mode === 'yes'
       )
       const suggestion = makeSuggestion({ id: 'a' })
       const wired = { ...deps, inquiries: { ...deps.inquiries!, cardOf: (id: string) => (id === 'a' ? suggestion : undefined) } }
@@ -363,6 +383,23 @@ describe('asking again when the hub has no answer', () => {
       await sendResultsPanelInquiry()
       await vi.advanceTimersByTimeAsync(0)
       expect(posts).toHaveLength(1)
+
+      editResultsPanelInquiry('¿Y ahora?')
+      mode = 'refuse'
+      await sendResultsPanelInquiry()
+      await vi.advanceTimersByTimeAsync(0)
+      const history = getResultsPanelState().inquiry?.history ?? []
+      const failed = history[history.length - 1]
+      expect(failed).toMatchObject({ kind: 'attempt', attempt: { failure: { kind: 'connection' } } })
+      expect(failed?.kind === 'attempt' ? inquiryNotice(failed.attempt.failure, undefined, []).title : '').toBe('Se cortó la conexión')
+      expect(posts).toHaveLength(1)
+
+      mode = 'yes'
+      await retryResultsPanelInquiry()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(posts).toHaveLength(2)
+      const finished = getResultsPanelState().inquiry?.history ?? []
+      expect(finished[finished.length - 1]).toMatchObject({ kind: 'turn' })
     } finally {
       resetResultsPanelState()
       vi.useRealTimers()

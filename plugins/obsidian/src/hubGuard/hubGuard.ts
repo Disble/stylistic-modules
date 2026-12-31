@@ -20,12 +20,9 @@ export function createHubAccess(send: RequestFn): HubAccess {
     proven = undefined
     const nonce = newNonce()
     const url = `${HUB_ORIGIN}${PROOF_PATH}?module=${MODULE_ID}&nonce=${nonce}`
-    let answer: string | undefined
-    try {
-      answer = proofOf(await send({ method: 'GET', url, headers: { Accept: 'application/json' } }))
-    } catch {
-      answer = undefined
-    }
+    const response = await send({ method: 'GET', url, headers: { Accept: 'application/json' } })
+    if (response.status === 0) throw Object.assign(new Error('sin respuesta'), { status: 0 })
+    const answer = proofOf(response)
     if (answer === undefined || !sameText(answer, await expectedProof(token, nonce))) throw new HubNotProven()
     proven = token
   }
