@@ -1,12 +1,13 @@
 # Builds a throwaway Hyper-V VM from the Windows 10 evaluation ISO, with no interactive setup.
 # The VM folder, machine name and password come from parameters and STYLISTIC_VM_PASSWORD.
+#Requires -RunAsAdministrator
 param(
   [string]$VmName = 'oldword',
   [string]$Root = 'E:\vm'
 )
 $ErrorActionPreference = 'Stop'
-$password = $env:STYLISTIC_VM_PASSWORD
-if (-not $password) { throw 'Set STYLISTIC_VM_PASSWORD to the tester account password before running this script.' }
+. (Join-Path $PSScriptRoot 'credential.ps1')
+$password = Get-TesterPassword -VmName $VmName -Root $Root
 $iso = Join-Path $Root 'win10-eval.iso'
 $vhd = Join-Path $Root "$VmName.vhdx"
 $unattendTemplate = Join-Path $PSScriptRoot 'unattend.xml'

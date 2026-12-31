@@ -1,15 +1,14 @@
 # Installs Office 2016 in the test VM with the Office Deployment Tool and copies the hub installer beside it.
-# The VM folder, machine name, config and password come from parameters and STYLISTIC_VM_PASSWORD.
+# The VM folder, machine name, config and password come from parameters and STYLISTIC_VM_PASSWORD or the saved credential file.
 param(
   [string]$Config = '',
   [string]$VmName = 'oldword',
   [string]$Root = 'E:\vm'
 )
 $ErrorActionPreference = 'Stop'
-$password = $env:STYLISTIC_VM_PASSWORD
-if (-not $password) { throw 'Set STYLISTIC_VM_PASSWORD to the tester account password before running this script.' }
+. (Join-Path $PSScriptRoot 'credential.ps1')
 if (-not $Config) { $Config = Join-Path $PSScriptRoot 'office2016.xml' }
-$cred = New-Object pscredential('tester', (ConvertTo-SecureString $password -AsPlainText -Force))
+$cred = Get-TesterCredential -VmName $VmName -Root $Root
 $s = New-PSSession -VMName $VmName -Credential $cred
 try {
   Invoke-Command -Session $s { New-Item -ItemType Directory -Force C:\setup | Out-Null; 'net: ' + (Test-NetConnection officecdn.microsoft.com -Port 443 -WarningAction SilentlyContinue).TcpTestSucceeded }

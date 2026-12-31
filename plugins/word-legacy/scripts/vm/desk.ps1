@@ -8,9 +8,8 @@ param(
   [string]$Root = 'E:\vm'
 )
 $ErrorActionPreference = 'Stop'
-$password = $env:STYLISTIC_VM_PASSWORD
-if (-not $password) { throw 'Set STYLISTIC_VM_PASSWORD to the tester account password before running this script.' }
-$cred = New-Object pscredential('tester', (ConvertTo-SecureString $password -AsPlainText -Force))
+. (Join-Path $PSScriptRoot 'credential.ps1')
+$cred = Get-TesterCredential -VmName $VmName -Root $Root
 $s = New-PSSession -VMName $VmName -Credential $cred
 try {
   $shotCode = if ($Shot) { @'

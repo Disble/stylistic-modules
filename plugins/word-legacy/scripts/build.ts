@@ -22,7 +22,10 @@ export async function bundle(entries: Record<string, string>): Promise<void> {
 export function copyStatic(moduleOnly: boolean): void {
   copyFileSync('src/taskpane/taskpane.html', 'dist/taskpane.html')
   copyFileSync('src/commands/commands.html', 'dist/commands.html')
-  if (!moduleOnly) copyFileSync('e2e/taskpane.html', 'dist/e2e/taskpane.html')
+  if (!moduleOnly) {
+    copyFileSync('e2e/taskpane.html', 'dist/e2e/taskpane.html')
+    copyFileSync('e2e/update.html', 'dist/e2e/update.html')
+  }
   mkdirSync('dist/assets', { recursive: true })
   for (const size of [16, 32, 64, 80]) copyFileSync(`assets/icon-${size}.png`, `dist/assets/icon-${size}.png`)
 }
@@ -86,7 +89,7 @@ export function writeManifest(moduleOnly: boolean): void {
 export async function main(): Promise<void> {
   const moduleOnly = process.argv.includes('--module')
   const pane = { 'dist/taskpane.js': `${LOWERED}/src/taskpane/taskpane.js` }
-  const entries = moduleOnly ? pane : { ...pane, 'dist/e2e/e2e.js': `${LOWERED}/e2e/e2e.js` }
+  const entries = moduleOnly ? pane : { ...pane, 'dist/e2e/e2e.js': `${LOWERED}/e2e/e2e.js`, 'dist/e2e/update.js': `${LOWERED}/e2e/update.js` }
   rmSync('.build', { recursive: true, force: true })
   rmSync('dist', { recursive: true, force: true })
   await $`bunx tsc --noEmit false --outDir .build --rootDir ../..`
