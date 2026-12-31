@@ -16,7 +16,8 @@ function item(id: string): Item {
       type: 'track-change', suggestedText: 'new ' + id
     },
     status: 'marked',
-    tag: 'stylistic:track-change:' + id
+    tag: 'stylistic:track-change:' + id,
+    target: { paragraph: 0, text: id, occurrence: 0, occurrences: 1 }
   }
 }
 
@@ -54,7 +55,8 @@ function mountWith(transport: (request: HttpRequest) => HttpResponse | Error) {
     retryQuery: function () { return Promise.resolve() },
     cancel: function () { return Promise.resolve() },
     resolve: function () { return Promise.resolve() },
-    reveal: function () { return Promise.resolve() }
+    reveal: function () { return Promise.resolve() },
+    updateSuggestion: function () { return Promise.resolve({ status: 'updated' as const }) }
   }
   const inquiries = {
     canInquire: hub.canInquire,
@@ -241,5 +243,34 @@ describe('asking again when the hub has no answer', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(asked).toHaveLength(1)
     expect(asked[0]).toMatchObject({ question: '¿Por qué?' })
+  })
+
+  it('offers Usar esta alternativa when Consultar arrives after a 503 retry and the inquiry is opened', async function () {
+    let calls = 0
+    const h = mountWith(function (request) {
+      if (request.url.indexOf('/inquiries/availability') >= 0) {
+        calls++
+        return calls === 1 ? reply(503, { detail: 'restarting' }) : reply(200, { available: true, progress: false, alternatives: true })
+      }
+      if (request.method === 'POST' && request.url.indexOf('/inquiries') >= 0) {
+        return reply(200, {
+          threadId: 't1',
+          answer: 'Respuesta.',
+          alternatives: { title: 'Otras formas', options: [{ intent: 'Más directa.', text: 'Otra opción.' }] }
+        })
+      }
+      return reply(404, {})
+    })
+    h.push(review(item('a')))
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(h.root.querySelector('[data-suggestion-id="a"] .card-inquire .btn')).not.toBeNull()
+    ;(h.root.querySelector('[data-suggestion-id="a"] .card-inquire .btn') as HTMLButtonElement).click()
+    const box = h.root.querySelector('.inquiry textarea') as HTMLTextAreaElement
+    box.value = '¿Otra forma?'
+    box.dispatchEvent(new Event('input'))
+    ;(h.root.querySelector('.inquiry-composer .btn-primary') as HTMLButtonElement).click()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(h.root.querySelector('.alt .use-alternative')).not.toBeNull()
   })
 })

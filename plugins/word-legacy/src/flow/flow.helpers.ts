@@ -4,6 +4,7 @@ import type { Suggestion } from '../domain/suggestion/suggestion.types'
 import { markdownFormatting, suggestionTag } from '@stylistic/core'
 import type { ProposalOrigin } from '@stylistic/core'
 import { RESOLVED_OUTSIDE_NOTE } from '@stylistic/design'
+import { CONFLICT_UPDATE_MESSAGE } from '../domain/updateMessages/updateMessages.constants'
 import type { FlowState, PublishContext } from './flow.types'
 
 /** Whether the entry still waits for the author. */
@@ -31,6 +32,7 @@ export function itemOf(entry: LedgerEntry): Item {
     case 'closed':
       item.status = 'closed'
       if (review.status === 'resolved-outside-stylistic') item.message = RESOLVED_OUTSIDE_NOTE
+      else if (review.status === 'proposal-conflict') item.message = CONFLICT_UPDATE_MESSAGE
       break
     default:
       break
@@ -74,6 +76,7 @@ export function snapshotOf(state: FlowState, context: PublishContext): FlowState
   if (state.retry) copy.retry = state.retry
   if (state.phase === 'marking' && context.marking) copy.marking = context.marking
   if (context.selection) copy.selection = true
+  if (state.reviewId !== undefined) copy.reviewId = state.reviewId
   if (state.tracked !== undefined) copy.tracked = state.tracked
   return { ...copy, ...reviewFields(state, context) }
 }

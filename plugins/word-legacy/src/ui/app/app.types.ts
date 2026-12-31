@@ -94,6 +94,8 @@ export interface AppState {
   drawn: DrawnNodes | undefined
   /** The suggestions of the review whose availability was last checked, so decisions and redraws do not ask again. */
   inquiryReview?: readonly Suggestion[]
+  /** Stable identity of that review, when the flow provides one. */
+  inquiryReviewId?: string
   saved: SettingsValues
   draft: SettingsValues
   maxLength: number

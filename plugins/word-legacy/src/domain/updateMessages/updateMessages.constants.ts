@@ -12,8 +12,10 @@ export const PROPOSAL_FIELD_LABEL = 'Tu propuesta'
 export const SAVE_PROPOSAL_LABEL = 'Guardar propuesta'
 /** The cancel action of the proposal field. */
 export const CANCEL_EDIT_LABEL = 'Cancelar'
-/** The action that puts the initial proposal back. */
-export const RESTORE_PROPOSAL_LABEL = 'Restaurar propuesta inicial'
+/** The visible action that puts the initial proposal back. */
+export const RESTORE_PROPOSAL_LABEL = 'Restaurar'
+/** The accessible name of the restore action. */
+export const RESTORE_PROPOSAL_ARIA_LABEL = 'Restaurar propuesta inicial'
 /** Prefix of the line that shows the initial proposal. */
 export const INITIAL_PROPOSAL_PREFIX = 'Propuesta inicial: '
 /** Said under an empty proposal field. */

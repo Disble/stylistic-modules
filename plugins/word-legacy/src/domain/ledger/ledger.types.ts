@@ -8,7 +8,7 @@ export type LedgerAction = 'accept' | 'reject'
  * Why a suggestion left the review without this pane changing Word for it. The main add-in has three more
  * (identity-lost, ambiguous-location, mixed-group) that come from its wrapper metadata, which has no equivalent here.
  */
-type LedgerClosedStatus = 'cc-not-found' | 'resolved-outside-stylistic'
+type LedgerClosedStatus = 'cc-not-found' | 'resolved-outside-stylistic' | 'proposal-conflict'
 
 /**
  * Where one suggestion stands in the author's review.

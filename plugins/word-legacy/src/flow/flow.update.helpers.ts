@@ -28,11 +28,22 @@ function mutateEntry(host: UpdateHost, suggestionId: string, change: (entry: Led
   return updated
 }
 
+/** The entry of one suggestion in the ledger. */
+function findEntry(entries: LedgerEntry[], suggestionId: string): LedgerEntry | undefined {
+  for (let i = 0; i < entries.length; i++) if ((entries[i] as LedgerEntry).suggestion.id === suggestionId) return entries[i]
+  return undefined
+}
+
+/** Replaces only one entry, leaving every unrelated entry as it is. */
+function replaceEntry(host: UpdateHost, suggestionId: string, entry: LedgerEntry): void {
+  host.setEntries(host.entries().map(function (current) {
+    return current.suggestion.id === suggestionId ? copyEntry(entry) : current
+  }))
+}
+
 /** Brings the card of one entry in line with the ledger. */
 function syncCard(host: UpdateHost, suggestionId: string): void {
-  const entries = host.entries()
-  let entry: LedgerEntry | undefined
-  for (let i = 0; i < entries.length; i++) if ((entries[i] as LedgerEntry).suggestion.id === suggestionId) entry = entries[i]
+  const entry = findEntry(host.entries(), suggestionId)
   if (!entry) return
   const card = itemOf(entry)
   const current = host.state()
@@ -74,7 +85,7 @@ export function conflictOf(host: UpdateHost, item: Item, reading: MarkReading, a
   })
   syncCard(host, item.suggestion.id)
   host.publish()
-  void host.persist()
+  void host.persist().then(undefined, function () {})
   return { status: 'conflict', text: found }
 }
 
@@ -89,12 +100,17 @@ function recoveryFound(reading: MarkReading, suggestion: Suggestion, checkpoint:
   return found
 }
 
+/** Closes an interrupted update that conflicts with the document, clearing its checkpoint. */
+function closeProposalConflict(host: UpdateHost, suggestionId: string): void {
+  mutateEntry(host, suggestionId, function (current) {
+    delete current.update
+    current.review = { kind: 'closed', status: 'proposal-conflict' }
+  })
+}
+
 /** Recovers one entry with an update checkpoint from what the document holds. */
 export function recoverEntry(host: UpdateHost, suggestionId: string): Promise<'finish' | 'undo' | 'put-back' | 'conflict' | 'none'> {
-  let entry: LedgerEntry | undefined
-  const entries = host.entries()
-  for (let i = 0; i < entries.length; i++) if ((entries[i] as LedgerEntry).suggestion.id === suggestionId) entry = entries[i]
-  const found = entry
+  const found = findEntry(host.entries(), suggestionId)
   if (!found || !found.update) return Promise.resolve('none')
   const checkpoint: UpdateCheckpoint = found.update
   const suggestion = found.suggestion
@@ -103,7 +119,7 @@ export function recoverEntry(host: UpdateHost, suggestionId: string): Promise<'f
   return host.ports.readMark(tag, found.target, !!state.tracked).then(function (reading) {
     const action = decideRecovery(checkpoint, recoveryFound(reading, suggestion, checkpoint))
     if (action === 'conflict') {
-      mutateEntry(host, suggestionId, function (current) { delete current.update })
+      closeProposalConflict(host, suggestionId)
       return 'conflict'
     }
     if (action === 'finish') {
@@ -115,7 +131,7 @@ export function recoverEntry(host: UpdateHost, suggestionId: string): Promise<'f
       return 'undo'
     }
     if (!found.target) {
-      mutateEntry(host, suggestionId, function (current) { delete current.update })
+      closeProposalConflict(host, suggestionId)
       return 'conflict'
     }
     const restored = { ...suggestion, suggestedText: checkpoint.from } as Suggestion
@@ -129,11 +145,11 @@ export function recoverEntry(host: UpdateHost, suggestionId: string): Promise<'f
       host.setEntries(undoUpdate(host.entries(), suggestionId))
       return 'put-back'
     }, function () {
-      mutateEntry(host, suggestionId, function (current) { delete current.update })
+      closeProposalConflict(host, suggestionId)
       return 'conflict'
     })
   }, function () {
-    mutateEntry(host, suggestionId, function (current) { delete current.update })
+    closeProposalConflict(host, suggestionId)
     return 'conflict'
   })
 }
@@ -158,6 +174,8 @@ function recoverFailedUpdate(host: UpdateHost, suggestionId: string): Promise<'u
     host.publish()
     return host.persist().then(function () {
       return action === 'finish' ? 'updated' : 'failed'
+    }, function () {
+      return 'failed'
     })
   })
 }
@@ -189,7 +207,9 @@ export function runUpdate(host: UpdateHost, suggestionId: string, text: string, 
     const expectedOriginal = item.target && item.target.text !== undefined ? item.target.text : undefined
     if (!markMatches(reading, item.suggestion, from, expectedOriginal)) return conflictOf(host, item, reading, allowed)
     const effective = originFor(entries, suggestionId, origin)
+    const beforeEntry = copyEntry(findEntry(host.entries(), suggestionId) as LedgerEntry)
     return beginCheckpoint(host, suggestionId, { from: from, to: text }, effective).then(function () {
+      const checkpointEntry = copyEntry(findEntry(host.entries(), suggestionId) as LedgerEntry)
       const next = { ...item.suggestion, suggestedText: text } as Suggestion
       const subtype = resolveSubtype(next)
       const change: Change = subtype.kind === 'replace'
@@ -202,12 +222,22 @@ export function runUpdate(host: UpdateHost, suggestionId: string, text: string, 
         return host.persist().then(function () {
           host.publish()
           return { status: 'updated' as const }
+        }, function () {
+          replaceEntry(host, suggestionId, checkpointEntry)
+          syncCard(host, suggestionId)
+          host.publish()
+          return { status: 'failed' as const }
         })
       }, function () {
         return recoverFailedUpdate(host, suggestionId).then(function (status) {
           return { status: status }
         })
       })
+    }, function () {
+      replaceEntry(host, suggestionId, beforeEntry)
+      syncCard(host, suggestionId)
+      host.publish()
+      return { status: 'failed' as const }
     })
   })
 }

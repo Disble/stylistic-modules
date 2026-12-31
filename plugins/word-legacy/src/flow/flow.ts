@@ -26,7 +26,7 @@ import type { Meta } from '../../lib/revise/revise.types'
 import type { AnalysisProfileId } from '../domain/hubWire/hubWire.types'
 import { splitText } from '../domain/chunker/chunker'
 import type { FlowState, Ports, Flow } from './flow.types'
-import { snapshotOf, tagOf, proposalText, resolutionProposal, otherKnownProposals, presentControlIds, restoredItems, hasOpenTracked } from './flow.helpers'
+import { snapshotOf, tagOf, proposalText, resolutionProposal, otherKnownProposals, markMatches, presentControlIds, restoredItems, hasOpenTracked } from './flow.helpers'
 import { POLL_INTERVAL_MS, AUTHOR, TRACKED_MESSAGE } from './flow.constants'
 import { CONFLICT_UPDATE_MESSAGE } from '../domain/updateMessages/updateMessages.constants'
 import { readMarking, conflictOf as conflictOutcome, recoverEntry, runUpdate } from './flow.update'
@@ -53,6 +53,11 @@ export function createFlow(ports: Ports): Flow {
   const updates: { [id: string]: Promise<{ status: 'updated' } | { status: 'conflict'; text?: string } | { status: 'failed' }> } = {}
   /** What a retried query needs of the run it asks for: the text that was sent and where it sat. */
   let retained: { id: string; paragraphs: string[]; analysis: ReturnType<typeof buildAnalysisText>; offset: number; documentId: string } | undefined
+  let reviewSequence = 0
+  function nextReviewId(): string {
+    reviewSequence++
+    return 'review-' + reviewSequence
+  }
 
   function publish(next: FlowState): void {
     state = next
@@ -65,6 +70,12 @@ export function createFlow(ports: Ports): Flow {
     return ports.ledger.save(serializeLedger(ledger)).then(undefined, function () {
       // A ledger that cannot be written only costs the restore on reopening.
     })
+  }
+
+  /** Writes the ledger back for an update, where a failed save must abort or recover. */
+  function persistStrict(): Promise<void> {
+    if (ledgerBlocked) return Promise.reject(new Error('La memoria de revisión no se puede escribir.'))
+    return ports.ledger.save(serializeLedger(ledger))
   }
 
   function find(suggestionId: string): Item | undefined {
@@ -82,7 +93,7 @@ export function createFlow(ports: Ports): Flow {
     state: function () { return state },
     setState: function (next) { state = next },
     publish: function () { publish(state) },
-    persist: persist
+    persist: persistStrict
   }
 
   /** Polls until the analysis stops running. */
@@ -185,7 +196,7 @@ export function createFlow(ports: Ports): Flow {
     state = { phase: 'marking', items: items }
     publish(state)
     if (work.length === 0) {
-      publish({ phase: 'done', items: items })
+      publish({ phase: 'done', items: items, reviewId: nextReviewId() })
       reportFailures(documentId, items, appliedBefore)
       return remember(result.id, items, false)
     }
@@ -241,6 +252,7 @@ export function createFlow(ports: Ports): Flow {
             state.items = items
           }
           state.phase = 'done'
+          state.reviewId = nextReviewId()
           publish(state)
           reportFailures(documentId, items, appliedBefore)
           return remember(result.id, items, !!state.tracked)
@@ -365,7 +377,7 @@ export function createFlow(ports: Ports): Flow {
             profile = undefined
             chunkErrors = 0
             fresh = false
-            publish({ phase: 'done', items: restoredItems(ledger, notices), tracked: hasOpenTracked(ledger) })
+            publish({ phase: 'done', items: restoredItems(ledger, notices), tracked: hasOpenTracked(ledger), reviewId: nextReviewId() })
             return true
           })
         })
@@ -445,10 +457,13 @@ export function createFlow(ports: Ports): Flow {
       }
       if (!entry || (entry.initialText === undefined && entry.update === undefined)) return proceed()
       return readMarking(host, item).then(function (reading) {
-        const outcome = conflictOutcome(host, item, reading, otherKnownProposals(entry, current))
-        if (outcome.text !== undefined) return Promise.reject(new Error(CONFLICT_UPDATE_MESSAGE))
-        return proceed()
-      }, proceed)
+        const expectedOriginal = item.target && item.target.text !== undefined ? item.target.text : undefined
+        if (markMatches(reading, item.suggestion, current, expectedOriginal)) return proceed()
+        conflictOutcome(host, item, reading, otherKnownProposals(entry, current))
+        return Promise.reject(new Error(CONFLICT_UPDATE_MESSAGE))
+      }, function () {
+        return Promise.reject(new Error(CONFLICT_UPDATE_MESSAGE))
+      })
     },
     updateSuggestion: function (suggestionId, text, origin) {
       const flying = updates[suggestionId]
