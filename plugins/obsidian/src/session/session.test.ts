@@ -545,7 +545,9 @@ describe('session resolution conflicts', () => {
       const reviewBefore = structuredClone(saved.review)
       const marksBefore = structuredClone(note.marks)
 
-      await expect(action === 'accept' ? session.accept('a', 'Bien.') : session.reject('a', 'No.')).rejects.toThrow(CONFLICT)
+      const error = await (action === 'accept' ? session.accept('a', 'Bien.') : session.reject('a', 'No.')).catch((caught) => caught)
+      expect(error).toMatchObject({ message: CONFLICT, status: 'conflict' })
+      expect(error).not.toHaveProperty('text')
 
       expect(saved.review).toEqual(reviewBefore)
       expect(session.state().review).toEqual(reviewBefore)
@@ -556,4 +558,5 @@ describe('session resolution conflicts', () => {
       expect(feedback).not.toHaveBeenCalled()
     }
   })
+
 })

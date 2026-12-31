@@ -11,6 +11,7 @@ import {
   editResultsPanelInquiry,
   getResultsPanelState,
   openResultsPanelInquiry,
+  rejectResultsPanelSuggestion,
   resetResultsPanelState,
   getTaskpaneShellState,
   resetTaskpaneShellState,
@@ -79,7 +80,7 @@ function pane(suggestions: HubSuggestion[], hub?: Partial<Hub>, initialText = TE
     saved.review = next.review
     await session.restore()
   }
-  return { session, ports, saves, feedback, text: () => text, type: (typed: string) => void (text = typed), saved, showNote }
+  return { session, ports, saves, feedback, marks, note, text: () => text, type: (typed: string) => void (text = typed), saved, showNote }
 }
 
 beforeEach(() => {
@@ -358,7 +359,7 @@ describe('the pane updates the pending proposal through the real Obsidian entry'
 
   it('shows the S2 conflict and keeps the pending review when accepting or rejecting after an external edit', async () => {
     for (const action of ['accept', 'reject'] as const) {
-      const { session, saved, type, text, feedback } = pane([change('a', 'Ellas llego tarde.', 'llego', 'llegaron')])
+      const { session, saved, type, text, feedback, marks } = pane([change('a', 'Ellas llego tarde.', 'llego', 'llegaron')])
       await session.analyse()
       await vi.waitFor(() => expect(getResultsPanelState().canUpdate).toBe(true))
       editResultsPanelSuggestion('a')
@@ -366,18 +367,54 @@ describe('the pane updates the pending proposal through the real Obsidian entry'
       await saveResultsPanelSuggestion('a')
       const reviewBefore = structuredClone(saved.review)
       type('Ellas llegó tarde. Marta nadie dijo nada. Algo que no esta.\n')
+      const marksBefore = structuredClone(marks)
       feedback.mockClear()
 
       if (action === 'accept') await acceptResultsPanelSuggestion('a')
-      else await (await import('@stylistic/ui')).rejectResultsPanelSuggestion('a')
+      else await rejectResultsPanelSuggestion('a')
 
       expect(getTaskpaneShellState().status.message).toBe('El texto cambió en el documento. No se modificó nada.')
       expect(saved.review).toEqual(reviewBefore)
       expect(session.state().review).toEqual(reviewBefore)
+      expect(marks).toEqual(marksBefore)
       expect(feedback).not.toHaveBeenCalled()
       expect(text()).toBe('Ellas llegó tarde. Marta nadie dijo nada. Algo que no esta.\n')
-      expect(getResultsPanelState().cards.find((card) => card.suggestion.id === 'a')).toMatchObject({ cardGroup: 'active' })
+      const card = getResultsPanelState().cards.find((entry) => entry.suggestion.id === 'a')
+      expect(card).toMatchObject({
+        cardGroup: 'active',
+        state: 'pending',
+        hideActions: false,
+        isResolving: false,
+        initialText: 'llegaron',
+        updateProblem: 'conflict',
+        suggestion: { suggestedText: 'llegaron ya' },
+      })
+      expect(card).not.toHaveProperty('updateAnnouncement')
     }
+  })
+
+  it('keeps beta.3 untouched accept and reject semantics without reading the mark on reject', async () => {
+    const accepted = pane([change('a', 'Ellas llego tarde.', 'llego', 'llegaron')])
+    await accepted.session.analyse()
+    accepted.type('Ellas llegó tarde. Marta nadie dijo nada. Algo que no esta.\n')
+    await acceptResultsPanelSuggestion('a')
+    expect(accepted.saved.review?.cards[0]).toMatchObject({ status: 'not-applied', failure: { reason: 'text-changed' } })
+    expect(accepted.marks).toEqual([])
+    expect(accepted.text()).toBe('Ellas llegó tarde. Marta nadie dijo nada. Algo que no esta.\n')
+    expect(accepted.feedback).not.toHaveBeenCalled()
+
+    const rejected = pane([change('a', 'Ellas llego tarde.', 'llego', 'llegaron')])
+    await rejected.session.analyse()
+    rejected.type('Ellas llegó tarde. Marta nadie dijo nada. Algo que no esta.\n')
+    rejected.note.removeMark('a')
+    const textReads = vi.spyOn(rejected.note, 'text')
+    const markReads = vi.spyOn(rejected.note, 'markRange')
+    await rejectResultsPanelSuggestion('a')
+    expect(textReads).not.toHaveBeenCalled()
+    expect(markReads).not.toHaveBeenCalled()
+    expect(rejected.saved.review?.cards[0]?.status).toBe('rejected')
+    expect(rejected.feedback).toHaveBeenCalledWith('a', 'reject', undefined)
+    expect(rejected.text()).toBe('Ellas llegó tarde. Marta nadie dijo nada. Algo que no esta.\n')
   })
 
   it('does not send currentText in a follow-up to a hub that did not announce proposalText', async () => {

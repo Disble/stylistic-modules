@@ -2,6 +2,7 @@ import type { ProposalOrigin } from '@stylistic/core'
 import { startReview, startSelectionReview } from '../review/review'
 import type { Card, Placement, Review, Selection } from '../review/review.types'
 import type { HubSuggestion } from '@stylistic/hub-contract'
+import { CONFLICT_UPDATE_MESSAGE } from './session.constants'
 import type { NoteHandle } from './session.types'
 
 /** Whether card `id` of the review was accepted. */
@@ -42,4 +43,9 @@ export function conflictTextOf(text: string, from: string, to: string, initialTe
 /** Whether a track-change card's mark no longer covers its original text. */
 export function markConflict(card: Card, marked: ReturnType<typeof markedText>): boolean {
   return card.type === 'track-change' && (card.original === undefined || marked === undefined || marked.text !== card.original)
+}
+
+/** A structural conflict that shared UI keeps pending and actionable, without adopting any text. */
+export function conflictError(): Error {
+  return Object.assign(new Error(CONFLICT_UPDATE_MESSAGE), { status: 'conflict' })
 }

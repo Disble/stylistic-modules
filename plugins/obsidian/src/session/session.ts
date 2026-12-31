@@ -2,8 +2,8 @@ import { REVIEW_CLOSED_MESSAGE, buildDiscardToastMessage } from '@stylistic/desi
 import { acceptCard, discardCards, finishUpdate, keptOutside, rejectCard, restoreCards, restoreReview, startUpdate } from '../review/review'
 import type { AnalysisResult } from '../analysis/analysis.types'
 import type { RemovedCard, Review, Selection } from '../review/review.types'
-import { conflictTextOf, isAccepted, markedText, markConflict, placeSuggestions, proposalOf, settleMark } from './session.helpers'
-import { CONFLICT_UPDATE_MESSAGE, NO_NOTE_MESSAGE, SELECTION_PREVIEW_LENGTH, UNDO_DURATION_MS } from './session.constants'
+import { conflictError, conflictTextOf, isAccepted, markedText, markConflict, placeSuggestions, proposalOf, settleMark } from './session.helpers'
+import { NO_NOTE_MESSAGE, SELECTION_PREVIEW_LENGTH, UNDO_DURATION_MS } from './session.constants'
 import type { NoteHandle, PendingQuery, SelectionPreview, Session, SessionPorts, SessionState } from './session.types'
 
 /** Ties the review of the open note to its editor: analyse, restore, accept, reject. */
@@ -170,7 +170,7 @@ export function createSession(ports: SessionPorts): Session {
       const card = state.review.cards.find((candidate) => candidate.id === id && candidate.status === 'pending')
       const note = shown()
       const marked = markedText(note, id)
-      if (card && markConflict(card, marked)) throw new Error(CONFLICT_UPDATE_MESSAGE)
+      if (card && card.initialText !== undefined && markConflict(card, marked)) throw conflictError()
       const proposal = proposalOf(card)
       const { review, replacement } = acceptCard(state.review, id, marked?.text)
       settleMark(note, marked, id, replacement)
@@ -183,8 +183,7 @@ export function createSession(ports: SessionPorts): Session {
     async reject(id, comment) {
       if (!state.review || !state.path) return
       const card = state.review.cards.find((candidate) => candidate.id === id && candidate.status === 'pending')
-      const marked = markedText(shown(), id)
-      if (card && markConflict(card, marked)) throw new Error(CONFLICT_UPDATE_MESSAGE)
+      if (card && card.initialText !== undefined && markConflict(card, markedText(shown(), id))) throw conflictError()
       const proposal = proposalOf(card)
       shown()?.removeMark(id)
       await keep(state.path, rejectCard(state.review, id))
