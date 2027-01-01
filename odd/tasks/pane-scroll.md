@@ -50,9 +50,10 @@ Looked through `packages/ui/src` for other absolutely positioned or visually hid
 - **Word `1.7.0-beta.5` and current HEAD (`cbb3926`)**: fixed via shared `@stylistic/ui` (Word consumes it directly).
 - **Obsidian `0.2.0-beta.5` and current**: fixed via the same shared UI; verified in its own frame layout.
 - **Word legacy (`word-legacy`)**: not affected; committed `cbb3926` (0.4.0-beta.6) and beta.5 already have `.card { position: relative; overflow: hidden }` with `sr-only card-live` inside it (`taskpane.css:135`, `card.helpers.ts:345-350`); measured doc 700 and wheel docTop 0. Its working tree was left untouched.
+- **Confirmed in both real programs (2026-12-31)**: real Word 16.0.20625 and Obsidian 1.14.4 at 401f19b.
 
 ## Not proven
 
-- Not run in real Word or Obsidian hosts; headless Edge with synthetic data, no Office.js/Obsidian shell, card heights/proportions differ from the user's screenshot, and headless Edge does not paint native document scrollbars in the PNGs.
+- Headless Edge with synthetic data, no Office.js/Obsidian shell; card heights/proportions differ from the user's screenshot, and headless Edge does not paint native document scrollbars in the PNGs.
 - The inquiry overflow was reproduced with 12 synthetic turns and opened «Diferencias»; real long threads were not loaded from a hub.
 - Test guard is a style assertion, not a layout test, because the UI gate has no browser runner.

@@ -53,7 +53,7 @@ from `beta.5` (`a8074e5`). Spec: `design/results-filters/05-dos-filas.html` in t
   Done in `cbb3926`.
 - **T2.** Word before 2024: port the filter area to `plugins/word-legacy` reusing the core logic and
   the design copy, removing the old severity chip imports there.
-- **T3.** Comparison with the artboard and host checks: render the real component in Edge at 280,
+- [x] **T3.** Comparison with the artboard and host checks: render the real component in Edge at 280,
   320, 390 and 480 px, light and dark, compare computed styles and heights against
   `05-dos-filas.html`, review the PNGs, and run the checks.
 
@@ -78,3 +78,6 @@ from `beta.5` (`a8074e5`). Spec: `design/results-filters/05-dos-filas.html` in t
   viewport in closed, open and resized states; no `window.onerror` or load errors (S6, S10). T3
   stays open: the Edge artboard comparison at 280/320/390/480 and the real Word hosts are still to
   be run.
+- **L3 (2026-12-31, evidence, T3 closed).** Real Word 16.0.20625 and Obsidian 1.14.4 on
+  2026-12-31; all checks passed at 401f19b; the old engine was checked through mshtml. Not
+  checked: real Word 2016, the splitter's real minimum width and dark theme in Word.
