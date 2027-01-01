@@ -6,9 +6,10 @@ Repository: stylistic-modules, feature/e2e-alpha. Separate from the Word proposa
 - S2. «Mejorar la librería original para que el recorrido corto se pueda repetir sin modificar la carpeta del código que se prueba.»
 
 ## Tasks
-- [ ] T3 · S1–S2 · Select the tested checkout and retain successful screenshots · worker (context backstop) · commit pending
+- [x] T3 · S1–S2 · Select the tested checkout and retain successful screenshots · worker (context backstop) · 0ccd716
 
 ## Log
 - L1. «si ves areas de mejora en la lib e2e, mejorala, eres libre de hacerlo»
 - L2. «Sí, mejorar la librería original». The earlier validation needed a temporary copy of tools/e2e and Playwright resolution in the plugin worktree. Keep the proven launch scripts and isolation. No changes to plugin or production code.
 - L3. T3: 5 resolver tests passed; types and discovery (12 tests) passed. Real Obsidian run 1798824230100 and Word run 1798824332290 selected category-filters via STYLISTIC_E2E_PLUGIN_ROOT. Verified success.png in both. A temporary focused scenario exercised the new filter and Word paragraph alternative, then was removed from the suite. No real documents or installed Hub used.
+- L4. 0ccd716: 116 changed lines. Native assessment medium, review not due (under_budget).
