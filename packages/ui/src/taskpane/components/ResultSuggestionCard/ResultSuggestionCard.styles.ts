@@ -5,6 +5,7 @@ import { toBorderColors } from "./ResultSuggestionCard.helpers";
 /** Creates Griffel classes for suggestion-card status, category, and diff visuals. */
 export const useResultSuggestionCardStyles = makeStyles({
   root: {
+    position: "relative",
     listStyle: "none",
     margin: 0,
     marginBottom: tokens.spacingVerticalM,

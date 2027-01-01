@@ -128,4 +128,14 @@ describe("proposal update styles", () => {
       color: "tokens.colorNeutralForeground3",
     });
   });
+
+  it("keeps each absolutely positioned hidden child inside a positioned ancestor", () => {
+    const card = useResultSuggestionCardStyles() as unknown as StyleMap;
+    const alternatives = useInquiryAlternativesStyles() as unknown as StyleMap;
+
+    expect(slotOf(card, "sr")).toMatchObject({ position: "absolute" });
+    expect(slotOf(card, "root")).toMatchObject({ position: "relative" });
+    expect(slotOf(alternatives, "srOnly")).toMatchObject({ position: "absolute" });
+    expect(slotOf(alternatives, "diffText")).toMatchObject({ position: "relative" });
+  });
 });

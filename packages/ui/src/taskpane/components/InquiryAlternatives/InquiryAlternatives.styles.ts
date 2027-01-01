@@ -160,6 +160,7 @@ export const useInquiryAlternativesStyles = makeStyles({
     },
   },
   diffText: {
+    position: "relative",
     margin: 0,
     lineHeight: tokens.lineHeightBase400,
     whiteSpace: "pre-wrap",
