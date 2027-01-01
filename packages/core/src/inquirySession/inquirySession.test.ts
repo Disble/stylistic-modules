@@ -516,10 +516,10 @@ describe('inquiryActivityLabel', () => {
 
   it('names each tool for the author and says when it failed', () => {
     expect(inquiryActivityLabel(activity('search_rae'))).toBe('Buscó «solo» en la RAE')
-    expect(inquiryActivityLabel(activity('read_rae_entry'))).toBe('Leyó «solo» en el Diccionario panhispánico de dudas')
+    expect(inquiryActivityLabel(activity('read_rae_entry'))).toBe('Leyó «solo» en la RAE')
     expect(inquiryActivityLabel(activity('search_web'))).toBe('Buscó «solo» en la web')
     expect(inquiryActivityLabel(activity('search_web', 'error'))).toBe('No se pudo completar: buscar «solo» en la web')
-    expect(inquiryActivityLabel(activity('read_rae_entry', 'error'))).toBe('No se pudo completar: leer «solo» en el Diccionario panhispánico de dudas')
+    expect(inquiryActivityLabel(activity('read_rae_entry', 'error'))).toBe('No se pudo completar: leer «solo» en la RAE')
   })
 
   it('keeps a tool from a newer hub visible', () => {

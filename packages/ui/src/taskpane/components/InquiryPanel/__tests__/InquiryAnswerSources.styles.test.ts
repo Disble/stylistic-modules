@@ -68,11 +68,11 @@ describe("inquiry answer and sources styles", () => {
     expect(citation).toMatchObject({
       position: "relative",
       display: "inline-block",
-      minWidth: "24px",
       paddingTop: 0,
-      paddingRight: "2px",
+      paddingRight: "1px",
       paddingBottom: 0,
-      paddingLeft: "2px",
+      paddingLeft: "1px",
+      marginLeft: "3px",
       border: "0",
       borderRadius: "tokens.borderRadiusMedium",
       backgroundColor: "transparent",
@@ -84,6 +84,7 @@ describe("inquiry answer and sources styles", () => {
       textUnderlineOffset: "2px",
       cursor: "pointer",
     });
+    expect(citation.minWidth).toBeUndefined();
     expect(slotOf(citation, "::after")).toMatchObject({
       position: "absolute",
       top: "-4px",
