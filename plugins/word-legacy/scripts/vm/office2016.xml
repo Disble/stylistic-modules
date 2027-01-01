@@ -1,0 +1,13 @@
+<Configuration>
+  <Add OfficeClientEdition="64" Channel="Current" Version="16.0.9126.2116">
+    <Product ID="ProPlusRetail">
+      <Language ID="es-es" />
+      <ExcludeApp ID="Access" /><ExcludeApp ID="Excel" /><ExcludeApp ID="Groove" /><ExcludeApp ID="Lync" />
+      <ExcludeApp ID="OneDrive" /><ExcludeApp ID="OneNote" /><ExcludeApp ID="Outlook" /><ExcludeApp ID="PowerPoint" />
+      <ExcludeApp ID="Publisher" /><ExcludeApp ID="Teams" />
+    </Product>
+  </Add>
+  <Updates Enabled="FALSE" />
+  <Display Level="None" AcceptEULA="TRUE" />
+  <Logging Level="Standard" Path="C:\setup\log" />
+</Configuration>

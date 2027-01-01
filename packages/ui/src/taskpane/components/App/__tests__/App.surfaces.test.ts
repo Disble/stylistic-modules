@@ -25,6 +25,7 @@ vi.mock("../../AnalysisErrorState", () => ({ AnalysisErrorState: () => null }));
 vi.mock("../../AnalysisProgressHero", () => ({ AnalysisProgressHero: () => null }));
 vi.mock("../../AnalyzeSection", () => ({ AnalyzeSection: () => null }));
 vi.mock("../../HeroEmptyState", () => ({ HeroEmptyState: () => null }));
+vi.mock("../../InquiryPanel", () => ({ InquiryPanel: () => null }));
 vi.mock("../../ResultsPanel", () => ({ ResultsPanel: () => null }));
 vi.mock("../../ReviewRestoringSkeleton", () => ({ ReviewRestoringSkeleton: () => null }));
 vi.mock("../../SettingsToolbar", () => ({ SettingsToolbar: () => null }));
@@ -35,6 +36,7 @@ import { AnalysisErrorState } from "../../AnalysisErrorState";
 import { AnalysisProgressHero } from "../../AnalysisProgressHero";
 import { AnalyzeSection } from "../../AnalyzeSection";
 import { HeroEmptyState } from "../../HeroEmptyState";
+import { InquiryPanel } from "../../InquiryPanel";
 import { ResultsPanel } from "../../ResultsPanel";
 import { ReviewRestoringSkeleton } from "../../ReviewRestoringSkeleton";
 import { SelectionPreview } from "../../SelectionPreview";
@@ -201,6 +203,25 @@ describe("App surfaces", () => {
     expect(ofType(tree, SelectionPreview)).toHaveLength(1);
     expect(ofType(tree, ResultsPanel)).toHaveLength(1);
     expect(ofType(tree, HeroEmptyState)).toHaveLength(0);
+  });
+
+  it("shows the open inquiry alone, in the whole pane without the app's padding", () => {
+    setSurfaces({ isInquiryOpen: true });
+
+    const tree = render(makeProps({ hostSections: React.createElement("host-section") }));
+
+    expect(ofType(tree, InquiryPanel)).toHaveLength(1);
+    const [main] = findElements(tree, (element) => element.props.id === "app-body");
+    expect(main.props.style).toMatchObject({ padding: 0 });
+    for (const hidden of [
+      ResultsPanel,
+      AnalyzeSection,
+      SettingsToolbar,
+      StatusBar,
+      "host-section",
+    ]) {
+      expect(ofType(tree, hidden)).toHaveLength(0);
+    }
   });
 
   it("renders the host sections and the status bar with the shell status", () => {

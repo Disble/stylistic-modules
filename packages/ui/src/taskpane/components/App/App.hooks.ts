@@ -28,6 +28,7 @@ export function useApp(onMount?: () => void) {
   const viewState = useTaskpaneViewStore();
   const resultsVisible = useResultsPanelStore((state) => state.visible);
   const isReviewFinished = useResultsPanelStore(selectIsReviewFinished);
+  const hasInquiry = useResultsPanelStore((state) => state.inquiry !== undefined);
   const surfaces = resolveAppSurfaces(shellState, resultsVisible);
 
   React.useEffect(() => {
@@ -47,6 +48,7 @@ export function useApp(onMount?: () => void) {
     viewState,
     ...surfaces,
     idleStatusMessage: shellState.isReviewClosed ? REVIEW_CLOSED_MESSAGE : undefined,
+    isInquiryOpen: hasInquiry && surfaces.surface === "results",
     isReviewFinished,
     handleOpenSettings,
     handleCloseSettings,

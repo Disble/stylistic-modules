@@ -24,5 +24,19 @@ export const ICONS: { [name: string]: Part[] } = {
   errorCircle: [{ tag: 'path', attrs: { d: 'M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm0 10.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM10 6a.5.5 0 0 0-.5.41v4.68a.5.5 0 0 0 1 0V6.41A.5.5 0 0 0 10 6Z' }, fill: true }],
   // Fluent SearchInfoFilled
   searchInfo: [{ tag: 'path', attrs: { d: 'M13.73 14.44a6.5 6.5 0 1 1 .7-.7l3.42 3.4a.5.5 0 0 1-.63.77l-.07-.06-3.42-3.41ZM9.5 8.5A.5.5 0 0 0 9 9v3a.5.5 0 0 0 1 0V9a.5.5 0 0 0-.5-.5Zm0-1a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z' }, fill: true }],
-  selection: [{ tag: 'path', attrs: { d: 'M3.5 6h13M3.5 10h13M3.5 14h8' } }]
+  selection: [{ tag: 'path', attrs: { d: 'M3.5 6h13M3.5 10h13M3.5 14h8' } }],
+  // Fluent EditRegular
+  edit: [{ tag: 'path', attrs: { d: 'M17.18 2.93a2.97 2.97 0 0 0-4.26-.06l-9.37 9.38q-.5.5-.66 1.2l-.88 3.94a.5.5 0 0 0 .6.6l3.93-.87c.46-.1.9-.34 1.23-.68l9.36-9.36a2.97 2.97 0 0 0 .05-4.15m-3.55.65a1.97 1.97 0 1 1 2.8 2.8l-.68.66-2.8-2.79zm-1.38 1.38 2.8 2.8-7.99 7.97q-.31.31-.74.41l-3.16.7.7-3.18q.1-.41.4-.7z' }, fill: true }],
+  // Fluent ArrowUndoRegular
+  arrowUndo: [{ tag: 'path', attrs: { d: 'M5 2.5a.5.5 0 0 0-1 0v4.9c0 .33.27.6.6.6h4.9a.5.5 0 0 0 0-1H5.9l3.48-3.02a4 4 0 0 1 5.25 6.04l-8.17 7.1a.5.5 0 0 0 .65.76l8.17-7.1a5 5 0 0 0-6.56-7.55L5 6.46z' }, fill: true }],
+  // Fluent ChatRegular
+  chat: [{ tag: 'path', attrs: { d: 'M10 2a8 8 0 1 1-3.61 15.14l-.12-.07-3.65.92a.5.5 0 0 1-.62-.45v-.08l.01-.08.92-3.64-.07-.12a8 8 0 0 1-.83-2.9l-.02-.37L2 10a8 8 0 0 1 8-8m0 1a7 7 0 0 0-6.1 10.42.5.5 0 0 1 .06.28l-.02.1-.75 3.01 3.02-.75.19-.01.09.02.09.04A7 7 0 1 0 10 3m.5 8a.5.5 0 0 1 .09 1H7.5a.5.5 0 0 1-.09-1h3.09m2-3a.5.5 0 0 1 .09 1H7.5a.5.5 0 0 1-.09-1h5.09' }, fill: true }],
+  // Fluent FilterRegular
+  filter: [{ tag: 'path', attrs: { d: 'M7.5 13h5a.5.5 0 0 1 .09 1H7.5a.5.5 0 0 1-.09-1zh5zm-2-4h9a.5.5 0 0 1 .09 1H5.5a.5.5 0 0 1-.09-1zh9zm-2-4h13a.5.5 0 0 1 .09 1H3.5a.5.5 0 0 1-.09-1zh13z' }, fill: true }],
+  // Fluent FilterFilled
+  filterFilled: [{ tag: 'path', attrs: { d: 'M12.25 13.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1 0-1.5zm2-4.25a.75.75 0 0 1 0 1.5h-8.5a.75.75 0 0 1 0-1.5zm2-4.25a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1 0-1.5z' }, fill: true }],
+  // Fluent ChevronLeftRegular
+  chevronLeft: [{ tag: 'path', attrs: { d: 'M12.35 15.85a.5.5 0 0 1-.7 0L6.16 10.4a.55.55 0 0 1 0-.78l5.49-5.46a.5.5 0 1 1 .7.7L7.2 10l5.16 5.15c.2.2.2.5 0 .7' }, fill: true }],
+  // Fluent ChevronRightRegular
+  chevronRight: [{ tag: 'path', attrs: { d: 'M7.65 4.15c.2-.2.5-.2.7 0l5.49 5.46c.21.22.21.57 0 .78l-5.49 5.47a.5.5 0 0 1-.7-.71L12.8 10 7.65 4.85a.5.5 0 0 1 0-.7' }, fill: true }]
 }

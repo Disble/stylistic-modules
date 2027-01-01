@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import { NOT_FOUND_MESSAGE } from '@stylistic/core'
 import { PARAGRAPH_CHANGED_MESSAGE } from '@stylistic/design'
-import { acceptCard, discardCards, keptOutside, rejectCard, restoreCards, restoreReview, startReview, startSelectionReview } from './review'
+import { acceptCard, discardCards, keptOutside, rejectCard, restoreCards, restoreReview, startReview, startSelectionReview, updateProposal } from './review'
 
 /** A note of two paragraphs. */
 const NOTE = 'El viaje fue largo y cansado.\n\nLlegamos tarde a la estación.\n'
@@ -145,4 +145,28 @@ describe('keptOutside', () => {
     expect(keptOutside(undefined, () => undefined, selection)).toEqual([])
     expect(keptOutside(review, (id) => ranges[id], { from: 0, text: NOTE }).map((found) => found.card.id)).toEqual([])
   })
+})
+
+
+describe('card updates', () => {
+  const base = () => startReview('doc-1', SUGGESTIONS, NOTE).review
+
+  it('changes the pending proposal, keeps the initial one on the first change and restores it later', () => {
+    const updated = updateProposal(base(), 'a', 'amplio', 'alternative')
+    expect(updated.cards.map((card) => card.id)).toEqual(['a', 'b', 'c'])
+    expect(updated.cards[0]).toMatchObject({
+      proposed: 'amplio',
+      initialText: 'extenso',
+      origin: 'alternative',
+      status: 'pending'
+    })
+    const second = updateProposal(updated, 'a', 'largo', 'author')
+    expect(second.cards[0]).toMatchObject({ proposed: 'largo', initialText: 'extenso', origin: 'author' })
+    const restored = updateProposal(second, 'a', 'extenso', 'author')
+    expect(restored.cards[0]?.proposed).toBe('extenso')
+    expect(restored.cards[0]).not.toHaveProperty('initialText')
+    expect(restored.cards[0]).not.toHaveProperty('origin')
+  })
+
+
 })

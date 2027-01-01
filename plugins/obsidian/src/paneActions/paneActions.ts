@@ -11,6 +11,35 @@ export function createPaneActions({ session, hub, store, profile, setProfile }: 
     if (!found) throw new UserCorrectionPreferencesError('unauthenticated')
     return found
   }
+  const inquiries = {
+    canInquire: async () => (await hub()?.canInquire()) ?? false,
+    inquiryAvailability: async () => {
+      const found = hub()
+      if (!found) return { available: false, progress: false }
+      if (found.inquiryAvailability) return found.inquiryAvailability()
+      const available = await found.canInquire()
+      return { available: available === true, progress: false }
+    },
+    inquiryProgress: async (progressId: string) => {
+      const found = hub()
+      if (!found || !found.inquiryProgress) return { steps: [] }
+      return found.inquiryProgress(progressId)
+    },
+    inquiryStop: async (progressId: string) => {
+      const found = hub()
+      if (!found || !found.inquiryStop) return
+      return found.inquiryStop(progressId)
+    },
+    noteConsulted: (cardId: string) => {
+      void session.markConsulted(cardId).catch(() => undefined)
+    },
+    inquire: async (request: Parameters<Hub['inquire']>[0]) => hubOrRefuse().inquire(request),
+    cardOf,
+    readInquiry: (cardId: string) => session.inquiryDocument(cardId),
+    openExternal: (url: string) => {
+      window.open(url, '_blank', 'noopener,noreferrer')
+    }
+  }
 
   return {
     deps: {
@@ -18,7 +47,9 @@ export function createPaneActions({ session, hub, store, profile, setProfile }: 
       acceptSuggestion: async (target, comment) => (await session.accept(target.id, comment), resolutionOf(cardOf(target.id), 'accept')),
       rejectSuggestion: async (target, comment) => (await session.reject(target.id, comment), resolutionOf(cardOf(target.id), 'reject')),
       discardSuggestions: async (ids) => (await session.discard(ids), []),
-      reinstateSuggestions: () => session.undoDiscard()
+      reinstateSuggestions: () => session.undoDiscard(),
+      updateSuggestion: (target, text, origin) => session.update(target.id, target.suggestedText ?? '', text, origin),
+      inquiries
     },
     app: {
       onAnalyze: () => session.analyse(),

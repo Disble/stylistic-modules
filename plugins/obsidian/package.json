@@ -1,6 +1,6 @@
 {
   "name": "@stylistic/obsidian",
-  "version": "0.1.0",
+  "version": "0.2.0-beta.7",
   "private": true,
   "type": "module",
   "main": "src/main/main.ts",
@@ -49,7 +49,8 @@
         "analyses",
         "diagnostics",
         "feedback",
-        "preferences"
+        "preferences",
+        "inquiries"
       ]
     },
     "provides": {

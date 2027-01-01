@@ -6,7 +6,9 @@ export {
   rejectResultsPanelSuggestion,
   setResultsPanelFeedbackComment,
   setResultsPanelFilter,
+  clearResultsPanelFilters,
   toggleResultsPanelFeedback,
+  toggleResultsPanelFilterPanel,
   setResultsPanelData,
   resetResultsPanelState,
   whenResultsPanelResolutionsIdle,
@@ -19,10 +21,33 @@ export {
   dismissResultsPanelToast,
   showResultsPanelStrip,
   dismissResultsPanelStrip,
+  refreshResultsPanelInquiries,
+  openResultsPanelInquiry,
+  editResultsPanelInquiry,
+  sendResultsPanelInquiry,
+  stopResultsPanelInquiry,
+  retryResultsPanelInquiry,
+  allowResultsPanelInquiryWeb,
+  declineResultsPanelInquiryWeb,
+  openResultsPanelSource,
+  setResultsPanelInquiryModel,
+  closeResultsPanelInquiry,
+  clearResultsPanelInquiryReturn,
 } from "./ResultsPanelStore";
+export {
+  cancelResultsPanelSuggestionEdit,
+  editResultsPanelSuggestion,
+  restoreResultsPanelSuggestion,
+  saveResultsPanelSuggestion,
+  setResultsPanelSuggestionDraft,
+  useResultsPanelAlternative,
+} from "./ResultsPanelStore.update.helpers";
+export { stopInquiryPolling } from "./ResultsPanelStore.inquiry.helpers";
 export type {
   ResultsCardGroup,
   ResultsPanelCardState,
+  ResultsPanelInquiry,
+  ResultsPanelInquiryHost,
   ResultsPanelState,
 } from "./ResultsPanelStore.types";
 export {

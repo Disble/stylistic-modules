@@ -1,0 +1,152 @@
+import { makeStyles, tokens } from "@fluentui/react-components";
+import { buttonBaseStyle } from "../InquiryPanel/InquiryPanel.styles";
+
+/** Shared style for keyboard focus inside this component. */
+const FOCUS_VISIBLE = {
+  outlineStyle: "solid",
+  outlineWidth: "2px",
+  outlineColor: tokens.colorStrokeFocus2,
+  outlineOffset: "1px",
+} as const;
+
+/** Creates Griffel classes for the sources list of a turn. */
+export const useInquirySourcesStyles = makeStyles({
+  sources: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    rowGap: "4px",
+    width: "100%",
+    boxSizing: "border-box",
+    borderTopWidth: "1px",
+    borderTopStyle: "solid",
+    borderTopColor: tokens.colorNeutralStroke2,
+    borderBottomWidth: "1px",
+    borderBottomStyle: "solid",
+    borderBottomColor: tokens.colorNeutralStroke2,
+  },
+  toggle: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    boxSizing: "border-box",
+    width: "100%",
+    minHeight: "44px",
+    paddingTop: "6px",
+    paddingRight: "8px",
+    paddingBottom: "6px",
+    paddingLeft: "8px",
+    border: "0",
+    backgroundColor: "transparent",
+    color: tokens.colorNeutralForeground1,
+    fontFamily: "inherit",
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: tokens.lineHeightBase300,
+    fontWeight: tokens.fontWeightSemibold,
+    textAlign: "left",
+    cursor: "pointer",
+    ":hover": {
+      backgroundColor: tokens.colorNeutralBackground1Hover,
+      color: tokens.colorNeutralForeground1,
+    },
+    ":focus-visible": {
+      outlineStyle: "solid",
+      outlineWidth: "2px",
+      outlineColor: tokens.colorStrokeFocus2,
+      outlineOffset: "-2px",
+    },
+  },
+  toggleIcon: {
+    width: "20px",
+    height: "20px",
+    color: tokens.colorNeutralForeground2,
+    flexShrink: 0,
+  },
+  toggleIconClosed: {
+    transform: "rotate(180deg)",
+  },
+  sourceList: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    rowGap: "4px",
+    margin: 0,
+    paddingTop: 0,
+    paddingRight: 0,
+    paddingBottom: "8px",
+    paddingLeft: 0,
+    listStyle: "none",
+  },
+  source: {
+    display: "grid",
+    gridTemplateColumns: "24px minmax(0, 1fr)",
+    gap: "4px",
+    boxSizing: "border-box",
+    paddingTop: "8px",
+    paddingRight: "8px",
+    paddingBottom: "8px",
+    paddingLeft: "8px",
+    border: "1px solid transparent",
+    borderRadius: tokens.borderRadiusMedium,
+    color: tokens.colorNeutralForeground1,
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: tokens.lineHeightBase300,
+    fontWeight: tokens.fontWeightRegular,
+    ":focus-visible": FOCUS_VISIBLE,
+  },
+  sourceSelected: {
+    border: `1px solid ${tokens.colorBrandStroke1}`,
+    backgroundColor: tokens.colorBrandBackground2,
+  },
+  sourceNumber: {
+    fontWeight: tokens.fontWeightSemibold,
+    color: tokens.colorBrandForeground2,
+  },
+  sourceMain: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    rowGap: "4px",
+    minWidth: 0,
+    overflowWrap: "anywhere",
+  },
+  sourceTitle: {
+    margin: 0,
+    fontWeight: tokens.fontWeightSemibold,
+  },
+  sourceSmall: {
+    margin: 0,
+    color: tokens.colorNeutralForeground3,
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+  },
+  sourceSmallSelected: {
+    color: tokens.colorNeutralForeground2,
+  },
+  sourceExcerpt: {
+    margin: 0,
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: tokens.lineHeightBase300,
+    color: tokens.colorNeutralForeground1,
+  },
+  sourceActions: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "4px",
+  },
+  sourceButton: {
+    ...buttonBaseStyle,
+    paddingTop: "5px",
+    paddingRight: "8px",
+    paddingBottom: "5px",
+    paddingLeft: "8px",
+    border: `1px solid ${tokens.colorNeutralStroke1}`,
+    color: tokens.colorNeutralForeground1,
+  },
+  sourceButtonSubtle: {
+    border: "1px solid transparent",
+    backgroundColor: "transparent",
+    color: tokens.colorNeutralForeground2,
+    ":hover": {
+      backgroundColor: tokens.colorNeutralBackground1Hover,
+    },
+  },
+});

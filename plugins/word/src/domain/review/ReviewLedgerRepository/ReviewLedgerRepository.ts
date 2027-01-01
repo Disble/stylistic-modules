@@ -15,10 +15,12 @@
  * @module ReviewLedgerRepository
  */
 
+import type { ProposalOrigin } from "@stylistic/core";
 import type { IPendingArtifactsPort, IReviewLedgerPort } from "../../ports";
 import { ReviewLedger } from "@stylistic/ui";
 import type {
   DiscardedLedgerEntry,
+  LedgerEntry,
   RecordedAnalysis,
   RecordedResolution,
   RecordedResolutionRequest,
@@ -53,12 +55,35 @@ export class ReviewLedgerRepository {
         console.error("[ReviewLedger] Could not read pending artifacts from Word.", error);
         return failed;
       }
-      const { ledger, changed } = state.ledger.reconcile(idsPresentInWord);
-      if (changed) {
-        await this.persist(ledger);
+      const reconciled = state.ledger.reconcile(idsPresentInWord);
+      if (reconciled.changed) {
+        await this.persist(reconciled.ledger);
       }
-      return { status: "restored", ledger };
+      return { status: "restored", ledger: reconciled.ledger };
     });
+  }
+
+  /** Reads the stored entry of one suggestion, or undefined when absent. */
+  entry(suggestionId: string): Promise<LedgerEntry | undefined> {
+    return this.enqueue<LedgerEntry | undefined>(undefined, async () => {
+      const state = await this.loaded();
+      if (state.status !== "ready") {
+        return undefined;
+      }
+      return state.ledger.entries.find((entry) => entry.suggestion.id === suggestionId);
+    });
+  }
+
+  /** Records a completed proposal edit in the ledger, keeping memory true even if storage cannot be written. */
+  saveProposal(
+    suggestionId: string,
+    from: string,
+    to: string,
+    origin: ProposalOrigin
+  ): Promise<void> {
+    return this.mutate((ledger: ReviewLedger) =>
+      ledger.setProposal(suggestionId, from, to, origin)
+    );
   }
 
   /**
@@ -89,6 +114,11 @@ export class ReviewLedgerRepository {
     return this.mutate((ledger) => ledger.recordResolution(resolution));
   }
 
+  /** Records once that a question about one suggestion was answered. */
+  recordConsulted(suggestionId: string): Promise<void> {
+    return this.mutate((ledger: ReviewLedger) => ledger.markConsulted(suggestionId));
+  }
+
   /**
    * Removes the not-applied entries the author discarded and resolves with what
    * was removed (empty when nothing was discardable or the ledger is blocked).
@@ -110,7 +140,7 @@ export class ReviewLedgerRepository {
 
   /** Puts back entries removed by `discard`, unchanged, when the author undoes it. */
   reinstate(discarded: readonly DiscardedLedgerEntry[]): Promise<void> {
-    return this.mutate((ledger) => ledger.reinstate(discarded));
+    return this.mutate((ledger: ReviewLedger) => ledger.reinstate(discarded));
   }
 
   /** Whether any recorded suggestion still waits for the author. */

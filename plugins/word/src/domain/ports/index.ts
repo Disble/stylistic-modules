@@ -6,6 +6,7 @@ export type {
   IPendingArtifactsPort,
   IResolutionObservabilityPort,
   IReviewLedgerPort,
+  ISuggestionUpdatePort,
   IUserCorrectionPreferencesPort,
   IUserPreferencesPort,
 } from "./ports.types";

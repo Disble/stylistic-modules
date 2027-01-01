@@ -14,6 +14,7 @@
 import type { Hub } from "@stylistic/hub-client";
 import type { IFeedbackPort } from "../../domain/ports";
 import type { FeedbackPayload } from "@stylistic/ui";
+import type { FeedbackProposal } from "../../domain/suggestion/SuggestionResolutionWorkflow";
 import { readHubErrorDetail } from "./HubErrorParser.helpers";
 
 /** Sends non-blocking feedback about resolved suggestions to the hub. */
@@ -23,7 +24,14 @@ export class HubFeedbackAdapter implements IFeedbackPort {
   /** Sends one feedback event. Never throws. */
   async sendFeedback(payload: FeedbackPayload): Promise<void> {
     try {
-      await this.hub.feedback(payload.suggestionId, payload.action, payload.comment);
+      const proposal = (payload as FeedbackPayload & { proposal?: FeedbackProposal }).proposal;
+      await this.hub.feedback(
+        payload.suggestionId,
+        payload.action,
+        payload.comment,
+        proposal,
+        payload.consulted
+      );
     } catch (error) {
       console.error(`[HubFeedbackAdapter] Feedback not sent: ${readHubErrorDetail(error)}`);
     }

@@ -2,11 +2,12 @@ import type { LedgerEntry } from '../domain/ledger/ledger.types'
 import type { Item } from '../domain/item/item.types'
 import type { Suggestion } from '../domain/suggestion/suggestion.types'
 import { suggestionTag } from '@stylistic/core'
+import type { ProposalOrigin } from '@stylistic/core'
 import { RESOLVED_OUTSIDE_NOTE } from '@stylistic/design'
 import type { FlowState, PublishContext } from './flow.types'
 
 /** Whether the entry still waits for the author. */
-export function isOpen(entry: LedgerEntry): boolean {
+function isOpen(entry: LedgerEntry): boolean {
   return entry.review.kind === 'pending' || entry.review.kind === 'resolution-requested'
 }
 
@@ -14,6 +15,8 @@ export function isOpen(entry: LedgerEntry): boolean {
 export function itemOf(entry: LedgerEntry): Item {
   const item: Item = { suggestion: entry.suggestion, status: 'marked', tag: tagOf(entry.suggestion) }
   if (entry.target) item.target = entry.target
+  if (entry.initialText !== undefined) item.initialText = entry.initialText
+  if (entry.origin !== undefined) item.origin = entry.origin
   const review = entry.review
   switch (review.kind) {
     case 'apply-failed':
@@ -47,6 +50,8 @@ function copyItem(item: Item): Item {
   if (item.message !== undefined) copy.message = item.message
   if (item.stage !== undefined) copy.stage = item.stage
   if (item.target) copy.target = item.target
+  if (item.initialText !== undefined) copy.initialText = item.initialText
+  if (item.origin !== undefined) copy.origin = item.origin
   return copy
 }
 
@@ -68,6 +73,40 @@ export function snapshotOf(state: FlowState, context: PublishContext): FlowState
   if (state.retry) copy.retry = state.retry
   if (state.phase === 'marking' && context.marking) copy.marking = context.marking
   if (context.selection) copy.selection = true
+  if (state.reviewId !== undefined) copy.reviewId = state.reviewId
   if (state.tracked !== undefined) copy.tracked = state.tracked
   return { ...copy, ...reviewFields(state, context) }
+}
+
+/** The proposal the card shows and asks the document to hold. */
+export function proposalText(suggestion: Suggestion): string {
+  if (suggestion.type === 'comment-only') return ''
+  return suggestion.suggestedText === undefined ? '' : suggestion.suggestedText
+}
+
+/** Which suggestion ids still have a tagged control in the document. */
+export function presentControlIds(tags: string[]): { [id: string]: boolean } {
+  const present: { [id: string]: boolean } = {}
+  for (let i = 0; i < tags.length; i++) {
+    const match = /^stylistic:(?:track-change|comment-only):(.+)$/.exec(tags[i] as string)
+    if (match) present[match[1] as string] = true
+  }
+  return present
+}
+
+/** Whether any open entry of the ledger has a change Word tracked itself. */
+export function hasOpenTracked(entries: LedgerEntry[]): boolean {
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] as LedgerEntry
+    if (entry.tracked && isOpen(entry)) return true
+  }
+  return false
+}
+
+/** What accept or reject reports about a changed proposal, when it is not the initial one. */
+export function resolutionProposal(entry: LedgerEntry | undefined, suggestion: Suggestion): { text: string; origin: ProposalOrigin } | undefined {
+  if (!entry || entry.initialText === undefined) return undefined
+  const text = proposalText(suggestion)
+  if (text === entry.initialText) return undefined
+  return { text: text, origin: entry.origin || 'author' }
 }

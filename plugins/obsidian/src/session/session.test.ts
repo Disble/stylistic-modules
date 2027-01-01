@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import { REVIEW_CLOSED_MESSAGE } from '@stylistic/design'
 import { createSession } from './session'
@@ -182,7 +182,7 @@ describe('session feedback', () => {
     await accepted.accept('a', 'Me gusta.')
     const rejected = await analysed(sent)
     await rejected.reject('a', undefined)
-    expect(sent).toEqual([['a', 'accept', 'Me gusta.'], ['a', 'reject', undefined]])
+    expect(sent).toEqual([['a', 'accept', 'Me gusta.', undefined, undefined], ['a', 'reject', undefined, undefined, undefined]])
   })
 
   it('sends nothing when the accept could not be applied or the card was already settled', async () => {
@@ -191,7 +191,7 @@ describe('session feedback', () => {
     await session.reject('a')
     await session.reject('a')
     await session.accept('a')
-    expect(sent).toEqual([['a', 'reject', undefined]])
+    expect(sent).toEqual([['a', 'reject', undefined, undefined, undefined]])
 
     const edited = fakeNote('Otra cosa distinta.\n')
     const stale = createSession(portsWith({}, { present: true }, {
@@ -345,5 +345,177 @@ describe('session close review', () => {
 
     await session.restore()
     expect(session.state().review).toBeUndefined()
+  })
+})
+
+describe('session pending proposal updates', () => {
+  const SUGGESTION = change('a', 'El viaje fue largo y cansado.', 'largo', 'extenso')
+
+  /** A note whose text can be changed from the test, recording every replacement the session writes. */
+  function mutableNote(initial: string) {
+    let text = initial
+    const marks: Mark[] = []
+    const replaced: Array<{ from: number; to: number; text: string }> = []
+    const handle: NoteHandle = {
+      path: 'a.md', title: 'a', text: () => text, selection: () => undefined,
+      replace: (from, to, replacement) => {
+        replaced.push({ from, to, text: replacement })
+        text = text.slice(0, from) + replacement + text.slice(to)
+      },
+      markRange: (id) => marks.find((mark) => mark.id === id),
+      setMarks: (next) => void marks.splice(0, marks.length, ...next),
+      removeMark: (id) => void marks.splice(0, marks.length, ...marks.filter((mark) => mark.id !== id)),
+      reveal: () => undefined
+    }
+    return { handle, marks, replaced, text: () => text, setText: (next: string) => void (text = next) }
+  }
+
+  /** A session over a mutable note that counts review saves and feedback calls. */
+  async function analysed(overrides: Partial<SessionPorts> = {}, saved: { review?: Review } = {}) {
+    const note = mutableNote(NOTE_TEXT)
+    const saves: string[] = []
+    const feedback = vi.fn()
+    const failing: { count: number; fail?: number } = { count: 0 }
+    const session = createSession(portsWith(saved, { present: true }, {
+      note: () => note.handle,
+      analyse: async () => ({ ok: true, suggestions: [SUGGESTION] }),
+      feedback,
+      store: {
+        loadReview: async () => saved.review,
+        saveReview: async (path, review) => {
+          saves.push(path)
+          failing.count++
+          if (failing.fail === failing.count) throw new Error('disk')
+          saved.review = review
+        },
+        moveReview: async () => undefined
+      },
+      ...overrides
+    }) as SessionPorts)
+    await session.analyse()
+    saves.length = 0
+    return { session, note, saves, feedback, failing }
+  }
+
+  it('updates the stored review in one write, keeps the mark and the pending state, and never writes the note', async () => {
+    const saved: { review?: Review } = {}
+    const { session, note, saves } = await analysed({}, saved)
+    const marksBefore = structuredClone(note.marks)
+    const textBefore = note.text()
+
+    const outcome = await session.update('a', 'extenso', 'amplio', 'alternative')
+
+    expect(outcome).toEqual({ status: 'updated' })
+    expect(saves).toEqual(['a.md'])
+    expect(note.text()).toBe(textBefore)
+    expect(note.replaced).toEqual([])
+    expect(note.marks).toEqual(marksBefore)
+    expect(saved.review?.cards[0]).toMatchObject({
+      id: 'a', proposed: 'amplio', initialText: 'extenso', origin: 'alternative', status: 'pending', original: 'largo'
+    })
+    expect(saved.review?.cards[0]).not.toHaveProperty('update')
+  })
+
+  it('returns failed and changes nothing when the stored review cannot be written', async () => {
+    const saved: { review?: Review } = {}
+    const { session, note, saves, failing } = await analysed({}, saved)
+    const before = structuredClone(saved.review)
+    failing.fail = failing.count + 1
+
+    expect(await session.update('a', 'extenso', 'amplio', 'author')).toEqual({ status: 'failed' })
+    expect(saves).toEqual(['a.md'])
+    expect(session.state().review).toEqual(before)
+    expect(saved.review).toEqual(before)
+    expect(note.replaced).toEqual([])
+  })
+
+  it('changes only its record even when the note or mark changed outside', async () => {
+    const saved: { review?: Review } = {}
+    const { session, note, saves } = await analysed({}, saved)
+    note.handle.removeMark('a')
+    expect(await session.update('a', 'extenso', 'amplio', 'author')).toEqual({ status: 'updated' })
+    expect(saves).toEqual(['a.md'])
+    expect(note.replaced).toEqual([])
+    expect(saved.review?.cards[0]).toMatchObject({ proposed: 'amplio', initialText: 'extenso', origin: 'author' })
+
+    saves.length = 0
+    note.setText(NOTE_TEXT.replace('largo', 'otro'))
+    expect(await session.update('a', 'amplio', 'distinto', 'alternative')).toEqual({ status: 'updated' })
+    expect(saved.review?.cards[0]).toMatchObject({ proposed: 'distinto', initialText: 'extenso', origin: 'alternative' })
+    expect(note.replaced).toEqual([])
+  })
+
+  it('accepts and rejects the changed proposal, writing it on accept and reporting its text and origin', async () => {
+    const acceptedSaved: { review?: Review } = {}
+    const accepted = await analysed({}, acceptedSaved)
+    await accepted.session.update('a', 'extenso', 'amplio', 'alternative')
+    await accepted.session.accept('a', 'Bien.')
+    expect(accepted.note.text()).toContain('El viaje fue amplio y cansado.')
+    expect(accepted.feedback).toHaveBeenCalledWith('a', 'accept', 'Bien.', { text: 'amplio', origin: 'alternative' }, undefined)
+
+    const rejectedSaved: { review?: Review } = {}
+    const rejected = await analysed({}, rejectedSaved)
+    await rejected.session.update('a', 'extenso', 'amplio', 'author')
+    await rejected.session.reject('a')
+    expect(rejected.note.text()).toBe(NOTE_TEXT)
+    expect(rejected.feedback).toHaveBeenCalledWith('a', 'reject', undefined, { text: 'amplio', origin: 'author' }, undefined)
+  })
+
+  it('omits the proposal when the initial one was restored', async () => {
+    const saved: { review?: Review } = {}
+    const { session, feedback } = await analysed({}, saved)
+    await session.update('a', 'extenso', 'amplio', 'alternative')
+    await session.update('a', 'amplio', 'extenso', 'author')
+    await session.accept('a')
+    expect(feedback).toHaveBeenCalledWith('a', 'accept', undefined, undefined, undefined)
+  })
+
+  it('loads and works a review stored by beta.3 without update fields', async () => {
+    const betaReview: Review = {
+      documentId: 'doc-1',
+      cards: [{
+        id: 'a', category: 'estilo', type: 'track-change', context: 'El viaje fue largo y cansado.',
+        anchor: 'largo', proposed: 'extenso', justification: 'Mejora el estilo.', status: 'pending', original: 'largo'
+      }]
+    }
+    const saved: { review?: Review } = { review: betaReview }
+    const note = mutableNote(NOTE_TEXT)
+    const feedback = vi.fn()
+    const session = createSession(portsWith(saved, { present: true }, {
+      note: () => note.handle, feedback,
+      store: { loadReview: async () => saved.review, saveReview: async (_path, review) => void (saved.review = review), moveReview: async () => undefined }
+    }))
+    await session.restore()
+    expect(await session.update('a', 'extenso', 'amplio', 'author')).toEqual({ status: 'updated' })
+    await session.accept('a')
+    expect(note.text()).toContain('El viaje fue amplio y cansado.')
+    expect(feedback).toHaveBeenCalledWith('a', 'accept', undefined, { text: 'amplio', origin: 'author' }, undefined)
+  })
+})
+
+describe('session consulted data', () => {
+  const SUGGESTION = change('a', 'El viaje fue largo', 'largo', 'extenso')
+
+  it('keeps consulted across reopening and sends it with the feedback when the hub announced proposal text', async () => {
+    const saved: { review?: Review } = {}
+    const sent: unknown[][] = []
+    const note = fakeNote(NOTE_TEXT)
+    const session = createSession(portsWith(saved, { present: true }, {
+      note: () => note.handle,
+      analyse: async () => ({ ok: true, suggestions: [SUGGESTION] }),
+      feedback: (...args) => void sent.push(args)
+    }))
+    await session.analyse()
+    await session.markConsulted('a')
+    expect(saved.review?.cards[0]?.consulted).toBe(true)
+
+    const reopened = createSession(portsWith(saved, { present: true }, {
+      note: () => note.handle,
+      feedback: (...args) => void sent.push(args)
+    }))
+    await reopened.restore()
+    await reopened.update('a', 'extenso', 'amplio', 'alternative')
+    await reopened.accept('a', 'Bien.')
+    expect(sent).toEqual([['a', 'accept', 'Bien.', { text: 'amplio', origin: 'alternative' }, true]])
   })
 })

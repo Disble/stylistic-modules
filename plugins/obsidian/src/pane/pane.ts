@@ -9,7 +9,7 @@ import type { GriffelRenderer } from '@fluentui/react-components'
 import type { PaneActions } from '../paneActions/paneActions.types'
 import type { PaneFeed } from '../paneFeed/paneFeed.types'
 import { CONTAINER_ID, FRAME_CLASS, FRAME_PAGE, PANE_ICON, PANE_NAME, PANE_VIEW_TYPE } from './pane.constants'
-import { isDarkTheme } from './pane.helpers'
+import { applyFrameTheme, isDarkTheme } from './pane.helpers'
 
 /** The side pane: the shared review pane of the Word add-in, fed from the review of the open note and drawn in a frame of its own. */
 export class StylisticPane extends ItemView {
@@ -59,8 +59,9 @@ export class StylisticPane extends ItemView {
   private render(): void {
     const { root, page, renderer } = this
     if (!root || !page || !renderer) return
-    const { fluent, background } = paneTheme(isDarkTheme(this.contentEl.ownerDocument.body))
-    page.body.style.backgroundColor = background
+    const dark = isDarkTheme(this.contentEl.ownerDocument.body)
+    const { fluent, background } = paneTheme(dark)
+    applyFrameTheme(page, dark, background)
     const app = createElement(FluentProvider, { theme: fluent, targetDocument: page }, createElement(App, this.actions.app))
     root.render(createElement(RendererProvider, { renderer, targetDocument: page, children: app }))
   }

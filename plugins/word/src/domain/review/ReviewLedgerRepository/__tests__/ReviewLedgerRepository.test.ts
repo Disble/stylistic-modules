@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ReviewLedger } from "@stylistic/ui";
+import { REVIEW_LEDGER_SCHEMA_VERSION, ReviewLedger } from "@stylistic/ui";
 import { ReviewLedgerRepository } from "../ReviewLedgerRepository";
 import type { IPendingArtifactsPort, IReviewLedgerPort } from "../../../ports";
 import type { ReviewLedgerLoadResult, ReviewLedgerSnapshot, Suggestion } from "@stylistic/ui";
@@ -366,5 +366,77 @@ describe("ReviewLedgerRepository discard", () => {
 
     expect(await repository.discard(["b"])).toEqual([]);
     expect(port.saved).toEqual([]);
+  });
+});
+
+describe("ReviewLedgerRepository proposal persistence", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("ignores an obsolete update field when restoring a pending entry", async () => {
+    const legacyEntry = {
+      ...storedLedger(["s1"]).entries[0]!,
+      update: { from: "a", to: "nuevo" },
+    };
+    const snapshot: ReviewLedgerSnapshot = {
+      schemaVersion: REVIEW_LEDGER_SCHEMA_VERSION,
+      entries: [legacyEntry],
+    };
+    const port = new FakeLedgerPort({ status: "loaded", snapshot });
+    const repository = new ReviewLedgerRepository(port, artifacts(["s1"]));
+
+    const restored = await repository.restore();
+
+    expect(restored.status).toBe("restored");
+    const entry = restored.status === "restored" ? restored.ledger.entries[0] : undefined;
+    expect(entry?.review).toEqual({ kind: "pending" });
+    expect(entry?.suggestion.suggestedText).toBe("a");
+    expect(entry).not.toHaveProperty("update");
+    expect(port.saved).toEqual([]);
+  });
+
+  it("saves a proposal in one write, clears it when restored, and keeps memory true if storage fails", async () => {
+    const port = new FakeLedgerPort({ status: "loaded", snapshot: storedLedger(["s1"]) });
+    const repository = new ReviewLedgerRepository(port, artifacts(["s1"]));
+
+    await repository.saveProposal("s1", "de", "nuevo", "alternative");
+    expect(port.saved).toHaveLength(1);
+    expect(await repository.entry("s1")).toMatchObject({
+      suggestion: { suggestedText: "nuevo" },
+      initialText: "de",
+      origin: "alternative",
+    });
+    expect(await repository.entry("s1")).not.toHaveProperty("update");
+
+    await repository.saveProposal("s1", "nuevo", "de", "author");
+    expect((await repository.entry("s1"))?.suggestion.suggestedText).toBe("de");
+    expect(await repository.entry("s1")).not.toHaveProperty("initialText");
+    expect(await repository.entry("s1")).not.toHaveProperty("origin");
+
+    await repository.saveProposal("missing", "a", "b", "author");
+    expect(port.saved).toHaveLength(2);
+
+    port.failNextSave = true;
+    await repository.saveProposal("s1", "de", "otro", "author");
+    expect((await repository.entry("s1"))?.suggestion.suggestedText).toBe("otro");
+    if (port.stored.status === "loaded") {
+      expect(port.stored.snapshot.entries[0]?.suggestion.suggestedText).toBe("de");
+    }
+  });
+
+  it("ignores proposal writes when the stored ledger is blocked", async () => {
+    const port = new FakeLedgerPort({ status: "unsupported", schemaVersion: 9 });
+    const repository = new ReviewLedgerRepository(port, artifacts([]));
+
+    await repository.saveProposal("s1", "a", "b", "author");
+
+    expect(port.saved).toEqual([]);
+    await expect(repository.entry("s1")).resolves.toBeUndefined();
   });
 });

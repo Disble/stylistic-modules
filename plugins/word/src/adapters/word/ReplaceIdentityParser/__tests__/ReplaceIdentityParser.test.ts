@@ -180,13 +180,18 @@ describe("ReplaceIdentityParser", () => {
     expect(isValidOperationalReplaceIdentity(identity, suggestion)).toBe(true);
   });
 
-  it("rejects an identity whose persisted subtype differs from the suggestion subtype", () => {
+  it("accepts an identity whose persisted subtype differs from the card after an undo", () => {
     const suggestion = makeSuggestion({ id: "s-1" });
     const identity = parseReplaceIdentityTitle(
-      makeOperationalWrapperTitle({ trackChangeSubtype: "formatting" })
+      makeOperationalWrapperTitle({
+        suggestionId: "s-1",
+        trackChangeSubtype: "formatting",
+        formatTag: "stylistic:track-change:s-1",
+        anchorValue: suggestion.context,
+      })
     );
 
-    expect(isValidOperationalReplaceIdentity(identity, suggestion)).toBe(false);
+    expect(isValidOperationalReplaceIdentity(identity, suggestion)).toBe(true);
   });
 
   it("rejects an identity whose group position is outside its group", () => {
@@ -198,7 +203,11 @@ describe("ReplaceIdentityParser", () => {
     expect(isValidOperationalReplaceIdentity(identity, suggestion)).toBe(false);
   });
 
-  it("rejects delete-only and formatting identities whose side refs do not match", () => {
+  it("rejects identities whose track-change subtype or side refs do not match", () => {
+    const replaceSuggestion = makeSuggestion({ id: "s-1" });
+    const wrongSubtype = parseReplaceIdentityTitle(
+      makeOperationalWrapperTitle({ overrides: { trackChangeSubtype: "other" } })
+    );
     const deleteSuggestion = makeSuggestion({ id: "s-d", anchor: "sobra", suggestedText: "" });
     const wrongDelete = parseReplaceIdentityTitle(
       makeOperationalWrapperTitle({
@@ -222,6 +231,7 @@ describe("ReplaceIdentityParser", () => {
       })
     );
 
+    expect(isValidOperationalReplaceIdentity(wrongSubtype, replaceSuggestion)).toBe(false);
     expect(isValidOperationalReplaceIdentity(wrongDelete, deleteSuggestion)).toBe(false);
     expect(isValidOperationalReplaceIdentity(wrongFormat, formatSuggestion)).toBe(false);
   });

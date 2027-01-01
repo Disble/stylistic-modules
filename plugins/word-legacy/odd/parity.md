@@ -97,7 +97,7 @@ modules, fast mode), and its console telemetry.
 
 | ID | Main add-in | Legacy now | Verdict |
 |---|---|---|---|
-| P40 | Ledger of the review persisted in the document (custom XML part `urn:stylistic:review-ledger:v1`, schema 1, entries with full suggestion and `review` state pending / apply-failed / resolution-requested / resolved / closed), written best effort, never overwrites an unreadable or newer part | JSON in the document settings (`stylistic.review-ledger.v1`), schema 1; the custom XML part is WordApi 1.4 | written, needs Word 4405530, 78df3fa |
+| P40 | Ledger of the review persisted in the document (custom XML part `urn:stylistic:review-ledger:v1`, schema 1, entries with full suggestion and `review` state pending / apply-failed / resolution-requested / resolved / closed), written best effort, never overwrites an unreadable or newer part | JSON in the document settings (`stylistic.review-ledger.v1`), schema 1; the custom XML part is WordApi 1.4. Optional `initialText`, `origin` and `consulted` live only as data | written, needs Word 4405530, 78df3fa |
 | P41 | On open: skeleton "Cargando la revisión guardada en el documento", reconcile against the controls in Word (pending without control becomes closed `resolved-outside-stylistic` "Resuelta fuera de Stylistic."; resolution-requested with control becomes pending, without becomes resolved), rebuild cards, filter "all", no strip or toast | skeleton, `listControlTags`, reconcile | written, needs Word 78df3fa, cc9aca9 |
 | P42 | A new analysis keeps still-open entries of earlier runs, drops settled ones, toast "Empezó una revisión nueva. La anterior se cerró y su historial ya no se guarda." | toast on a new analysis over an existing review | done cc9aca9 |
 | P43 | Settings "Memoria de revisión": "Borrar la memoria de revisión", pending check "Comprobando...", confirm `role=alert` "¿Borrar la memoria de revisión de este documento?" with the pending warning, "Borrar"/"Borrando...", "Cancelar", "Memoria borrada." / "No se pudo borrar la memoria. Inténtalo de nuevo." | "Memoria de revisión" section with confirmation | done cc9aca9 |
@@ -233,6 +233,17 @@ for a given comment is unchanged.
   element is put back in the document, so a redrawn screen would never move.
 - No clean-up of resolved comments (P27), no Track Changes switch (P15, P28), no accept/reject with Track Changes on (P22): all need
   WordApi 1.4 and are recorded as impossible above.
+
+### T8: proposal update and inquiry continuity
+
+- Proposal changes use one host write in `updateMark`; there is no checkpoint, put-back, conflict check, conflict notice or
+  `proposal-conflict` state. Accept settles the document and reject returns the original; feedback reports the card's
+  current proposal and `consulted` once a question about that card was answered, when the Hub announces `proposalText`.
+- The panel consumes the shared `InquirySession` shape (`history`, `pendingQuestion`, `pendingPartial`, `stop`, `retry`)
+  and the shared notice/model/announcement helpers. IE11/Trident gets flex and margin fallbacks outside `@supports
+  (display: grid)`, native optgroups for the two model groups, and local SVG icons for stop, warning and retry.
+- Web permission still sends nothing on "No buscar"; the declined answer and the skipped-permission line are drawn from the
+  session's conversation entries.
 
 ### T9: what is not matched (S7)
 

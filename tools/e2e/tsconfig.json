@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "jsx": "react",
+    "typeRoots": ["../../node_modules/@types", "../../node_modules/.bun/node_modules/@types", "../../plugins/word/node_modules/@types"],
+    "types": ["node", "office-js", "office-runtime"]
+  },
+  "include": ["*.ts"]
+}

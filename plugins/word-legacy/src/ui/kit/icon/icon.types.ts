@@ -12,6 +12,13 @@ type IconName =
   | 'errorCircle'
   | 'searchInfo'
   | 'selection'
+  | 'edit'
+  | 'arrowUndo'
+  | 'chat'
+  | 'filter'
+  | 'filterFilled'
+  | 'chevronLeft'
+  | 'chevronRight'
 
 /** One stroke of an icon. */
 export interface Part {

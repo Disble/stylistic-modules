@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LedgerEntry, LedgerReviewRecord } from "../../domain/review/ReviewLedger";
-import { computeResultsPanelChipCounts } from "../ResultsPanelFilters";
+import { computeResultsPanelFilterCounts } from "../ResultsPanelFilters";
+import { NO_RESULTS_FILTER } from "@stylistic/core";
 import {
   acceptResultsPanelSuggestion,
   getResultsPanelState,
@@ -226,12 +227,11 @@ describe("restoreResultsPanel", () => {
     expect(state.summaryText).toBe(
       "Te faltan 2 de 4 sugerencias aplicadas por revisar. 2 ya resueltas. 1 no encontrada(s) en el texto."
     );
-    expect(state.activeFilter).toBe("all");
-    expect(computeResultsPanelChipCounts(state.cards)).toMatchObject({
-      all: 5,
-      medium: 2,
-      accepted: 1,
-      failed: 2,
+    expect(state.filterSelection).toEqual(NO_RESULTS_FILTER);
+    expect(computeResultsPanelFilterCounts(state.cards, NO_RESULTS_FILTER)).toMatchObject({
+      categoriesAll: 5,
+      statesAll: 5,
+      states: { pending: 2, accepted: 1, rejected: 0, failed: 2 },
     });
   });
 

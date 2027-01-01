@@ -1,6 +1,6 @@
 {
   "name": "@stylistic/word-legacy",
-  "version": "0.3.0",
+  "version": "0.4.0-beta.8",
   "private": true,
   "type": "module",
   "scripts": {
@@ -51,7 +51,8 @@
         "analyses",
         "feedback",
         "preferences",
-        "diagnostics"
+        "diagnostics",
+        "inquiries"
       ],
       "word": {
         "before": "16.0.16731.20234"

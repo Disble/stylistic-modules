@@ -4,6 +4,7 @@ import {
   RESOLVED_OUTSIDE_NOTE,
   UNKNOWN_RESOLVE_MESSAGE,
 } from "@stylistic/design";
+import { NO_RESULTS_FILTER, sameInquiryCard } from "@stylistic/core";
 import type { SuggestionApplicationFailure } from "../../domain/DocumentApplication.types";
 import type { LedgerEntry } from "../../domain/review/ReviewLedger";
 import type {
@@ -28,6 +29,11 @@ import {
 } from "../TaskpaneShellStore";
 import { RESULTS_PANEL_SESSION, useResultsPanelStore } from "./ResultsPanelStore.constants";
 import type { SuggestionProgressSummaryModel } from "../SuggestionProgressSummary";
+import {
+  checkInquiryAccess,
+  findResultsPanelCard,
+  isAwaitingAuthor,
+} from "./ResultsPanelStore.inquiry.helpers";
 import type {
   ResolutionOrigin,
   ResultsCardGroup,
@@ -54,38 +60,62 @@ export function createCardsFromLedger(entries: readonly LedgerEntry[]): ResultsP
   return entries.map((entry) => {
     const suggestion: Suggestion = entry.suggestion;
     const { review } = entry;
+    let card: ResultsPanelCardState;
 
     switch (review.kind) {
       case "pending":
       case "resolution-requested":
-        return createCard(suggestion, undefined);
+        card = createCard(suggestion, undefined);
+        break;
       case "apply-failed":
-        return createCard(suggestion, {
+        card = createCard(suggestion, {
           suggestion,
           reason: review.reason,
           message: review.message,
           ...(review.stage ? { locateFailure: { stage: review.stage } } : {}),
         });
+        break;
       case "resolved":
-        return createProcessedCard(
+        card = createProcessedCard(
           suggestion,
           review.action === "accept" ? "accepted" : "rejected",
           undefined
         );
+        break;
       case "closed":
-        return review.status === "resolved-outside-stylistic"
-          ? createProcessedCard(suggestion, "unobservable", RESOLVED_OUTSIDE_NOTE)
-          : createProcessedCard(
-              suggestion,
-              mapResultStatusToState(review.status),
-              getResolutionNote(mapResultStatusToState(review.status), review.status)
-            );
+        card =
+          review.status === "resolved-outside-stylistic"
+            ? createProcessedCard(suggestion, "unobservable", RESOLVED_OUTSIDE_NOTE)
+            : createProcessedCard(
+                suggestion,
+                mapResultStatusToState(review.status),
+                getResolutionNote(mapResultStatusToState(review.status), review.status)
+              );
+        break;
     }
+
+    return cardWithLedgerUpdate(card, entry);
   });
 }
 
+/** Keeps the initial proposal and origin an updated ledger entry carries. */
+function cardWithLedgerUpdate(
+  card: ResultsPanelCardState,
+  entry: LedgerEntry
+): ResultsPanelCardState {
+  if (entry.initialText === undefined && entry.origin === undefined && entry.consulted !== true) {
+    return card;
+  }
+  return {
+    ...card,
+    ...(entry.initialText !== undefined ? { initialText: entry.initialText } : {}),
+    ...(entry.origin !== undefined ? { origin: entry.origin } : {}),
+    ...(entry.consulted === true ? { consulted: true } : {}),
+  };
+}
+
 /** Orders cards by lifecycle group, keeping each group's relative order. */
-export function sortCards(cards: readonly ResultsPanelCardState[]): ResultsPanelCardState[] {
+function sortCards(cards: readonly ResultsPanelCardState[]): ResultsPanelCardState[] {
   const groups: Record<ResultsCardGroup, ResultsPanelCardState[]> = {
     active: [],
     processed: [],
@@ -243,9 +273,65 @@ export function clearStripTimer(): void {
   }
 }
 
-/** Finds one card of the panel by suggestion id. */
-export function findResultsPanelCard(cardId: string): ResultsPanelCardState | undefined {
-  return useResultsPanelStore.getState().cards.find((card) => card.suggestion.id === cardId);
+/**
+ * Replaces the panel with the cards of a review. Drawing the same review again keeps
+ * the conversations of the same waiting suggestions, whatever their proposal says now;
+ * those of any other are forgotten.
+ */
+export function showResultsPanelCards(
+  context: Omit<ResultsPanelContext, "inquiries"> &
+    Required<Pick<ResultsPanelContext, "summaryModel">>,
+  cards: readonly ResultsPanelCardState[]
+): void {
+  const previous = RESULTS_PANEL_SESSION.context;
+  const inquiries: ResultsPanelContext["inquiries"] = new Map();
+  if (previous.review === context.review) {
+    for (const card of cards) {
+      const session = previous.inquiries.get(card.suggestion.id);
+      const suggestedText = card.suggestion.suggestedText;
+      const candidate = {
+        ...card.suggestion,
+        suggestedText: session ? session.card.suggestedText : suggestedText,
+      };
+      if (session && isAwaitingAuthor(card) && sameInquiryCard(session.card, candidate)) {
+        if (typeof suggestedText === "string") {
+          session.setProposal(suggestedText);
+        }
+        inquiries.set(card.suggestion.id, session);
+      }
+    }
+  }
+  previous.inquiries.forEach((session) => {
+    let kept = false;
+    inquiries.forEach((candidate) => {
+      if (candidate === session) kept = true;
+    });
+    if (!kept) session.stopPolling();
+  });
+  const { inquiry } = useResultsPanelStore.getState();
+  const keptSession = inquiry ? inquiries.get(inquiry.card.id) : undefined;
+  const keptInquiry = keptSession
+    ? { ...inquiry!, card: keptSession.currentCard, initialCard: keptSession.card, canSend: false }
+    : undefined;
+
+  RESULTS_PANEL_SESSION.context = { ...context, inquiries };
+  clearToastTimer();
+  clearStripTimer();
+  useResultsPanelStore.setState(
+    {
+      canInquire: false,
+      canUpdate: Boolean(context.deps?.updateSuggestion),
+      cards: sortCards(cards),
+      filterPanelOpen: false,
+      filterSelection: NO_RESULTS_FILTER,
+      inquiry: keptInquiry,
+      review: context.review,
+      summaryText: buildSuggestionProgressSummaryText(context.summaryModel, context.isSelection),
+      visible: true,
+    },
+    true
+  );
+  void checkInquiryAccess();
 }
 
 /** Note shown on a card when Word could not navigate to its suggestion safely. */

@@ -1,12 +1,12 @@
+import { inquiryExcerpt, InquirySession, NO_RESULTS_FILTER } from "@stylistic/core";
+import type { InquiryProgress, InquiryStep, ResultsFilterSelection } from "@stylistic/core";
 import { buildDiscardToastMessage, UNDO_DISCARD_LABEL } from "@stylistic/design";
 import type { ProfileStatus } from "../../domain/analysis/Analysis.types";
 import type { ApplySuggestionsResult } from "../../domain/DocumentApplication.types";
 import type { LedgerEntry } from "../../domain/review/ReviewLedger";
 import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
 import { enqueueHostTask, whenHostTasksIdle } from "../HostTaskQueue";
-import type { ResultsPanelFilter } from "../ResultsPanelFilters";
 import {
-  buildSuggestionProgressSummaryText,
   createSuggestionProgressSummaryModel,
   createSuggestionProgressSummaryModelFromLedger,
 } from "../SuggestionProgressSummary";
@@ -25,15 +25,25 @@ import {
   clearToastTimer,
   createCardsFromLedger,
   createInitialCards,
-  findResultsPanelCard,
   getNavigationNote,
   resolveResultsPanelSuggestion,
   restoreDiscardedCards,
   shiftFailedCounts,
-  sortCards,
+  showResultsPanelCards,
   updateResultsPanelCards,
 } from "./ResultsPanelStore.helpers";
+import {
+  checkInquiryAccess,
+  findInquirableCard,
+  findOpenInquiry,
+  findResultsPanelCard,
+  isOpenableLink,
+  stopInquiryPolling,
+  syncOpenInquiry,
+  viewInquiry,
+} from "./ResultsPanelStore.inquiry.helpers";
 import type {
+  ResultsPanelInquiryHost,
   ResultsPanelState,
   ResultsPanelToastAction,
   RestoreResultsPanelOptions,
@@ -53,19 +63,10 @@ export function setResultsPanelData(
   deps: ResultsPanelDeps
 ): void {
   const summaryModel = createSuggestionProgressSummaryModel(suggestions, result, chunkErrors);
-  const cards = createInitialCards(suggestions, result.failedSuggestions);
 
-  RESULTS_PANEL_SESSION.context = { deps, isSelection, summaryModel };
-  clearToastTimer();
-  clearStripTimer();
-  useResultsPanelStore.setState(
-    {
-      activeFilter: "all",
-      cards: sortCards(cards),
-      summaryText: buildSuggestionProgressSummaryText(summaryModel, isSelection),
-      visible: true,
-    },
-    true
+  showResultsPanelCards(
+    { deps, isSelection, summaryModel },
+    createInitialCards(suggestions, result.failedSuggestions)
   );
 
   setTaskpaneDisableTrackChangesCtaVisible(
@@ -94,17 +95,9 @@ export function restoreResultsPanel(
     options.chunkErrors ?? []
   );
 
-  RESULTS_PANEL_SESSION.context = { deps, isSelection, summaryModel };
-  clearToastTimer();
-  clearStripTimer();
-  useResultsPanelStore.setState(
-    {
-      activeFilter: "all",
-      cards: sortCards(createCardsFromLedger(entries)),
-      summaryText: buildSuggestionProgressSummaryText(summaryModel, isSelection),
-      visible: true,
-    },
-    true
+  showResultsPanelCards(
+    { deps, isSelection, review: options.review, summaryModel },
+    createCardsFromLedger(entries)
   );
 
   if (options.disableTrackChangesCtaVisible !== undefined) {
@@ -114,7 +107,8 @@ export function restoreResultsPanel(
 
 /** Clears the panel back to its initial hidden state. */
 export function resetResultsPanelState(): void {
-  RESULTS_PANEL_SESSION.context = { isSelection: false };
+  stopInquiryPolling();
+  RESULTS_PANEL_SESSION.context = { inquiries: new Map(), isSelection: false };
   clearToastTimer();
   clearStripTimer();
   useResultsPanelStore.setState(INITIAL_RESULTS_PANEL_STATE, true);
@@ -133,9 +127,19 @@ export function revealResultsPanel(): void {
   }
 }
 
-/** Selects which chip filter the user wants applied to the visible cards. */
-export function setResultsPanelFilter(filter: ResultsPanelFilter): void {
-  useResultsPanelStore.setState({ activeFilter: filter });
+/** Sets the chosen categories and states applied to the visible cards. */
+export function setResultsPanelFilter(selection: ResultsFilterSelection): void {
+  useResultsPanelStore.setState({ filterSelection: selection });
+}
+
+/** Clears both filter groups back to every suggestion; the open panel stays open. */
+export function clearResultsPanelFilters(): void {
+  useResultsPanelStore.setState({ filterSelection: NO_RESULTS_FILTER });
+}
+
+/** Opens or closes the inline filter panel; only its button calls this. */
+export function toggleResultsPanelFilterPanel(): void {
+  useResultsPanelStore.setState((state) => ({ filterPanelOpen: !state.filterPanelOpen }));
 }
 
 /** Toggles the feedback accordion for one card. */
@@ -246,6 +250,180 @@ export async function acceptResultsPanelSuggestion(cardId: string): Promise<void
 /** Handles a reject action while preserving legacy workflow semantics. */
 export async function rejectResultsPanelSuggestion(cardId: string): Promise<void> {
   await resolveResultsPanelSuggestion(cardId, "reject");
+}
+
+/** Asks again whether the hub takes questions, when the host starts using another hub token. */
+export function refreshResultsPanelInquiries(): void {
+  void checkInquiryAccess();
+}
+
+/** Opens the conversation of a card that waits for the author, where it was left; asks nothing. */
+export function openResultsPanelInquiry(cardId: string): void {
+  const { context } = RESULTS_PANEL_SESSION;
+  const suggestion = findInquirableCard(cardId)?.suggestion;
+  const host = context.deps?.inquiries as ResultsPanelInquiryHost | undefined;
+  if (!suggestion || !host) {
+    return;
+  }
+  const source = host.cardOf ? host.cardOf(cardId) : suggestion;
+  if (!source) {
+    return;
+  }
+  const readInquiry = host.readInquiry;
+  const progressOf = host.inquiryProgress
+    ? (progressId: string) =>
+        (host.inquiryProgress as (id: string) => Promise<InquiryProgress | readonly InquiryStep[]>)(
+          progressId
+        )
+    : undefined;
+  const stopOf = host.inquiryStop
+    ? (progressId: string) => host.inquiryStop!(progressId)
+    : undefined;
+  let session: InquirySession | undefined = context.inquiries.get(cardId);
+  if (!session) {
+    const availability = context.inquiryAvailability;
+    session = new InquirySession(
+      source,
+      inquiryExcerpt(source),
+      (request) => host.inquire(request),
+      readInquiry ? (card) => readInquiry(card.id, card) : undefined,
+      {
+        progress: () => RESULTS_PANEL_SESSION.context.inquiryAvailability?.progress === true,
+        alternatives: () =>
+          RESULTS_PANEL_SESSION.context.inquiryAvailability?.alternatives === true,
+        proposalText: () =>
+          RESULTS_PANEL_SESSION.context.inquiryAvailability?.proposalText === true,
+        models: availability?.models,
+        defaultModel: availability?.defaultModel,
+        ...(progressOf ? { progressOf } : {}),
+        ...(stopOf ? { stopOf } : {}),
+        onAnswered: () => {
+          host.noteConsulted?.(cardId);
+          updateResultsPanelCards((cards) =>
+            cards.map((entry) =>
+              entry.suggestion.id === cardId ? { ...entry, consulted: true } : entry
+            )
+          );
+        },
+        later: (run, ms) => {
+          const timer = setTimeout(run, ms);
+          return () => clearTimeout(timer);
+        },
+        now: () => Date.now(),
+      }
+    );
+    const created = session;
+    created.subscribe(() => syncOpenInquiry(created));
+    context.inquiries.set(cardId, created);
+  } else {
+    session.resumePolling();
+  }
+  useResultsPanelStore.setState({ inquiry: viewInquiry(session) });
+}
+
+/** Keeps the author's model choice for the open card until they change it, or returns to the hub's usual one. */
+export function setResultsPanelInquiryModel(model: string | undefined): void {
+  const session = findOpenInquiry();
+  if (!session) {
+    return;
+  }
+  session.chooseModel(model);
+  syncOpenInquiry(session);
+}
+
+/** Keeps what the author writes in the open conversation. */
+export function editResultsPanelInquiry(draft: string): void {
+  const session = findOpenInquiry();
+  if (session) {
+    session.edit(draft);
+    syncOpenInquiry(session);
+  }
+}
+
+/** Sends the written question. A failure leaves it in place for the author to send again. */
+export async function sendResultsPanelInquiry(): Promise<void> {
+  const session = findOpenInquiry();
+  if (!session || !useResultsPanelStore.getState().canInquire) {
+    return;
+  }
+  const sent = session.send(() => useResultsPanelStore.getState().canInquire);
+  if (!sent) {
+    return;
+  }
+  syncOpenInquiry(session);
+  await sent;
+  syncOpenInquiry(session);
+}
+
+/** Stops the waiting question at once and ignores its late reply. */
+export function stopResultsPanelInquiry(): void {
+  const session = findOpenInquiry();
+  if (!session) {
+    return;
+  }
+  session.stop();
+  syncOpenInquiry(session);
+}
+
+/** Repeats the last failed attempt with the selected model; current access is checked first. */
+export async function retryResultsPanelInquiry(): Promise<void> {
+  const session = findOpenInquiry();
+  if (!session || !useResultsPanelStore.getState().canInquire) {
+    return;
+  }
+  const retried = session.retry();
+  if (!retried) {
+    return;
+  }
+  syncOpenInquiry(session);
+  await retried;
+  syncOpenInquiry(session);
+}
+
+/** Repeats the last question with web permission in the same thread; current access is checked first. */
+export async function allowResultsPanelInquiryWeb(): Promise<void> {
+  const session = findOpenInquiry();
+  if (!session || !useResultsPanelStore.getState().canInquire) {
+    return;
+  }
+  const allowed = session.allowWeb();
+  if (!allowed) {
+    return;
+  }
+  syncOpenInquiry(session);
+  await allowed;
+  syncOpenInquiry(session);
+}
+
+/** Hides the web prompt for the last answer; nothing is sent. */
+export function declineResultsPanelInquiryWeb(): void {
+  const session = findOpenInquiry();
+  if (!session) {
+    return;
+  }
+  session.declineWeb();
+  syncOpenInquiry(session);
+}
+
+/** Opens one source's original page through the host, only for http and https addresses. */
+export function openResultsPanelSource(url: string): void {
+  if (isOpenableLink(url)) {
+    RESULTS_PANEL_SESSION.context.deps?.inquiries?.openExternal?.(url);
+  }
+}
+
+/** Leaves the open conversation and says which card the author goes back to. */
+export function closeResultsPanelInquiry(): void {
+  findOpenInquiry()?.pausePolling();
+  useResultsPanelStore.setState(({ inquiry }) => ({
+    inquiry: undefined,
+    inquiryReturnCardId: inquiry?.card.id,
+  }));
+}
+
+/** The author is back on the card, so nothing else takes the focus. */
+export function clearResultsPanelInquiryReturn(): void {
+  useResultsPanelStore.setState({ inquiryReturnCardId: undefined });
 }
 
 /**

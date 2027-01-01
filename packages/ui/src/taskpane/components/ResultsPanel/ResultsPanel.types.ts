@@ -11,5 +11,12 @@ export type ResultsPanelSection = Readonly<{
 
 /** Griffel class slots consumed by the results panel. */
 export type ResultsPanelClasses = ClassSlots<
-  "root" | "list" | "empty" | "wordSlow" | "sectionHeader" | "sectionTitle" | "sectionCount"
+  | "root"
+  | "list"
+  | "emptyWrap"
+  | "empty"
+  | "wordSlow"
+  | "sectionHeader"
+  | "sectionTitle"
+  | "sectionCount"
 >;

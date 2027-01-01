@@ -1,11 +1,4 @@
-import type { ReplaceSuggestionIdentity, Suggestion } from "@stylistic/ui";
-import { TrackChangeSubtypeResolver } from "../apply-suggestion/TrackChangeSubtypeResolver";
-
-/** Resolves the normalized persisted track-change subtype for one suggestion. */
-export function resolvePersistedTrackChangeSubtype(suggestion: Suggestion): string {
-  const subtypeResolution = new TrackChangeSubtypeResolver().resolve(suggestion);
-  return subtypeResolution.subtype === "insert" ? "replace" : subtypeResolution.subtype;
-}
+import type { ReplaceSuggestionIdentity } from "@stylistic/ui";
 
 /**
  * Checks that an identity carries a non-empty group id and a group position

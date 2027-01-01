@@ -16,7 +16,7 @@ async function correctProof(url: string): Promise<string> {
 const ok = (body: unknown, status = 200): HttpResponse => ({ status, body: JSON.stringify(body) })
 
 /** A fake transport: records every request; the proof route answers as told, every other route as the hub would. */
-function fakeHub(proofAnswer: (request: HttpRequest) => HttpResponse | Error | Promise<HttpResponse> = async (request) => ok({ proof: await correctProof(request.url) })) {
+function fakeHub(proofAnswer: (request: HttpRequest) => HttpResponse | Error | Promise<HttpResponse | Error> = async (request) => ok({ proof: await correctProof(request.url) })) {
   const seen: HttpRequest[] = []
   const send = async (request: HttpRequest): Promise<HttpResponse> => {
     seen.push(request)
@@ -88,8 +88,7 @@ describe('createHubAccess', () => {
     ['a proof of the wrong length', () => ok({ proof: 'ab' })],
     ['an answer that is not a proof', () => ok({ hello: 'proxy' })],
     ['a body that is not JSON', () => ({ status: 200, body: '<html>' })],
-    ['a non-200 answer', () => ok({ detail: 'nope' }, 401)],
-    ['a network failure', () => new Error('network down')]
+    ['a non-200 answer', () => ok({ detail: 'nope' }, 401)]
   ])('sends nothing else and says the hub cannot be reached after %s', async (_name, answer) => {
     const fake = fakeHub(answer)
     const hub = createHubAccess(fake.send).hubFor(TOKEN)
@@ -102,10 +101,27 @@ describe('createHubAccess', () => {
     expect(fake.seen.some((request) => (request.body ?? '').includes('Texto inventado'))).toBe(false)
   })
 
-  it('does not retry a failed proof with the hub client backoff', async () => {
-    const fake = fakeHub(() => new Error('network down'))
-    await createHubAccess(fake.send).hubFor(TOKEN).start('doc-1', START_BODY).catch(() => undefined)
-    expect(fake.proofs()).toHaveLength(1)
+  it('does not retry an impostor proof, and proves the hub again after a refused connection', async () => {
+    const impostor = fakeHub(() => ok({ proof: 'ab'.repeat(32) }))
+    await createHubAccess(impostor.send).hubFor(TOKEN).start('doc-1', START_BODY).catch(() => undefined)
+    expect(impostor.proofs()).toHaveLength(1)
+    expect(impostor.apiCalls()).toEqual([])
+
+    let down = true
+    const fake = fakeHub(async (request) => {
+      if (down) return new Error('network down')
+      return ok({ proof: await correctProof(request.url) })
+    })
+    const hub = createHubAccess(fake.send).hubFor(TOKEN)
+    await expect(hub.preferences()).rejects.toThrow('network down')
+    expect(fake.apiCalls()).toEqual([])
+    expect(fake.seen.every((request) => !('Authorization' in request.headers))).toBe(true)
+    down = false
+    await expect(hub.preferences()).resolves.toEqual({ correctionInstructions: null })
+    const nonces = fake.proofs().map((request) => new URL(request.url).searchParams.get('nonce'))
+    expect(nonces).toHaveLength(2)
+    expect(new Set(nonces).size).toBe(2)
+    expect(fake.apiCalls().map((request) => request.method)).toEqual(['GET'])
   })
 
   it('checks the proof once for ordinary reads and again, with a fresh nonce, before every analysis start', async () => {

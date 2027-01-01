@@ -228,6 +228,12 @@ export interface IDocumentPort {
   navigateToText(target: Suggestion): Promise<SuggestionNavigationResult>;
 }
 
+/** Document boundary for rewriting a pending suggestion's proposal in one host write. */
+export interface ISuggestionUpdatePort {
+  /** Replaces the mark content with the new proposal and keeps the suggestion pending. */
+  updatePendingSuggestion(target: Suggestion, text: string): Promise<void>;
+}
+
 // ---------------------------------------------------------------------------
 // Analysis Port
 // ---------------------------------------------------------------------------

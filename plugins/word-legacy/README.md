@@ -8,6 +8,8 @@ The hub offers this module only when the installed Word is too old for the main 
 
 ## Build
 
+The Word 2016 test VM, its scripts and its known faults are in [docs/word-2016-vm.md](docs/word-2016-vm.md).
+
 ```
 bun install
 bun run typecheck   # ES5 library, DOM and Promise typings only
@@ -35,3 +37,21 @@ Imports point one way: `lib` <- `domain` <- `hub`, `word` <- `flow` <- `ui` <- `
 
 The generic widgets are in `src/ui/kit/` (see its README). Their styles and the names of colours, sizes and spacing are CSS files there;
 `bun run build` joins them with `src/taskpane/taskpane.css` and resolves the names (`postcss-custom-properties`), because Internet Explorer 11 has no CSS variables.
+
+## Editorial inquiries
+
+After the author asks about a card, the panel shows the answer as plain text with its `[n]` citations as buttons. A citation
+opens that turn's collapsed "Fuentes (N)" list and moves the focus to the source, which shows its number, title, kind,
+consulted date when the Hub sends one, and "Ver original". "Ver original" opens only http and https links in the system
+browser. "Actividad (N)" starts collapsed and lists what the investigator did, marking failed steps in text as well as
+colour. A failed or stopped question stays in the conversation with its partial text marked "Respuesta incompleta" and a
+notice with the reason and "Reintentar"; the next draft stays writable and is never overwritten, and retrying repeats the
+same question with its web permission and the selected model.
+
+While a question is being answered the send button becomes "Detener respuesta", the live steps and plain partial text are
+shown, and the author can keep typing the next question (Enter does nothing until the answer ends). The model selector
+offers the Workflow default and temporary models under "Solo en esta consulta", with "Volver al del Workflow". When the
+last answer offers open-web research, the panel asks "¿Quieres que busque en la web?" with "Buscar en la web" and "No
+buscar". "No buscar" sends nothing and leaves the answer "De acuerdo. Me quedo con las fuentes de confianza."; asking
+something else without answering the prompt leaves "Seguiste sin buscar en la web.". Only the web search query leaves the
+computer, to Exa's hosted endpoint: the card and document are not sent, and the URLs found are not fetched.

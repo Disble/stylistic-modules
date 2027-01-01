@@ -1,34 +1,69 @@
-import type { ResultsPanelChipCounts, ResultsPanelFilter } from "../../ResultsPanelFilters";
+import type {
+  ResultsFilterCounts,
+  ResultsFilterGroup,
+  ResultsFilterSelection,
+} from "@stylistic/core";
 import type { ClassSlots } from "../../ClassSlots";
 
-/** Props required to render results-summary filter chips. */
+/** Props of the suggestion-list filter area. */
 export type ResultsSummaryChipsProps = Readonly<{
-  activeFilter: ResultsPanelFilter;
-  counts: ResultsPanelChipCounts;
-  onFilterChange: (filter: ResultsPanelFilter) => void;
+  selection: ResultsFilterSelection;
+  counts: ResultsFilterCounts;
+  isPanelOpen: boolean;
+  onSelectionChange: (selection: ResultsFilterSelection) => void;
+  onClearSelection: () => void;
+  onTogglePanel: () => void;
   summaryText: string;
 }>;
 
-/** Griffel class slots consumed by the results-summary chips. */
+/** Griffel class slots consumed by the filter area. */
 export type ResultsSummaryChipsClasses = ClassSlots<
-  "root" | "chip" | "chipActive" | "chipLabel" | "chipCount"
+  | "root"
+  | "topRow"
+  | "trigger"
+  | "triggerExpanded"
+  | "triggerIcon"
+  | "triggerText"
+  | "triggerLabel"
+  | "triggerBadge"
+  | "selectedRow"
+  | "railWrap"
+  | "railViewport"
+  | "railTrack"
+  | "railFade"
+  | "railFadeLeft"
+  | "railFadeRight"
+  | "chip"
+  | "chipActive"
+  | "chipDefault"
+  | "chipLabel"
+  | "chipCount"
+  | "chipRemoveIcon"
+  | "panel"
+  | "group"
+  | "groupSpaced"
+  | "groupLabel"
+  | "chipCloud"
+  | "panelFoot"
 >;
 
-/** View model for one summary chip rendered above the results list. */
-export type ResultsSummaryChipDescriptor = Readonly<{
-  filter: ResultsPanelFilter;
+/** One removable chip in the closed active-filter row. */
+export type SelectedFilterChip = Readonly<{
+  group: ResultsFilterGroup;
+  value: string;
   label: string;
-  count: number;
   ariaLabel: string;
-  tone: "neutral" | "danger" | "warning" | "brand" | "success";
 }>;
 
-/** Static part of one summary chip; the count and its aria label depend on the results. */
-export type ResultsSummaryChipSpec = Pick<
-  ResultsSummaryChipDescriptor,
-  "filter" | "label" | "tone"
-> &
-  Readonly<{
-    /** Accessible description without the count, e.g. "Mostrar sugerencias aceptadas". */
-    ariaPrefix: string;
-  }>;
+/** Derived state of the horizontal active-filter rail. */
+export type FilterRailState = Readonly<{
+  hasScroll: boolean;
+  canLeft: boolean;
+  canRight: boolean;
+}>;
+
+/** DOM nodes the rail measures while the closed row is mounted. */
+export type FilterRailElements = {
+  row: HTMLElement | null;
+  viewport: HTMLElement | null;
+};

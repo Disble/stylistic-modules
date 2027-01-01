@@ -367,16 +367,18 @@ So the decision was:
 - do not show a two-button modal-style choice,
 - simply offer one explicit deactivation CTA when the condition becomes true.
 
-### 9.8 Metadata cleanup exception
+### 9.8 Temporary off-mode exception
 
 The add-in may temporarily set Track Changes to `off` during **post-resolution
-metadata cleanup** only.
+metadata cleanup** and during the one-write replacement of a pending proposal's
+wrapper content; it restores the saved mode in the same host batch.
 
 This is not an automatic deactivation policy. It is a bounded Word-host
 workaround used after a specific `track-change` suggestion has already been
-accepted or rejected semantically.
+accepted or rejected semantically, or while replacing that suggestion's mark
+with a new proposal package.
 
-The rule is:
+The cleanup rule is:
 
 1. save the current `changeTrackingMode`,
 2. set Track Changes to `off`,

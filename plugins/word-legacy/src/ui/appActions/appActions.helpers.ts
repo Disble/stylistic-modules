@@ -5,13 +5,14 @@ import { beginWaiting } from '../../domain/waiting/waiting'
 import { showStrip, showStatus, showToast } from '../appFeedback/appFeedback'
 import { applyStatusMessage } from '../../domain/results/results'
 import { NEW_REVIEW_MESSAGE, RESOLUTION_NOTES, UNKNOWN_RESOLVE_MESSAGE } from '@stylistic/design'
+import { NO_RESULTS_FILTER } from '@stylistic/core'
 import { WORD_SLOW_MS } from '../app/app.constants'
 
 /** What the pane does when a review has just been marked: the strip, the status and the notice of a new review. */
 function announceFresh(ctx: AppContext, next: FlowState): void {
   const s = ctx.s
   s.freshHandled = true
-  s.filter = 'all'
+  s.filter = NO_RESULTS_FILTER
   const marked = countMarked(next.items)
   showStrip(ctx, marked, next.profile)
   showStatus(ctx, applyStatusMessage(next.items, !!next.selection), marked > 0 ? 'success' : 'error')

@@ -2,10 +2,11 @@
 // what the document remembers of the author's review, so the pane can show it again when it is reopened. Word
 // stays the source of truth for what is pending; the ledger remembers what Word cannot (each suggestion's content
 // and the outcome of each review) and `reconcile` settles it against the controls still in the document.
+import type { ProposalOrigin } from '@stylistic/core'
 import type { Suggestion } from '../suggestion/suggestion.types'
 import type { LedgerEntry, RecordedAnalysis, LedgerAction, ResolutionOutcome, DiscardedEntry, LedgerLoad } from './ledger.types'
 import { LEDGER_SCHEMA_VERSION } from './ledger.constants'
-import { entryOf, withReview, reconcileReview, isEntry, isOpenReview } from './ledger.helpers'
+import { copyEntry, entryOf, withReview, reconcileReview, isEntry, isOpenReview } from './ledger.helpers'
 
 /** Whether any entry still waits for the author. */
 export function hasPendingSuggestions(entries: LedgerEntry[]): boolean {
@@ -48,6 +49,47 @@ export function recordResolution(entries: LedgerEntry[], suggestionId: string, a
     default:
       return withReview(entries, suggestionId, { kind: 'resolution-requested', action: action })
   }
+}
+
+/** Shows a new proposal for a pending suggestion, keeping the initial one and its origin as data. */
+export function recordUpdate(entries: LedgerEntry[], suggestionId: string, text: string, origin?: ProposalOrigin): LedgerEntry[] {
+  const out: LedgerEntry[] = []
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] as LedgerEntry
+    if (entry.suggestion.id !== suggestionId) {
+      out.push(entry)
+      continue
+    }
+    const copy = copyEntry(entry)
+    const current = entry.suggestion.suggestedText === undefined ? '' : entry.suggestion.suggestedText
+    const initial = entry.initialText !== undefined ? entry.initialText : current
+    copy.suggestion = { ...entry.suggestion, suggestedText: text }
+    if (text === initial) {
+      delete copy.initialText
+      delete copy.origin
+    } else {
+      copy.initialText = initial
+      copy.origin = entry.origin === 'alternative' ? 'alternative' : (origin || 'author')
+    }
+    out.push(copy)
+  }
+  return out
+}
+
+/** Marks that a question about one suggestion was answered; it is only kept as data. */
+export function markConsulted(entries: LedgerEntry[], suggestionId: string): LedgerEntry[] {
+  const out: LedgerEntry[] = []
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] as LedgerEntry
+    if (entry.suggestion.id !== suggestionId || entry.consulted === true) {
+      out.push(entry)
+      continue
+    }
+    const copy = copyEntry(entry)
+    copy.consulted = true
+    out.push(copy)
+  }
+  return out
 }
 
 /**

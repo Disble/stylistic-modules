@@ -5,6 +5,8 @@ import type { DiagnosticsContext } from '../domain/diagnostics/diagnostics.types
 import type { Target, Change } from '../domain/target/target.types'
 import type { Meta } from '../../lib/revise/revise.types'
 import type { AnalysisProfileId } from '../domain/hubWire/hubWire.types'
+import type { MarkReading } from '../word/word.types'
+import type { ProposalOrigin, UpdateOutcome } from '@stylistic/core'
 
 /** Where the flow stands. */
 type Phase = 'idle' | 'checking' | 'not-ready' | 'analyzing' | 'marking' | 'done' | 'error'
@@ -20,6 +22,8 @@ export interface FlowState {
   tracked?: boolean
   /** Whether the analysis covers the selection and not the whole document. */
   selection?: boolean
+  /** Stable identity of the shown review; edits keep it, a new analysis or restore replaces it. */
+  reviewId?: string
   /** How the hub's style profile stands after this analysis, when it said. */
   profile?: string
   /** How many chunks of this analysis came back with an error. */
@@ -47,6 +51,10 @@ export interface Ports {
   documentTitle(): string | undefined
   isTrackingOn(): Promise<boolean>
   apply(target: Target, change: Change, meta: Meta, tracked: boolean): Promise<void>
+  /** Reads the mark left under a tag and, when missing, whether the place still has its original text. */
+  readMark(tag: string, target: Target | undefined, tracked: boolean): Promise<MarkReading>
+  /** Rejects the old mark inside its control and marks the new proposal again under the same tag. */
+  updateMark(tag: string, target: Target, change: Change, meta: Meta): Promise<void>
   resolveChange(tag: string, action: 'accept' | 'reject'): Promise<void>
   reveal(tag: string, target: Target): Promise<void>
   wait(ms: number): Promise<void>
@@ -69,6 +77,10 @@ export interface Flow {
   /** Accepts or rejects a marked change; `comment` is the author's feedback, sent to the hub and kept nowhere else. */
   resolve(suggestionId: string, action: 'accept' | 'reject', comment?: string): Promise<void>
   reveal(suggestionId: string): Promise<void>
+  /** Changes a pending proposal, keeping it pending; `text` is the full new proposal. */
+  updateSuggestion?(suggestionId: string, text: string, origin?: ProposalOrigin): Promise<UpdateOutcome>
+  /** Records that a question about one suggestion was answered; kept as data only. */
+  noteConsulted?(suggestionId: string): void
 }
 
 /** What the flow keeps beside its state and adds to what it publishes. */

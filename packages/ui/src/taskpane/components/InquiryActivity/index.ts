@@ -1,0 +1,1 @@
+export { InquiryActivity } from "./InquiryActivity";

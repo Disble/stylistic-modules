@@ -1,5 +1,6 @@
 import type { Suggestion } from '../suggestion/suggestion.types'
 import type { Target } from '../target/target.types'
+import type { ProposalOrigin } from '@stylistic/core'
 
 /** Where one suggestion stands in the review. */
 type ItemStatus = 'pending' | 'marked' | 'failed' | 'accepted' | 'rejected' | 'closed'
@@ -16,4 +17,8 @@ export interface Item {
   stage?: 'context' | 'anchor'
   target?: Target
   tag: string
+  /** Proposal before the first update, until the initial proposal is restored. */
+  initialText?: string
+  /** Where the current proposal came from. */
+  origin?: ProposalOrigin
 }

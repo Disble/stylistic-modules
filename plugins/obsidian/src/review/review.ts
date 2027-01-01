@@ -1,7 +1,8 @@
+import type { ProposalOrigin } from '@stylistic/core'
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import { PARAGRAPH_CHANGED_MESSAGE } from '@stylistic/design'
 import { place, toCard, withCard } from './review.helpers'
-import type { Acceptance, Discarded, KeptCard, Placement, RemovedCard, Review, Selection } from './review.types'
+import type { Acceptance, Card, Discarded, KeptCard, Placement, RemovedCard, Review, Selection } from './review.types'
 
 /** A new review of `text` from the hub's suggestions: it replaces any earlier review of the note. */
 export function startReview(documentId: string, suggestions: ReadonlyArray<HubSuggestion>, text: string): Placement {
@@ -71,4 +72,28 @@ export function restoreCards(review: Review, removed: ReadonlyArray<RemovedCard>
 /** Rejects a card, or dismisses a comment: the text is not touched. */
 export function rejectCard(review: Review, id: string): Review {
   return withCard(review, id, (card) => ({ ...card, status: 'rejected' }))
+}
+
+/** Changes the record's pending proposal, keeping the initial one on first change and its origin. */
+export function updateProposal(review: Review, id: string, to: string, origin: ProposalOrigin): Review {
+  return withCard(review, id, (card) => {
+    const initialText = card.initialText !== undefined ? card.initialText : (card.proposed ?? '')
+    const changed: Card = { ...card, proposed: to }
+    if (to === initialText) {
+      delete changed.initialText
+      delete changed.origin
+      return changed
+    }
+    changed.initialText = initialText
+    changed.origin = origin
+    return changed
+  })
+}
+
+/** Marks a card as consulted once a question about it was answered; only data for metrics. */
+export function markConsulted(review: Review, id: string): Review {
+  return {
+    documentId: review.documentId,
+    cards: review.cards.map((card) => card.id === id && card.status === 'pending' && card.consulted !== true ? { ...card, consulted: true } : card)
+  }
 }

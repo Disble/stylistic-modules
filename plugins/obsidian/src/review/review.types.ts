@@ -1,3 +1,5 @@
+import type { ProposalOrigin } from '@stylistic/core'
+
 /** Where a card stands: waiting for the author, settled by the author, or not placed in the note. */
 type CardStatus = 'pending' | 'accepted' | 'rejected' | 'not-applied'
 
@@ -18,6 +20,12 @@ export interface Card {
   original?: string
   /** Why the card is not applied. */
   failure?: { reason: string; message: string; stage?: 'context' | 'anchor' }
+  /** The proposal before the first change, written then and removed when the initial one is restored. */
+  initialText?: string
+  /** Where the current proposal came from, when it is not the initial one. */
+  origin?: ProposalOrigin
+  /** Whether a question about this suggestion was answered; only data for metrics. */
+  consulted?: true
 }
 
 /** The suggestions of the last analysis of one note. */

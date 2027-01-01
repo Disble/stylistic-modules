@@ -4,7 +4,16 @@ import { reviewRecordOf, statusInPanel, suggestionOf } from './paneCards.helpers
 
 /** The cards of the note's review as the shared ledger entries the pane restores its results from. */
 export function toLedgerEntries(cards: ReadonlyArray<Card>): LedgerEntry[] {
-  return cards.map((card) => ({ analysisId: '', recordedAt: '', isSelection: false, suggestion: suggestionOf(card), review: reviewRecordOf(card) }))
+  return cards.map((card) => ({
+    analysisId: '',
+    recordedAt: '',
+    isSelection: false,
+    suggestion: suggestionOf(card),
+    review: reviewRecordOf(card),
+    ...(card.initialText !== undefined ? { initialText: card.initialText } : {}),
+    ...(card.origin !== undefined ? { origin: card.origin } : {}),
+    ...(card.consulted === true ? { consulted: true } : {})
+  }))
 }
 
 /**
@@ -14,9 +23,31 @@ export function toLedgerEntries(cards: ReadonlyArray<Card>): LedgerEntry[] {
  */
 export function cardsMatchPanel(cards: ReadonlyArray<Card>, panel: ReadonlyArray<ResultsPanelCardState>): boolean {
   if (cards.length !== panel.length) return false
-  const shown = new Map(panel.map((card) => [card.suggestion.id, statusInPanel(card)]))
+  const shown = new Map(panel.map((card) => [card.suggestion.id, card]))
   return cards.every((card) => {
-    const status = shown.get(card.id)
-    return status === 'resolving' ? card.status !== 'not-applied' : status === card.status
+    const panelCard = shown.get(card.id)
+    if (!panelCard) return false
+    const status = statusInPanel(panelCard)
+    if (status === 'resolving') {
+      if (card.status === 'not-applied') return false
+    } else if (status !== card.status) {
+      return false
+    }
+    const suggestion = suggestionOf(card)
+    if (
+      panelCard.suggestion.context !== suggestion.context ||
+      panelCard.suggestion.anchor !== suggestion.anchor ||
+      panelCard.suggestion.justification !== suggestion.justification
+    ) {
+      return false
+    }
+    // While a card updates, the UI outcome settles its new proposal and announcement itself.
+    if (panelCard.isUpdating === true && card.status === 'pending') return true
+    return (
+      panelCard.suggestion.suggestedText === suggestion.suggestedText &&
+      panelCard.initialText === card.initialText &&
+      panelCard.origin === card.origin &&
+      panelCard.consulted === card.consulted
+    )
   })
 }

@@ -316,4 +316,30 @@ describe("taskpane entrypoint", () => {
     expect(getTaskpaneShellState().disableTrackChangesCtaVisible).toBe(false);
     expect(getTaskpaneShellState().status.message).toBe("Control de cambios desactivado.");
   });
+
+  it("stops inquiry polling and leaves no timer when the pane is torn down", async () => {
+    const doc = createTaskpaneDocument();
+    const officeHarness = createOffice();
+    const listeners: Record<string, Array<() => void>> = {};
+    (globalThis as any).window = {
+      addEventListener: vi.fn((name: string, run: () => void) => {
+        const list = listeners[name] ?? [];
+        list.push(run);
+        listeners[name] = list;
+      }),
+    };
+    (globalThis as any).document = doc;
+    (globalThis as any).Office = officeHarness.office;
+    try {
+      const ui = await importTaskpaneRuntime();
+      officeHarness.triggerReady({ host: "Word" });
+      await flushTaskpaneWork();
+      expect(Object.keys(listeners).sort()).toEqual(["beforeunload", "pagehide", "unload"]);
+      for (const run of listeners.pagehide ?? []) run();
+      expect(vi.getTimerCount()).toBe(0);
+      void ui;
+    } finally {
+      delete (globalThis as any).window;
+    }
+  });
 });

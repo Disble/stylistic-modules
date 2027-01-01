@@ -3,13 +3,19 @@ import { fitBody } from '../appDraw/appDraw'
 import { isWaiting } from '../flowState/flowState.helpers'
 import { deriveWaitingView } from '../../domain/waiting/waiting'
 import { getFlow } from '../appActions/appActions'
+import { closeInquiry } from '../inquiryActions/inquiryActions.helpers'
+import { syncFilterRail } from '../results/filters'
 
-/** The dialog traps the keyboard: Esc closes it. */
+/** The dialog traps the keyboard: Esc closes it. In a card's questions Esc goes back to the card. */
 export function watchKeyboard(ctx: AppContext): void {
   document.addEventListener('keydown', function (event) {
     if (event.keyCode === 27 && ctx.s.dialog) {
       ctx.s.dialog = false
       ctx.render()
+    } else if (event.keyCode === 27 && ctx.inquiry.open) {
+      // Trident would put the old text back in the box.
+      event.preventDefault()
+      closeInquiry(ctx)
     }
   })
 }
@@ -24,6 +30,7 @@ export function watchWaiting(ctx: AppContext): void {
   }, 400)
   window.addEventListener('resize', function () {
     fitBody(ctx)
+    syncFilterRail(ctx.root)
     if (s.waitingScreen) s.waitingScreen.fit()
   })
 }

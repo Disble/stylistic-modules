@@ -1,6 +1,8 @@
 /* global Office, __ADDIN_VERSION__ */
 
 import { createHub } from "@stylistic/hub-client";
+import type { Hub } from "@stylistic/hub-client";
+import type { InquiryCard, ProposalOrigin, UpdateOutcome } from "@stylistic/core";
 import { ConsoleResolutionObservabilityAdapter } from "../../adapters/observability/ConsoleResolutionObservabilityAdapter";
 import { HubAnalysisAdapter } from "../../adapters/hub/HubAnalysisAdapter";
 import { HubApplyFailureDiagnosticsAdapter } from "../../adapters/hub/HubApplyFailureDiagnosticsAdapter";
@@ -10,6 +12,7 @@ import { OfficeUserPreferencesAdapter } from "../../adapters/preferences/OfficeU
 import { WordCustomXmlReviewLedgerAdapter } from "../../adapters/word/ledger/WordCustomXmlReviewLedgerAdapter";
 import { WordPendingSuggestionArtifactsAdapter } from "../../adapters/word/ledger/WordPendingSuggestionArtifactsAdapter";
 import { WordAdapter } from "../../adapters/word/WordAdapter";
+import { WordInquirySourceAdapter } from "../../adapters/word/WordInquirySourceAdapter";
 import { PreferenceGatedApplyFailureDiagnostics } from "../../domain/diagnostics/PreferenceGatedApplyFailureDiagnostics";
 import { AnalyzeChunksHandler } from "../../domain/pipeline/handlers/AnalyzeChunksHandler";
 import { ApplySuggestionsHandler } from "../../domain/pipeline/handlers/ApplySuggestionsHandler";
@@ -34,6 +37,8 @@ import type {
 import { ReviewLedgerRecordingResolver } from "../../domain/review/ReviewLedgerRecordingResolver";
 import { ReviewLedgerRepository } from "../../domain/review/ReviewLedgerRepository";
 import { ReviewSessionMediator } from "../../domain/review/ReviewSessionMediator";
+import { SuggestionUpdateWorkflow } from "../../domain/suggestion/SuggestionUpdateWorkflow";
+import { proposalOfEntry } from "../../domain/suggestion/SuggestionProposal";
 import { DEFAULT_PROFILES, POLL_INTERVAL_MS } from "../../infrastructure/config";
 import { createFetchRequest } from "../../infrastructure/hub/HubFetchTransport";
 import { buildHubApiBaseUrl, readHubToken } from "../../infrastructure/hub/HubConnection.helpers";
@@ -51,6 +56,7 @@ import type { TaskpaneComposition } from "./taskpane.types";
 export function createTaskpaneComposition(): TaskpaneComposition {
   const observabilityPort = new ConsoleResolutionObservabilityAdapter();
   const documentPort = new WordAdapter(undefined, observabilityPort);
+  const inquiryReader = new WordInquirySourceAdapter();
   const userPreferencesPort: IUserPreferencesPort = new OfficeUserPreferencesAdapter();
   const hubToken = readHubToken(globalThis.document);
   // A pane the hub did not serve has no token: `handleAnalyze` refuses to start before any request is
@@ -78,15 +84,52 @@ export function createTaskpaneComposition(): TaskpaneComposition {
       }),
       userPreferencesPort
     );
-  const reviewSessionMediator = new ReviewSessionMediator(documentPort, feedbackPort);
   const reviewLedgerRepository = new ReviewLedgerRepository(
     new WordCustomXmlReviewLedgerAdapter(),
     new WordPendingSuggestionArtifactsAdapter()
+  );
+  const feedbackWithConsulted: IFeedbackPort = {
+    sendFeedback: async (payload) => {
+      const entry = await reviewLedgerRepository.entry(payload.suggestionId);
+      await feedbackPort.sendFeedback(
+        entry?.consulted === true ? { ...payload, consulted: true } : payload
+      );
+    },
+  };
+  const reviewSessionMediator = new ReviewSessionMediator(
+    documentPort,
+    feedbackWithConsulted,
+    async (suggestionId) => proposalOfEntry(await reviewLedgerRepository.entry(suggestionId))
   );
   const recordingResolver = new ReviewLedgerRecordingResolver(
     reviewSessionMediator,
     reviewLedgerRepository
   );
+  const updateWorkflow = new SuggestionUpdateWorkflow(documentPort, reviewLedgerRepository);
+  const runningUpdates = new Map<
+    string,
+    { text: string; origin: ProposalOrigin; promise: Promise<UpdateOutcome> }
+  >();
+  const updateSuggestion = (
+    target: Parameters<NonNullable<ResultsPanelDeps["updateSuggestion"]>>[0],
+    text: string,
+    origin: ProposalOrigin
+  ): Promise<UpdateOutcome> => {
+    const running = runningUpdates.get(target.id);
+    if (running) {
+      return running.text === text && running.origin === origin
+        ? running.promise
+        : Promise.resolve({ status: "failed" });
+    }
+    const promise = updateWorkflow
+      .updateSuggestion(target, text, origin)
+      .catch((): UpdateOutcome => ({ status: "failed" }));
+    runningUpdates.set(target.id, { text, origin, promise });
+    void promise.finally(() => {
+      runningUpdates.delete(target.id);
+    });
+    return promise;
+  };
 
   const orchestrator = new PipelineOrchestrator([
     new ReadTextHandler(),
@@ -99,6 +142,33 @@ export function createTaskpaneComposition(): TaskpaneComposition {
   const stateMachine = new PipelineStateMachine();
   const cancelState = { value: false };
 
+  const inquiries = {
+    canInquire: () => hub.canInquire(),
+    inquiryAvailability: () =>
+      hub.inquiryAvailability
+        ? hub.inquiryAvailability()
+        : hub
+            .canInquire()
+            .then((available) => ({ available: available === true, progress: false })),
+    inquiryProgress: (progressId: string) =>
+      hub.inquiryProgress ? hub.inquiryProgress(progressId) : Promise.resolve({ steps: [] }),
+    inquiryStop: (progressId: string) =>
+      hub.inquiryStop ? hub.inquiryStop(progressId) : Promise.resolve(),
+    noteConsulted: (cardId: string) => {
+      void reviewLedgerRepository.recordConsulted(cardId);
+    },
+    inquire: (request: Parameters<Hub["inquire"]>[0]) => hub.inquire(request),
+    readInquiry: (_cardId: string, card: InquiryCard) => inquiryReader.read(card),
+    openExternal: (url: string) => {
+      const ui = typeof Office !== "undefined" && Office.context ? Office.context.ui : undefined;
+      if (ui && typeof ui.openBrowserWindow === "function") {
+        ui.openBrowserWindow(url);
+        return;
+      }
+      window.open(url, "_blank", "noopener");
+    },
+  };
+
   // Deps injected into the card renderer: closures over the ports above.
   const cardRendererDeps: ResultsPanelDeps = {
     navigateToText: (target) => documentPort.navigateToText(target),
@@ -106,6 +176,8 @@ export function createTaskpaneComposition(): TaskpaneComposition {
     rejectSuggestion: (s, comment) => recordingResolver.rejectSuggestion(s, comment),
     discardSuggestions: (ids) => reviewLedgerRepository.discard(ids),
     reinstateSuggestions: (discarded) => reviewLedgerRepository.reinstate(discarded),
+    inquiries,
+    updateSuggestion,
   };
 
   const bootstrapRuntime: TaskpaneBootstrapRuntime = {

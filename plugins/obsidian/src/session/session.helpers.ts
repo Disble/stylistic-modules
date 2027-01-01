@@ -1,12 +1,8 @@
+import type { ProposalOrigin } from '@stylistic/core'
 import { startReview, startSelectionReview } from '../review/review'
-import type { Placement, Review, Selection } from '../review/review.types'
+import type { Card, Placement, Review, Selection } from '../review/review.types'
 import type { HubSuggestion } from '@stylistic/hub-contract'
 import type { NoteHandle } from './session.types'
-
-/** Whether card `id` of the review still waits for the author. */
-export function isPending(review: Review, id: string): boolean {
-  return review.cards.some((card) => card.id === id && card.status === 'pending')
-}
 
 /** Whether card `id` of the review was accepted. */
 export function isAccepted(review: Review, id: string): boolean {
@@ -28,4 +24,12 @@ export function settleMark(note: NoteHandle | undefined, marked: ReturnType<type
 /** The review of the note's text, or of the selection when the analysis covered one, with the cards outside it kept. */
 export function placeSuggestions(documentId: string, suggestions: ReadonlyArray<HubSuggestion>, note: NoteHandle, selection: Selection | undefined, kept: Parameters<typeof startSelectionReview>[3]): Placement {
   return selection ? startSelectionReview(documentId, suggestions, selection, kept) : startReview(documentId, suggestions, note.text())
+}
+
+/** The proposal to report with a resolution when it is not the initial one. */
+export function proposalOf(card: Card | undefined): { text: string; origin: ProposalOrigin } | undefined {
+  if (!card || card.type !== 'track-change' || card.initialText === undefined) return undefined
+  const text = card.proposed ?? ''
+  if (text === card.initialText) return undefined
+  return { text, origin: card.origin ?? 'author' }
 }

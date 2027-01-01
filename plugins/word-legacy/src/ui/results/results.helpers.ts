@@ -1,7 +1,6 @@
 import { DISCARD_ALL_LABEL, GROUP_TITLES, WORD_BUSY_NOTE } from '@stylistic/design'
 import { el } from '../kit/dom/dom'
 import { createButton } from '../kit/button/button'
-import { createChip } from '../kit/chip/chip'
 import { createIcon } from '../kit/icon/icon'
 import { createNotice } from '../kit/notice/notice'
 import { createSpinner } from '../kit/spinner/spinner'
@@ -9,8 +8,7 @@ import type { Item } from '../../domain/item/item.types'
 import { renderCard } from '../card/card'
 import type { CardView } from '../card/card.types'
 import { GROUP_ORDER } from '../../domain/results/results.constants'
-import { buildChips, countBuckets, effectiveFilter, groupOfCard, progressOf, stripCopy, summaryText } from '../../domain/results/results'
-import type { Filter } from '../../domain/results/results.types'
+import { groupOfCard, stripCopy } from '../../domain/results/results'
 import type { ResultsModel, ResultsHandlers } from './results.types'
 
 /** The messages above the list: the strip, the tracked notice and the note about a busy Word. */
@@ -35,7 +33,14 @@ function cardViewOf(model: ResultsModel, item: Item): CardView {
     navigationNote: model.navigationNotes[id],
     resolutionNote: model.resolutionNotes[id],
     feedbackOpen: !!model.feedbackOpen[id],
-    feedbackComment: model.feedbackComments[id] || ''
+    feedbackComment: model.feedbackComments[id] || '',
+    canInquire: model.canInquire,
+    canUpdate: model.canUpdate,
+    editing: !!model.editing[id],
+    editText: model.editing[id] ? (model.editing[id] as { text: string }).text : '',
+    editNote: model.editing[id] ? (model.editing[id] as { note?: string }).note : undefined,
+    updating: !!model.updating[id],
+    announcement: model.announcement && model.announcement.id === id ? model.announcement.text : undefined
   }
 }
 
@@ -64,20 +69,4 @@ function renderStrip(strip: NonNullable<ResultsModel['strip']>, played?: boolean
   text.appendChild(el('div', 'strip-note', copy.note))
   node.appendChild(text)
   return node
-}
-
-/** The chips bar, which the main add-in makes sticky; here it sits outside the scrolling list instead. */
-export function renderChips(model: ResultsModel, onFilter: (filter: Filter) => void): HTMLElement {
-  const items = model.state.items
-  const counts = countBuckets(items, model.resolving)
-  const active = effectiveFilter(model.filter, counts)
-  const summary = summaryText(progressOf(items, model.resolving, model.state.chunkErrors || 0), !!model.state.selection)
-  const bar = el('div', 'chips')
-  const chips = buildChips(counts, summary)
-  for (let i = 0; i < chips.length; i++) {
-    const chip = chips[i] as (typeof chips)[number]
-    const node = createChip({ label: chip.label, count: chip.count, ariaLabel: chip.ariaLabel, active: chip.filter === active, onClick: function () { onFilter(chip.filter) } })
-    bar.appendChild(node)
-  }
-  return bar
 }

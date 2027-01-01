@@ -12,7 +12,8 @@ import {
   setResultsPanelFeedbackComment,
   whenResultsPanelResolutionsIdle,
 } from "../ResultsPanelStore";
-import { computeResultsPanelChipCounts } from "../ResultsPanelFilters";
+import { computeResultsPanelFilterCounts } from "../ResultsPanelFilters";
+import { NO_RESULTS_FILTER } from "@stylistic/core";
 import { getTaskpaneShellState, resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { ResultSuggestionCard } from "../components/ResultSuggestionCard";
 import { makeSuggestion } from "./TaskpaneTestHelper";
@@ -293,7 +294,7 @@ describe("optimistic suggestion resolution", () => {
     expect(card("s-1").state).toBe("accepted");
   });
 
-  it("keeps a confirming card in its severity chip until Word certifies it", async () => {
+  it("leaves a confirming card out of every state filter until Word certifies it", async () => {
     const pending = deferred();
     const deps: ResultsPanelDeps = {
       navigateToText: vi.fn(),
@@ -303,16 +304,26 @@ describe("optimistic suggestion resolution", () => {
       rejectSuggestion: vi.fn(),
     };
     seed(deps, ["s-1", "s-2"]);
-    const before = computeResultsPanelChipCounts(getResultsPanelState().cards);
+    const before = computeResultsPanelFilterCounts(getResultsPanelState().cards, NO_RESULTS_FILTER);
+    expect(before.states.pending).toBe(2);
 
     const done = acceptResultsPanelSuggestion("s-1");
-    expect(computeResultsPanelChipCounts(getResultsPanelState().cards)).toEqual(before);
+    const confirming = computeResultsPanelFilterCounts(
+      getResultsPanelState().cards,
+      NO_RESULTS_FILTER
+    );
+    expect(confirming.states.pending).toBe(before.states.pending - 1);
+    expect(confirming.states.accepted).toBe(before.states.accepted);
+    expect(confirming.states.failed).toBe(before.states.failed);
+    expect(confirming.statesAll).toBe(before.statesAll);
 
     pending.resolve(result());
     await done;
-    const after = computeResultsPanelChipCounts(getResultsPanelState().cards);
-    expect(after.accepted).toBe(before.accepted + 1);
-    expect(after.failed).toBe(before.failed);
+    const after = computeResultsPanelFilterCounts(getResultsPanelState().cards, NO_RESULTS_FILTER);
+    expect(after.states.pending).toBe(before.states.pending - 1);
+    expect(after.states.accepted).toBe(before.states.accepted + 1);
+    expect(after.states.failed).toBe(before.states.failed);
+    expect(after.statesAll).toBe(before.statesAll);
   });
 
   it("does not apply a late result to a results panel that was replaced meanwhile", async () => {

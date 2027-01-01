@@ -7,6 +7,19 @@ import { createTextArea } from '../kit/textarea/textarea'
 import { categoryKey } from '../../domain/waiting/waiting.helpers'
 import { failureHeadline, failureDetail } from '../../domain/failure/failure'
 import { canResolve } from '../../flow/flow'
+import { INQUIRE_LABEL } from '../inquiry/inquiry.constants'
+import { proposalText } from '../../flow/flow.helpers'
+import {
+  BLANK_PROPOSAL_MESSAGE,
+  CANCEL_EDIT_LABEL,
+  EDIT_PROPOSAL_LABEL,
+  INITIAL_PROPOSAL_PREFIX,
+  PROPOSAL_FIELD_LABEL,
+  RESTORE_PROPOSAL_LABEL,
+  RESTORE_PROPOSAL_ARIA_LABEL,
+  SAVE_PROPOSAL_LABEL,
+  TRACKED_EDIT_NOTE
+} from '../../domain/updateMessages/updateMessages.constants'
 import {
   buildSeverityAriaLabel,
   COMMENT_ACTION_COPY,
@@ -96,25 +109,28 @@ function cardArea(onActivate: () => void): HTMLElement {
   return area
 }
 
-/** What a card says: why it failed, or the suggested change with a button that goes to it in the document. */
-export function appendContent(node: HTMLElement, item: Item, handlers: CardHandlers): void {
+/** What a card says: why it failed, the original and proposal (no proposal while editing), or the comment reason. */
+export function appendContent(node: HTMLElement, item: Item, handlers: CardHandlers, editing: boolean): boolean {
   const suggestion = item.suggestion
   if (item.status === 'failed') {
     node.appendChild(el('div', 'failure-label', failureHeadline(suggestion, item.reason)))
     node.appendChild(el('div', 'card-justification', suggestion.justification))
     const detail = failureDetail(item.reason, item.message)
     if (detail) node.appendChild(el('div', 'failure-detail', detail))
-    return
+    return true
   }
   const area = cardArea(function () { handlers.onNavigate(suggestion.id) })
-  if (suggestion.type !== 'comment-only') {
-    const diff = el('div', 'card-diff')
-    diff.appendChild(el('div', 'diff-original', suggestion.anchor))
-    diff.appendChild(el('div', 'diff-suggested', suggestion.suggestedText || ''))
-    area.appendChild(diff)
+  if (suggestion.type === 'comment-only') {
+    area.appendChild(el('div', 'card-justification', suggestion.justification))
+    node.appendChild(area)
+    return true
   }
-  area.appendChild(el('div', 'card-justification', suggestion.justification))
+  const diff = el('div', 'card-diff')
+  diff.appendChild(el('div', 'diff-original', suggestion.anchor))
+  if (!editing) diff.appendChild(el('div', 'diff-suggested', suggestion.suggestedText || ''))
+  area.appendChild(diff)
   node.appendChild(area)
+  return false
 }
 
 /** The notes under a card: why navigating failed, and how the last resolution ended. */
@@ -122,6 +138,86 @@ export function appendNotes(node: HTMLElement, view: CardView): void {
   if (view.navigationNote) node.appendChild(el('div', 'card-note', view.navigationNote))
   const note = view.resolutionNote || (view.item.status === 'closed' ? view.item.message : undefined)
   if (note) node.appendChild(el('div', 'card-note', note))
+  if (view.item.status === 'marked' && view.state.tracked && view.item.suggestion.type === 'track-change') {
+    node.appendChild(el('div', 'card-note', TRACKED_EDIT_NOTE))
+  }
+}
+
+/** The initial proposal line and its restore action, when the proposal is no longer the initial one. */
+export function changedBlock(view: CardView, handlers: CardHandlers): HTMLElement | undefined {
+  const item = view.item
+  if (item.status !== 'marked' || item.initialText === undefined || item.initialText === proposalText(item.suggestion)) return undefined
+  const box = el('div', 'changed')
+  box.appendChild(el('span', 'small', INITIAL_PROPOSAL_PREFIX + item.initialText))
+  const restore = createButton({
+    label: RESTORE_PROPOSAL_LABEL,
+    ariaLabel: RESTORE_PROPOSAL_ARIA_LABEL,
+    variant: 'subtle',
+    icon: createIcon({ name: 'arrowUndo', size: 20 }),
+    onClick: function () { handlers.onRestore(item.suggestion.id) }
+  })
+  restore.className += ' card-restore'
+  if (!view.canUpdate || view.updating) restore.disabled = true
+  box.appendChild(restore)
+  return box
+}
+
+/** The open proposal field with its label, blank message, note and actions. */
+function editBlock(view: CardView, handlers: CardHandlers): HTMLElement {
+  const id = view.item.suggestion.id
+  const field = el('div', 'field')
+  const inputId = 'proposal-input-' + id
+  const label = el('label', undefined, PROPOSAL_FIELD_LABEL)
+  label.setAttribute('for', inputId)
+  field.appendChild(label)
+  const blankNote = el('div', 'small field-blank')
+  const startBlank = view.editText.replace(/^\s+|\s+$/g, '').length === 0
+  blankNote.hidden = !startBlank
+  if (startBlank) blankNote.textContent = BLANK_PROPOSAL_MESSAGE
+  const textarea = createTextArea({
+    id: inputId,
+    ariaLabel: PROPOSAL_FIELD_LABEL,
+    placeholder: '',
+    rows: 2,
+    value: view.editText,
+    compact: true,
+    onInput: function (value) {
+      handlers.onEditInput(id, value)
+      const blank = value.replace(/^\s+|\s+$/g, '').length === 0
+      save.disabled = blank || view.updating
+      blankNote.hidden = !blank
+      blankNote.textContent = blank ? BLANK_PROPOSAL_MESSAGE : ''
+    }
+  })
+  field.appendChild(textarea)
+  field.appendChild(blankNote)
+  if (view.editNote) {
+    const note = el('div', 'small field-note', view.editNote)
+    note.setAttribute('role', 'alert')
+    field.appendChild(note)
+  }
+  const actions = el('div', 'edit-actions')
+  const save = createButton({
+    label: SAVE_PROPOSAL_LABEL,
+    variant: 'primary',
+    disabled: view.editText.replace(/^\s+|\s+$/g, '').length === 0 || view.updating,
+    onClick: function () { handlers.onSave(id) }
+  })
+  actions.appendChild(save)
+  actions.appendChild(
+    createButton({
+      label: CANCEL_EDIT_LABEL,
+      disabled: view.updating,
+      onClick: function () { handlers.onCancelEdit(id) }
+    })
+  )
+  field.appendChild(actions)
+  return field
+}
+
+/** The proposal field when it is open, otherwise nothing. */
+export function editBlockOf(view: CardView, handlers: CardHandlers): HTMLElement | undefined {
+  return view.editing ? editBlock(view, handlers) : undefined
 }
 
 /** The footer of a card whose suggestion did not reach the document: it can only be discarded. */
@@ -181,7 +277,10 @@ function resolveFooter(view: CardView, handlers: CardHandlers): HTMLElement {
   toggle.setAttribute('aria-expanded', view.feedbackOpen ? 'true' : 'false')
   actions.appendChild(toggle)
   footer.appendChild(actions)
-  if (view.feedbackOpen) footer.appendChild(feedbackBox(id, view.feedbackComment, handlers))
+  if (view.feedbackOpen) {
+    footer.appendChild(feedbackBox(id, view.feedbackComment, handlers))
+    footer.appendChild(el('p', 'small card-feedback-note', 'No cambia la propuesta ni abre una consulta.'))
+  }
   return footer
 }
 
@@ -195,11 +294,43 @@ function confirmingNote(): HTMLElement {
 
 /** The footer a card has in its state, if any. */
 export function footerOf(view: CardView, handlers: CardHandlers): HTMLElement | undefined {
+  if (view.editing) return undefined
   if (view.resolving) return confirmingNote()
+  if (view.updating) return confirmingNote()
   if (view.item.status === 'failed') return discardFooter(view.item.suggestion.id, handlers)
   if (canResolve(view.state, view.item)) return resolveFooter(view, handlers)
   return undefined
 }
+
+/** The entry to the editorial questions, on a card that is still pending; also when Word tracks its change itself. */
+export function inquireRow(view: Pick<CardView, 'canInquire' | 'resolving' | 'item'>, handlers: Pick<CardHandlers, 'onInquire'>): HTMLElement | undefined {
+  if (!view.canInquire || view.resolving || view.item.status !== 'marked') return undefined
+  const row = el('div', 'card-inquire')
+  row.appendChild(createButton({ label: INQUIRE_LABEL, variant: 'subtle', icon: createIcon({ name: 'chat', size: 20 }), onClick: function () { handlers.onInquire(view.item.suggestion.id) } }))
+  return row
+}
+
+/** Editar and, when available, Consultar under a pending card. */
+export function moreRow(view: CardView, handlers: CardHandlers): HTMLElement | undefined {
+  if (view.item.status !== 'marked' || view.resolving || view.editing) return undefined
+  const canEdit = view.canUpdate && view.item.suggestion.type !== 'comment-only' && !view.state.tracked
+  const consult = inquireRow(view, handlers)
+  if (!canEdit && !consult) return undefined
+  const row = el('div', 'more')
+  if (canEdit) {
+    const edit = createButton({
+      label: EDIT_PROPOSAL_LABEL,
+      variant: 'subtle',
+      icon: createIcon({ name: 'edit', size: 20 }),
+      onClick: function () { handlers.onEdit(view.item.suggestion.id) }
+    })
+    edit.className += ' card-edit'
+    row.appendChild(edit)
+  }
+  if (consult) row.appendChild(consult)
+  return row
+}
+
 /** The accent of the category pill, from the prefix of its name; anything else is neutral. */
 function categoryAccent(category: string): string {
   const key = categoryKey(category)
@@ -208,4 +339,13 @@ function categoryAccent(category: string): string {
   if (startsWith(key, 'puntuac') || startsWith(key, 'punctuation')) return 'punctuation'
   if (startsWith(key, 'estilo') || startsWith(key, 'style')) return 'style'
   return 'neutral'
+}
+
+/** The hidden polite status region of one card. */
+export function appendLive(node: HTMLElement, view: CardView): void {
+  const live = el('div', 'sr-only card-live', view.announcement || '')
+  live.setAttribute('role', 'status')
+  live.setAttribute('aria-live', 'polite')
+  live.setAttribute('aria-atomic', 'true')
+  node.appendChild(live)
 }

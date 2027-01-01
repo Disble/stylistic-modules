@@ -1,3 +1,4 @@
+import type { InquiryEntryActions } from "../InquiryEntry";
 import type { ResultsPanelCardState } from "../../ResultsPanelStore";
 import type { useResultSuggestionCardStyles } from "./ResultSuggestionCard.styles";
 
@@ -18,9 +19,22 @@ export type CardStateClassSlots = Readonly<
   Record<CardVisualState, ResultSuggestionCardStyleSlot | null>
 >;
 
+/** Actions that change a pending proposal from the card. */
+export type ResultSuggestionCardUpdateActions = Readonly<{
+  onCancel: (cardId: string) => void;
+  onEdit: (cardId: string) => void;
+  onRestore: (cardId: string) => void;
+  onSave: (cardId: string) => void;
+  onTextChange: (cardId: string, text: string) => void;
+}>;
+
 /** Props required to render one suggestion card in the results panel. */
 export type ResultSuggestionCardProps = Readonly<{
   card: ResultsPanelCardState;
+  /** The inquiry entry; left out while the hub takes no questions. */
+  inquiry?: InquiryEntryActions;
+  /** Proposal update actions; left out when the host cannot change pending proposals. */
+  update?: ResultSuggestionCardUpdateActions;
   onAccept: (cardId: string) => Promise<void>;
   onDiscard: (cardId: string) => void;
   onFeedbackCommentChange: (cardId: string, feedbackComment: string) => void;
@@ -33,6 +47,7 @@ export type ResultSuggestionCardProps = Readonly<{
 export type ResultSuggestionCardClasses = Readonly<
   Record<
     | "root"
+    | "body"
     | "card"
     | "stateStripe"
     | "badgeRow"
@@ -51,7 +66,20 @@ export type ResultSuggestionCardClasses = Readonly<
     | "note"
     | "footer"
     | "actions"
-    | "feedbackTextarea",
+    | "feedbackTextarea"
+    | "changed"
+    | "changedButton"
+    | "small"
+    | "field"
+    | "fieldLabel"
+    | "fieldInput"
+    | "editActions"
+    | "saveButton"
+    | "cancelButton"
+    | "more"
+    | "moreButton"
+    | "updateError"
+    | "sr",
     string
   >
 >;

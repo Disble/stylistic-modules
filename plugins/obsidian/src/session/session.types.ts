@@ -1,4 +1,4 @@
-import type { AnalysisProfileId } from '@stylistic/core'
+import type { AnalysisProfileId, InquiryDocument, ProposalOrigin, UpdateOutcome } from '@stylistic/core'
 import type { AnalysisInput, AnalysisResult } from '../analysis/analysis.types'
 import type { Card } from '../review/review.types'
 import type { Mark, Review, Selection } from '../review/review.types'
@@ -74,6 +74,10 @@ export interface Session {
   retry(): Promise<void>
   /** Shows the saved review of the note in the editor, locating its pending cards again. */
   restore(): Promise<void>
+  /** Changes a pending proposal in the stored review, without touching the note. */
+  update(id: string, from: string, to: string, origin: ProposalOrigin): Promise<UpdateOutcome>
+  /** Marks a card as consulted when a question about it was answered, and saves the review. */
+  markConsulted(id: string): Promise<void>
   /** Accepts a card; the optional comment goes to the hub with the accept. */
   accept(id: string, comment?: string): Promise<void>
   /** Rejects a card; the optional comment goes to the hub with the reject. */
@@ -91,6 +95,8 @@ export interface Session {
   /** The author's selection in the editor changed: tells the listeners so the pane shows it. */
   selectionChanged(): void
   reveal(id: string): void
+  /** The note's text and the card's tracked range when the first question is sent. */
+  inquiryDocument(id: string): InquiryDocument | undefined
 }
 
 /** An analysis the hub holds whose reading failed, and what it was started for. */

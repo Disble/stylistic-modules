@@ -25,3 +25,11 @@ describe('createFeedback', () => {
     expect(logged).toEqual(['[Stylistic] Feedback not sent: caído'])
   })
 })
+
+describe('createFeedback proposal', () => {
+  it('sends the proposal as the fourth argument when present', () => {
+    const sent: unknown[][] = []
+    createFeedback(() => hubWith(sent), () => undefined)('a', 'accept', 'Bien.', { text: 'turquesa', origin: 'alternative' }, true)
+    expect(sent).toEqual([['a', 'accept', 'Bien.', { text: 'turquesa', origin: 'alternative' }, true]])
+  })
+})

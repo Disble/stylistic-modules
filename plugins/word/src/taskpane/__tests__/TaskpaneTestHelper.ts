@@ -30,6 +30,7 @@ const hoistedTaskpaneMocks = vi.hoisted(() => ({
   feedbackSendFeedback: vi.fn<(payload: any) => Promise<void>>(),
   reportApplyFailure: vi.fn<(report: any) => Promise<void>>(),
   getDocumentUuid: vi.fn<() => Promise<string>>(),
+  updatePendingSuggestion: vi.fn<(target: Suggestion, text: string) => Promise<void>>(),
   cancelAnalysis: vi.fn<(analysisId: string) => Promise<void>>(),
   getAnalysis: vi.fn<(analysisId: string) => Promise<any>>(),
   ledgerLoad: vi.fn<() => Promise<any>>(),
@@ -115,6 +116,10 @@ vi.mock("../../adapters/word/WordAdapter", () => ({
 
     getDocumentUuid() {
       return hoistedTaskpaneMocks.getDocumentUuid();
+    }
+
+    updatePendingSuggestion(target: Suggestion, text: string) {
+      return hoistedTaskpaneMocks.updatePendingSuggestion(target, text);
     }
 
     getCleanupPreview() {
@@ -266,6 +271,7 @@ export function resetTaskpaneHarness() {
   taskpaneMocks.feedbackSendFeedback.mockResolvedValue(undefined);
   taskpaneMocks.reportApplyFailure.mockResolvedValue(undefined);
   taskpaneMocks.getDocumentUuid.mockResolvedValue("8f14e45f-ceea-467a-a866-051b5c2b1b1a");
+  taskpaneMocks.updatePendingSuggestion.mockResolvedValue(undefined);
   taskpaneMocks.cancelAnalysis.mockResolvedValue(undefined);
   taskpaneMocks.getAnalysis.mockRejectedValue(new Error("poll timeout"));
   taskpaneMocks.cancelAnalysis.mockClear();

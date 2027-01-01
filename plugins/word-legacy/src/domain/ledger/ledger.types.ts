@@ -1,3 +1,4 @@
+import type { ProposalOrigin } from '@stylistic/core'
 import type { Suggestion } from '../suggestion/suggestion.types'
 
 /** What the author did with a suggestion. */
@@ -39,6 +40,12 @@ export interface LedgerEntry {
   /** Whether Word tracked this change itself (Track Changes was on): there is no control to find it by. */
   tracked?: boolean
   target?: LedgerTarget
+  /** The proposal before the first change, written then and removed when the initial one is restored. */
+  initialText?: string
+  /** Where the current proposal came from, when it is not the initial one. */
+  origin?: ProposalOrigin
+  /** Whether a question about this suggestion was answered while the proposal could be sent. */
+  consulted?: boolean
 }
 
 /** The ledger as stored: its version and entries. */

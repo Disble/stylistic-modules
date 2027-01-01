@@ -100,7 +100,16 @@ const runtime = vi.hoisted(() => {
     return slot.value;
   };
 
-  return { state, useState, useReducer, useEffect, useCallback, useMemo };
+  /** Mock of `React.useRef` that keeps one stable `{ current }` box per hook slot. */
+  const useRef = (initial: unknown) => {
+    const { slot, isNew } = nextSlot();
+    if (isNew) {
+      slot.value = { current: initial };
+    }
+    return slot.value;
+  };
+
+  return { state, useState, useReducer, useEffect, useCallback, useMemo, useRef };
 });
 
 vi.mock("react", async (importOriginal) => {
@@ -111,6 +120,7 @@ vi.mock("react", async (importOriginal) => {
     useEffect: runtime.useEffect,
     useCallback: runtime.useCallback,
     useMemo: runtime.useMemo,
+    useRef: runtime.useRef,
   };
   return { ...actual, ...hooks, default: { ...actual, ...hooks } };
 });

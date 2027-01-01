@@ -11,6 +11,7 @@
  * @module ReviewLedger
  */
 
+import type { ProposalOrigin } from "@stylistic/core";
 import { REVIEW_LEDGER_SCHEMA_VERSION } from "./ReviewLedger.constants";
 import {
   isOpenReview,
@@ -41,7 +42,13 @@ export class ReviewLedger {
 
   /** Rebuilds a ledger from its stored form. The caller checks the schema version. */
   static fromSnapshot(snapshot: ReviewLedgerSnapshot): ReviewLedger {
-    return new ReviewLedger(snapshot.entries.map((entry) => ({ ...entry })));
+    return new ReviewLedger(
+      snapshot.entries.map((entry) => {
+        const copy: LedgerEntry = { ...entry };
+        delete (copy as LedgerEntry & { update?: unknown }).update;
+        return copy;
+      })
+    );
   }
 
   /** Entries oldest first. */
@@ -89,6 +96,36 @@ export class ReviewLedger {
   /** Records the outcome of an Accept/Reject attempt. */
   recordResolution(resolution: RecordedResolution): ReviewLedger {
     return this.withReview(resolution.suggestionId, toResolutionReviewRecord(resolution));
+  }
+
+  /** Changes the proposal keeping the entry identity and review state. */
+  setProposal(
+    suggestionId: string,
+    from: string,
+    to: string,
+    origin: ProposalOrigin
+  ): ReviewLedger {
+    return this.withEntry(suggestionId, (entry) => {
+      const initialText = entry.initialText ?? from;
+      const changed: LedgerEntry = {
+        ...entry,
+        suggestion: { ...entry.suggestion, suggestedText: to },
+        initialText,
+        origin,
+      };
+      if (to === initialText) {
+        delete changed.initialText;
+        delete changed.origin;
+      }
+      return changed;
+    });
+  }
+
+  /** Records that a question about one suggestion was answered; only data for metrics. */
+  markConsulted(suggestionId: string): ReviewLedger {
+    return this.withEntry(suggestionId, (entry) =>
+      entry.consulted === true ? entry : { ...entry, consulted: true }
+    );
   }
 
   /**
@@ -154,12 +191,24 @@ export class ReviewLedger {
   }
 
   private withReview(suggestionId: string, review: LedgerReviewRecord): ReviewLedger {
+    return this.withEntry(suggestionId, (entry) => ({ ...entry, review }));
+  }
+
+  private withEntry(
+    suggestionId: string,
+    change: (entry: LedgerEntry) => LedgerEntry
+  ): ReviewLedger {
     const index = this.items.findIndex((entry) => entry.suggestion.id === suggestionId);
     if (index < 0) {
       return this;
     }
+    const current = this.items[index] as LedgerEntry;
+    const changed = change(current);
+    if (changed === current) {
+      return this;
+    }
     const entries = [...this.items];
-    entries[index] = { ...entries[index], review };
+    entries[index] = changed;
     return new ReviewLedger(entries);
   }
 }

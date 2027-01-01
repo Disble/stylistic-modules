@@ -1,3 +1,4 @@
+import type { ProposalOrigin } from "@stylistic/core";
 import type {
   LocateFailureStage,
   SuggestionApplicationFailure,
@@ -51,6 +52,12 @@ export interface LedgerEntry {
   isSelection: boolean;
   suggestion: Suggestion;
   review: LedgerReviewRecord;
+  /** The proposal before the first change, written then and removed when the initial one is restored. */
+  initialText?: string;
+  /** Where the current proposal came from, when it is not the initial one. */
+  origin?: ProposalOrigin;
+  /** Whether a question about this suggestion was answered; only data for metrics. */
+  consulted?: true;
 }
 
 /** Plain, serializable form of the ledger, as stored in the document. */

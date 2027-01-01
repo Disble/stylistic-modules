@@ -1,5 +1,6 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { NO_RESULTS_FILTER } from "@stylistic/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ResultsPanelCardState } from "../../../ResultsPanelStore";
@@ -56,12 +57,19 @@ function card(id: string, cardGroup: ResultsPanelCardState["cardGroup"]): Result
 function show(cards: ResultsPanelCardState[], extra: Record<string, unknown> = {}): string {
   hookState.view = {
     acceptSuggestion: vi.fn(),
-    activeFilter: "all",
     cards,
     classes: {},
-    counts: { all: cards.length, high: 0, medium: 0, low: 0, accepted: 0, rejected: 0, failed: 0 },
+    clearFilters: vi.fn(),
+    counts: {
+      categoriesAll: cards.length,
+      statesAll: cards.length,
+      categories: {},
+      states: { accepted: 0, rejected: 0, failed: 0 },
+    },
     discardFailures: vi.fn(),
     discardSuggestion: vi.fn(),
+    filterPanelOpen: false,
+    filterSelection: NO_RESULTS_FILTER,
     isWordSlow: false,
     navigateToSuggestion: vi.fn(),
     rejectSuggestion: vi.fn(),
@@ -71,6 +79,7 @@ function show(cards: ResultsPanelCardState[], extra: Record<string, unknown> = {
     summaryText: "",
     toast: undefined,
     toggleFeedback: vi.fn(),
+    toggleFilterPanel: vi.fn(),
     visible: true,
     visibleCards: cards,
     ...extra,
@@ -106,6 +115,14 @@ describe("ResultsPanel sections", () => {
 
     expect(markup.match(/data-action="discard"/g)).toHaveLength(1);
     expect(markup).toContain('data-suggestion-id="f"');
+  });
+
+  it("offers Consultar on the cards that wait, and on none without the inquiry entry", () => {
+    const cards = [card("a", "active"), card("p", "processed"), card("f", "failed")];
+    const inquiry = { onOpen: vi.fn(), onReturned: vi.fn() };
+
+    expect(show(cards, { inquiry }).match(/data-action="inquire"/g)).toHaveLength(1);
+    expect(show(cards)).not.toContain('data-action="inquire"');
   });
 
   it("shows the toast with its action over the list", () => {

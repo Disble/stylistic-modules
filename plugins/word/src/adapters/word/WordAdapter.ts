@@ -24,7 +24,11 @@ import type {
   SuggestionActionResult,
   DocumentReviewState,
 } from "@stylistic/ui";
-import type { IDocumentPort, IResolutionObservabilityPort } from "../../domain/ports";
+import type {
+  IDocumentPort,
+  IResolutionObservabilityPort,
+  ISuggestionUpdatePort,
+} from "../../domain/ports";
 import type { TextSource } from "../../domain/TextSource.types";
 import { NoopResolutionObservabilityAdapter } from "../observability/NoopResolutionObservabilityAdapter";
 import { PendingCommentExecutor } from "./apply-comments/PendingCommentExecutor";
@@ -38,10 +42,13 @@ import type { TextLocator } from "./WordTextLocatorContext";
 import { getDefaultTextLocator } from "./WordTextLocatorContext";
 import { WordTextSourceAdapter } from "./WordTextSourceAdapter";
 import { WordTrackChangesAdapter } from "./WordTrackChangesAdapter";
+import { UpdateSuggestionCommand } from "./UpdateSuggestionCommand";
 
 /** Facade that exposes document-review operations through Office.js. */
-export class WordAdapter implements IDocumentPort {
+export class WordAdapter implements IDocumentPort, ISuggestionUpdatePort {
   private readonly documentIdentityAdapter = new WordDocumentIdentityAdapter();
+
+  private readonly updateSuggestionCommand = new UpdateSuggestionCommand();
 
   private readonly textSourceAdapter = new WordTextSourceAdapter(this.documentIdentityAdapter);
 
@@ -128,6 +135,11 @@ export class WordAdapter implements IDocumentPort {
   /** Navigates to the real suggestion artifact when available. */
   async navigateToText(target: Suggestion): Promise<SuggestionNavigationResult> {
     return this.suggestionNavigationAdapter.navigateToText(target);
+  }
+
+  /** Replaces the mark content with the new proposal in one host write. */
+  updatePendingSuggestion(target: Suggestion, text: string): Promise<void> {
+    return this.updateSuggestionCommand.update(target, text);
   }
 
   /** Subscribes to host selection changes for live previews in the UI. */

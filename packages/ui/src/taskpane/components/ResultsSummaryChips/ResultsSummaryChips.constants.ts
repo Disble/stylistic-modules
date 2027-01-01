@@ -1,48 +1,31 @@
-import { CHIP_ARIA_PREFIXES, CHIP_LABELS } from "@stylistic/design";
-import type { ResultsSummaryChipSpec } from "./ResultsSummaryChips.types";
+import { FILTER_STATE_LABELS } from "@stylistic/design";
+import { RESULTS_FILTER_STATES } from "@stylistic/core";
+import type { ResultsFilterState } from "@stylistic/core";
+import type { FilterRailState } from "./ResultsSummaryChips.types";
 
-/** Chips in display order. "all" is always shown; the others only when their bucket is not empty. */
-export const RESULTS_SUMMARY_CHIP_SPECS: readonly ResultsSummaryChipSpec[] = [
-  {
-    filter: "all",
-    label: CHIP_LABELS.all,
-    tone: "neutral",
-    ariaPrefix: CHIP_ARIA_PREFIXES.all,
-  },
-  {
-    filter: "high",
-    label: CHIP_LABELS.high,
-    tone: "danger",
-    ariaPrefix: CHIP_ARIA_PREFIXES.high,
-  },
-  {
-    filter: "medium",
-    label: CHIP_LABELS.medium,
-    tone: "warning",
-    ariaPrefix: CHIP_ARIA_PREFIXES.medium,
-  },
-  {
-    filter: "low",
-    label: CHIP_LABELS.low,
-    tone: "brand",
-    ariaPrefix: CHIP_ARIA_PREFIXES.low,
-  },
-  {
-    filter: "accepted",
-    label: CHIP_LABELS.accepted,
-    tone: "success",
-    ariaPrefix: CHIP_ARIA_PREFIXES.accepted,
-  },
-  {
-    filter: "rejected",
-    label: CHIP_LABELS.rejected,
-    tone: "neutral",
-    ariaPrefix: CHIP_ARIA_PREFIXES.rejected,
-  },
-  {
-    filter: "failed",
-    label: CHIP_LABELS.failed,
-    tone: "warning",
-    ariaPrefix: CHIP_ARIA_PREFIXES.failed,
-  },
-];
+/** Id of the open filter panel that the Filtros button controls. */
+export const FILTER_PANEL_ID = "results-filter-panel";
+
+/** Id of the Categoría group label inside the open panel. */
+export const FILTER_CATEGORY_GROUP_ID = "results-filter-categories-label";
+
+/** Id of the Estado group label inside the open panel. */
+export const FILTER_STATE_GROUP_ID = "results-filter-states-label";
+
+/** Marker for focusing the Filtros button after removing the last active filter. */
+export const FILTER_FOCUS_TRIGGER = -1;
+
+/** Option value of the «Todas» chip that clears one group. */
+export const FILTER_ALL_VALUE = "all";
+
+/** Rail state when the selected chips fit or the row is not rendered. */
+export const FILTER_RAIL_NO_SCROLL: FilterRailState = {
+  hasScroll: false,
+  canLeft: false,
+  canRight: false,
+};
+
+/** The state filter chips in their display order, with their labels. */
+export const FILTER_STATE_OPTIONS: ReadonlyArray<
+  Readonly<{ state: ResultsFilterState; label: string }>
+> = RESULTS_FILTER_STATES.map((state) => ({ state, label: FILTER_STATE_LABELS[state] }));

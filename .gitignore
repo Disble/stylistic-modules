@@ -3,3 +3,4 @@ dist/
 coverage/
 *.log
 .codegraph/
+/tools/e2e/.env

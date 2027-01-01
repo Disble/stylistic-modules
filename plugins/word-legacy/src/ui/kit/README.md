@@ -9,7 +9,8 @@ and the build resolves them to plain values (Internet Explorer 11 has no CSS var
 | Widget | Options | Returns | Use |
 | --- | --- | --- | --- |
 | `createButton` | `label?`, `ariaLabel?`, `icon?`, `variant?: 'primary' \| 'subtle'`, `size?: 'small' \| 'large'`, `block?`, `iconOnly?`, `disabled?`, `onClick` | `HTMLButtonElement` | `createButton({ label: 'Guardar', variant: 'primary', onClick: save })` |
-| `createChip` | `label`, `count`, `ariaLabel`, `active`, `onClick` | `HTMLButtonElement` | `createChip({ label: 'Todas', count: 4, ariaLabel: '4 sugerencias', active: true, onClick: pick })` |
+| `createChip` | `label`, `count?`, `ariaLabel?`, `active`, `removable?`, `onClick` | `HTMLButtonElement` | `createChip({ label: 'Todas', count: 4, active: true, onClick: pick })` |
+| `createDefaultChip` | `label`, `ariaLabel` | `HTMLSpanElement` | `createDefaultChip({ label: 'Todas', ariaLabel: 'Filtro por defecto: Todas' })` |
 | `createNotice` | `kind: 'bar' \| 'toast'`, `text`, `tone?: 'success' \| 'error'`, `role?`, `action?: { label, run }` | `HTMLDivElement` | `createNotice({ kind: 'toast', text: 'Listo', action: { label: 'Deshacer', run: undo } })` |
 | `createSwitch` | `label`, `checked`, `onChange(on)` | `HTMLDivElement` | `createSwitch({ label: 'Comentarios', checked: true, onChange: set })` |
 | `createSelect` | `id?`, `ariaLabel`, `choices: { value, label }[]`, `value`, `onChange(value)` | `HTMLSelectElement` | `createSelect({ ariaLabel: 'Perfil', choices: profiles, value: 'general', onChange: set })` |

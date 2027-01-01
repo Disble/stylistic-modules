@@ -328,3 +328,73 @@ describe("ReviewLedger.discard and reinstate", () => {
     expect(again.reinstate(discarded)).toBe(again);
   });
 });
+
+describe("ReviewLedger.setProposal", () => {
+  const base = () =>
+    record(ReviewLedger.empty(), "analysis-1", [
+      suggestion("s1", { suggestedText: "celeste" }),
+      suggestion("s2", { suggestedText: "otra" }),
+    ]);
+
+  it("edits the proposal, edits it again and restores the initial one", () => {
+    const edited = base().setProposal("s1", "celeste", "turquesa", "alternative");
+
+    expect(edited.entries.map((entry) => entry.suggestion.id)).toEqual(["s1", "s2"]);
+    expect(edited.entries[0]).toMatchObject({
+      initialText: "celeste",
+      origin: "alternative",
+      suggestion: { id: "s1", suggestedText: "turquesa" },
+      review: { kind: "pending" },
+    });
+    expect(edited.entries[0]).not.toHaveProperty("update");
+
+    const editedAgain = edited.setProposal("s1", "turquesa", "esmeralda", "author");
+    expect(editedAgain.entries[0]).toMatchObject({
+      initialText: "celeste",
+      origin: "author",
+      suggestion: { suggestedText: "esmeralda" },
+    });
+
+    const restored = editedAgain.setProposal("s1", "esmeralda", "celeste", "author");
+    expect(restored.entries[0]?.suggestion.suggestedText).toBe("celeste");
+    expect(restored.entries[0]).not.toHaveProperty("initialText");
+    expect(restored.entries[0]).not.toHaveProperty("origin");
+
+    const unchanged = base();
+    expect(unchanged.setProposal("zz", "a", "b", "author")).toBe(unchanged);
+  });
+
+  it("loads a stored review with an old update field and ignores it", () => {
+    const legacyEntry = {
+      ...base().entries[0]!,
+      update: { from: "celeste", to: "turquesa" },
+    };
+    const stored = ReviewLedger.fromSnapshot({
+      schemaVersion: REVIEW_LEDGER_SCHEMA_VERSION,
+      entries: [legacyEntry],
+    });
+
+    expect(stored.entries[0]).toMatchObject({
+      suggestion: { suggestedText: "celeste" },
+      review: { kind: "pending" },
+    });
+    expect(stored.entries[0]).not.toHaveProperty("update");
+  });
+});
+
+describe("ReviewLedger consulted data", () => {
+  it("marks a suggestion as consulted once, keeps it across a save and load and ignores unknown suggestions", () => {
+    const base = () =>
+      record(ReviewLedger.empty(), "analysis-1", [
+        suggestion("s1", { suggestedText: "celeste" }),
+        suggestion("s2", { suggestedText: "otra" }),
+      ]);
+    const ledger = base();
+    const marked = ledger.markConsulted("s1");
+    expect(marked.entries[0]?.consulted).toBe(true);
+    expect(marked.entries[1]).not.toHaveProperty("consulted");
+    expect(marked.markConsulted("s1")).toBe(marked);
+    expect(ledger.markConsulted("zz")).toBe(ledger);
+    expect(ReviewLedger.fromSnapshot(marked.toSnapshot()).entries).toEqual(marked.entries);
+  });
+});

@@ -1,7 +1,8 @@
 import type { AppContext } from '../app/app.types'
 import { renderResults } from '../results/results'
 import type { ResultsHandlers } from '../results/results.types'
-import type { Filter } from '../../domain/results/results.types'
+import type { ResultsFilterSelection } from '@stylistic/core'
+import { NO_RESULTS_FILTER } from '@stylistic/core'
 import { confirmCancel, getFlow, resolve, discard, discardFailed, analyze, retryQuery } from '../appActions/appActions'
 import { NAVIGATION_NOTE } from '@stylistic/design'
 import { TRACKED_NOTICE } from '../app/app.constants'
@@ -13,6 +14,8 @@ import { idleHero, errorHero, analyzeButton, selectionPreview } from '../hero/he
 import { createWaitingScreen, instructionsExcerpt, motionOf } from '../waiting/waiting'
 import type { WaitingProps } from '../waiting/waiting.types'
 import { deriveWaitingView } from '../../domain/waiting/waiting'
+import { openInquiry } from '../inquiryActions/inquiryActions'
+import { editCard, inputProposal, saveProposal, cancelEdit, restoreProposal, useAlternative } from '../appActions/appUpdate.helpers'
 
 /** What the waiting screen is given: the view at this moment and the choices it reports back. */
 export function waitingProps(ctx: AppContext): WaitingProps {
@@ -37,7 +40,17 @@ export function waitingProps(ctx: AppContext): WaitingProps {
 function resultsHandlers(ctx: AppContext): ResultsHandlers {
   const s = ctx.s
   return {
-    onFilter: function (next: Filter): void { s.filter = next; ctx.render() },
+    onToggleFilters: function (): void { s.filterOpen = !s.filterOpen; ctx.render() },
+    onFilterChange: function (next: ResultsFilterSelection, focusKey?: string): void {
+      s.filter = next
+      if (focusKey) s.filterFocus = focusKey
+      ctx.render()
+    },
+    onClearFilters: function (): void {
+      s.filter = NO_RESULTS_FILTER
+      s.filterFocus = 'trigger'
+      ctx.render()
+    },
     onNavigate: function (id: string): void {
       delete s.navigationNotes[id]
       getFlow(ctx).reveal(id).then(undefined, function () {
@@ -53,7 +66,15 @@ function resultsHandlers(ctx: AppContext): ResultsHandlers {
     },
     onFeedbackInput: function (id: string, text: string): void { s.feedbackComments[id] = text },
     onDiscard: function (id: string): void { discard(ctx, [id]) },
-    onDiscardAll: function (): void { discardFailed(ctx) }
+    onDiscardAll: function (): void { discardFailed(ctx) },
+    onInquire: function (id: string): void {
+      openInquiry(ctx, id, function (text: string) { useAlternative(ctx, id, text) })
+    },
+    onEdit: function (id: string): void { editCard(ctx, id) },
+    onEditInput: function (id: string, text: string): void { inputProposal(ctx, id, text) },
+    onSave: function (id: string): void { saveProposal(ctx, id) },
+    onCancelEdit: function (id: string): void { cancelEdit(ctx, id) },
+    onRestore: function (id: string): void { restoreProposal(ctx, id) }
   }
 }
 
@@ -128,6 +149,7 @@ function resultsView(ctx: AppContext, node: HTMLElement): void {
       {
         state: s.current,
         filter: s.filter,
+        filterOpen: s.filterOpen,
         resolving: s.resolving,
         navigationNotes: s.navigationNotes,
         resolutionNotes: s.resolutionNotes,
@@ -136,7 +158,12 @@ function resultsView(ctx: AppContext, node: HTMLElement): void {
         strip: s.strip,
         stripPlayed: stripPlayed,
         wordSlow: s.wordSlow,
-        trackedNotice: TRACKED_NOTICE
+        trackedNotice: TRACKED_NOTICE,
+        canInquire: ctx.inquiry.available,
+        canUpdate: s.canUpdate,
+        editing: s.editing,
+        updating: s.updating,
+        announcement: s.announcement
       },
       resultsHandlers(ctx)
     )
