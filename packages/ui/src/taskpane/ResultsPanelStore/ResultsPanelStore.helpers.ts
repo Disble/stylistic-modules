@@ -4,7 +4,7 @@ import {
   RESOLVED_OUTSIDE_NOTE,
   UNKNOWN_RESOLVE_MESSAGE,
 } from "@stylistic/design";
-import { sameInquiryCard } from "@stylistic/core";
+import { NO_RESULTS_FILTER, sameInquiryCard } from "@stylistic/core";
 import type { SuggestionApplicationFailure } from "../../domain/DocumentApplication.types";
 import type { LedgerEntry } from "../../domain/review/ReviewLedger";
 import type {
@@ -319,10 +319,11 @@ export function showResultsPanelCards(
   clearStripTimer();
   useResultsPanelStore.setState(
     {
-      activeFilter: "all",
       canInquire: false,
       canUpdate: Boolean(context.deps?.updateSuggestion),
       cards: sortCards(cards),
+      filterPanelOpen: false,
+      filterSelection: NO_RESULTS_FILTER,
       inquiry: keptInquiry,
       review: context.review,
       summaryText: buildSuggestionProgressSummaryText(context.summaryModel, context.isSelection),

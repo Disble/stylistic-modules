@@ -1,12 +1,11 @@
-import { inquiryExcerpt, InquirySession } from "@stylistic/core";
-import type { InquiryProgress, InquiryStep } from "@stylistic/core";
+import { inquiryExcerpt, InquirySession, NO_RESULTS_FILTER } from "@stylistic/core";
+import type { InquiryProgress, InquiryStep, ResultsFilterSelection } from "@stylistic/core";
 import { buildDiscardToastMessage, UNDO_DISCARD_LABEL } from "@stylistic/design";
 import type { ProfileStatus } from "../../domain/analysis/Analysis.types";
 import type { ApplySuggestionsResult } from "../../domain/DocumentApplication.types";
 import type { LedgerEntry } from "../../domain/review/ReviewLedger";
 import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
 import { enqueueHostTask, whenHostTasksIdle } from "../HostTaskQueue";
-import type { ResultsPanelFilter } from "../ResultsPanelFilters";
 import {
   createSuggestionProgressSummaryModel,
   createSuggestionProgressSummaryModelFromLedger,
@@ -128,9 +127,19 @@ export function revealResultsPanel(): void {
   }
 }
 
-/** Selects which chip filter the user wants applied to the visible cards. */
-export function setResultsPanelFilter(filter: ResultsPanelFilter): void {
-  useResultsPanelStore.setState({ activeFilter: filter });
+/** Sets the chosen categories and states applied to the visible cards. */
+export function setResultsPanelFilter(selection: ResultsFilterSelection): void {
+  useResultsPanelStore.setState({ filterSelection: selection });
+}
+
+/** Clears both filter groups back to every suggestion; the open panel stays open. */
+export function clearResultsPanelFilters(): void {
+  useResultsPanelStore.setState({ filterSelection: NO_RESULTS_FILTER });
+}
+
+/** Opens or closes the inline filter panel; only its button calls this. */
+export function toggleResultsPanelFilterPanel(): void {
+  useResultsPanelStore.setState((state) => ({ filterPanelOpen: !state.filterPanelOpen }));
 }
 
 /** Toggles the feedback accordion for one card. */

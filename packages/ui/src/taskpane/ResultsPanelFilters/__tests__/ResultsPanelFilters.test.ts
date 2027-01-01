@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { NO_RESULTS_FILTER } from "@stylistic/core";
 import type { ResultsPanelCardState } from "../../ResultsPanelStore";
 import {
-  computeResultsPanelChipCounts,
+  computeResultsPanelFilterCounts,
   selectHasSettledCards,
   selectIsReviewFinished,
   selectResultsPanelVisibleCards,
@@ -9,7 +10,7 @@ import {
 
 /** Builds a card with the given overrides over an active, pending, low-severity one. */
 function card(id: string, overrides: Partial<ResultsPanelCardState> = {}): ResultsPanelCardState {
-  return {
+  const base: ResultsPanelCardState = {
     cardGroup: "active",
     feedbackComment: "",
     feedbackOpen: false,
@@ -24,47 +25,97 @@ function card(id: string, overrides: Partial<ResultsPanelCardState> = {}): Resul
       anchor: "ancla",
       suggestedText: "texto",
       justification: "Mas claro",
-      category: "Claridad",
+      category: "estilo",
       severity: "low",
       type: "track-change",
     },
-    ...overrides,
   };
+  const suggestion = overrides.suggestion ?? base.suggestion;
+  return { ...base, ...overrides, suggestion };
 }
 
-/** Cards covering every chip bucket. */
+/** Cards covering pending, resolving, processed, failed and unknown categories. */
 const CARDS: readonly ResultsPanelCardState[] = [
-  card("a", { suggestion: { ...card("a").suggestion, severity: "high" } }),
-  card("b"),
-  card("c", { cardGroup: "processed", state: "accepted" }),
-  card("d", { cardGroup: "processed", state: "rejected" }),
-  card("e", { cardGroup: "processed", state: "pending" }),
-  card("f", { isFailed: true }),
-  card("g", { isResolving: true, suggestion: { ...card("g").suggestion, severity: "medium" } }),
+  card("pending-style", {
+    suggestion: { ...card("x").suggestion, id: "pending-style", category: "Estilo" },
+  }),
+  card("resolving-style", {
+    cardGroup: "processed",
+    isResolving: true,
+    suggestion: { ...card("x").suggestion, id: "resolving-style", category: "estilo" },
+  }),
+  card("accepted-grammar", {
+    cardGroup: "processed",
+    state: "accepted",
+    suggestion: { ...card("x").suggestion, id: "accepted-grammar", category: "gramática" },
+  }),
+  card("rejected-spelling", {
+    cardGroup: "processed",
+    state: "rejected",
+    suggestion: { ...card("x").suggestion, id: "rejected-spelling", category: "Ortografía" },
+  }),
+  card("failed-unknown", {
+    cardGroup: "failed",
+    isFailed: true,
+    state: "accepted",
+    suggestion: { ...card("x").suggestion, id: "failed-unknown", category: "Cohesión" },
+  }),
+  card("processed-pending", {
+    cardGroup: "processed",
+    state: "pending",
+    suggestion: { ...card("x").suggestion, id: "processed-pending", category: "estilo" },
+  }),
 ];
 
 describe("ResultsPanelFilters", () => {
-  it("counts every chip bucket and the total in one pass", () => {
-    expect(computeResultsPanelChipCounts(CARDS)).toEqual({
-      all: 7,
-      high: 1,
-      medium: 1,
-      low: 1,
-      accepted: 1,
-      rejected: 1,
-      failed: 2,
-    });
+  it("maps each card to its decision state, keeping today's failed and processed buckets", () => {
+    const idsFor = (states: readonly ("accepted" | "rejected" | "failed")[]) =>
+      selectResultsPanelVisibleCards(CARDS, { categories: [], states }).map(
+        (entry) => entry.suggestion.id
+      );
+
+    expect(idsFor(["accepted"])).toEqual(["accepted-grammar"]);
+    expect(idsFor(["rejected"])).toEqual(["rejected-spelling"]);
+    expect(idsFor(["failed"])).toEqual(["failed-unknown", "processed-pending"]);
   });
 
-  it("shows every card under 'all' and only the matching bucket otherwise", () => {
-    expect(selectResultsPanelVisibleCards(CARDS, "all")).toBe(CARDS);
-    expect(selectResultsPanelVisibleCards(CARDS, "failed").map((c) => c.suggestion.id)).toEqual([
-      "e",
-      "f",
-    ]);
-    expect(selectResultsPanelVisibleCards(CARDS, "medium").map((c) => c.suggestion.id)).toEqual([
-      "g",
-    ]);
+  it("counts categories and states across both facets, ignoring unknown categories and pending states", () => {
+    const counts = computeResultsPanelFilterCounts(CARDS, NO_RESULTS_FILTER);
+
+    expect(counts.categoriesAll).toBe(6);
+    expect(counts.statesAll).toBe(6);
+    expect(counts.categories.estilo).toBe(3);
+    expect(counts.categories.gramatica).toBe(1);
+    expect(counts.categories.ortografia).toBe(1);
+    expect(counts.categories.tipografia).toBe(0);
+    expect(counts.states).toEqual({ accepted: 1, rejected: 1, failed: 2 });
+  });
+
+  it("shows every card by default and combines categories with states otherwise", () => {
+    expect(selectResultsPanelVisibleCards(CARDS, NO_RESULTS_FILTER)).toBe(CARDS);
+
+    const chosen = { categories: ["estilo", "gramatica"], states: ["failed"] as const };
+    expect(
+      selectResultsPanelVisibleCards(CARDS, { ...chosen, states: [...chosen.states] })
+    ).toEqual([CARDS[5]]);
+    expect(
+      selectResultsPanelVisibleCards(CARDS, { categories: ["estilo"], states: [] }).map(
+        (entry) => entry.suggestion.id
+      )
+    ).toEqual(["pending-style", "resolving-style", "processed-pending"]);
+  });
+
+  it("counts respecting the other group, with Todas as the total under it", () => {
+    const counts = computeResultsPanelFilterCounts(CARDS, {
+      categories: ["estilo"],
+      states: ["failed"],
+    });
+
+    expect(counts.categoriesAll).toBe(2);
+    expect(counts.categories.estilo).toBe(1);
+    expect(counts.categories.ortografia).toBe(0);
+    expect(counts.statesAll).toBe(3);
+    expect(counts.states).toEqual({ accepted: 0, rejected: 0, failed: 1 });
   });
 
   it("finishes the review only when the panel shows cards and none waits for the author", () => {

@@ -1,35 +1,26 @@
+import { countResultsFilters, matchesResultsFilter } from "@stylistic/core";
+import type { ResultsFilterCounts, ResultsFilterSelection } from "@stylistic/core";
 import type { ResultsPanelCardState, ResultsPanelState } from "../ResultsPanelStore";
-import type { ResultsPanelChipCounts, ResultsPanelFilter } from "./ResultsPanelFilters.types";
-import { getResultsPanelCardBucket } from "./ResultsPanelFilters.helpers";
+import { toResultsFilterCard } from "./ResultsPanelFilters.helpers";
 
-/** Counts every chip bucket plus the total in a single pass. */
-export function computeResultsPanelChipCounts(
-  cards: readonly ResultsPanelCardState[]
-): ResultsPanelChipCounts {
-  const counts = {
-    all: cards.length,
-    high: 0,
-    medium: 0,
-    low: 0,
-    accepted: 0,
-    rejected: 0,
-    failed: 0,
-  };
-  for (const card of cards) {
-    counts[getResultsPanelCardBucket(card)] += 1;
-  }
-  return counts;
+/** Counts every category and state under the current filter selection. */
+export function computeResultsPanelFilterCounts(
+  cards: readonly ResultsPanelCardState[],
+  selection: ResultsFilterSelection
+): ResultsFilterCounts {
+  const filterCards = cards.map(toResultsFilterCard);
+  return countResultsFilters(filterCards, selection);
 }
 
-/** Returns cards visible under the current filter. */
+/** Returns the cards visible under the chosen categories and states. */
 export function selectResultsPanelVisibleCards(
   cards: readonly ResultsPanelCardState[],
-  filter: ResultsPanelFilter
+  selection: ResultsFilterSelection
 ): readonly ResultsPanelCardState[] {
-  if (filter === "all") {
+  if (selection.categories.length === 0 && selection.states.length === 0) {
     return cards;
   }
-  return cards.filter((card) => getResultsPanelCardBucket(card) === filter);
+  return cards.filter((card) => matchesResultsFilter(toResultsFilterCard(card), selection));
 }
 
 /**

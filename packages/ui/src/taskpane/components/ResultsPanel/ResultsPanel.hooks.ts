@@ -1,6 +1,7 @@
 import {
   acceptResultsPanelSuggestion,
   cancelResultsPanelSuggestionEdit,
+  clearResultsPanelFilters,
   clearResultsPanelInquiryReturn,
   editResultsPanelSuggestion,
   discardResultsPanelFailures,
@@ -14,10 +15,11 @@ import {
   setResultsPanelSuggestionDraft,
   setResultsPanelFilter,
   toggleResultsPanelFeedback,
+  toggleResultsPanelFilterPanel,
   useResultsPanelStore,
 } from "../../ResultsPanelStore";
 import {
-  computeResultsPanelChipCounts,
+  computeResultsPanelFilterCounts,
   selectResultsPanelVisibleCards,
 } from "../../ResultsPanelFilters";
 import { useHostTasksSlow } from "../../HostTaskQueue";
@@ -34,6 +36,7 @@ export function useResultsPanel() {
   const classes: ResultsPanelClasses = {
     root: styles.root,
     list: styles.list,
+    emptyWrap: styles.emptyWrap,
     empty: styles.empty,
     wordSlow: styles.wordSlow,
     sectionHeader: styles.sectionHeader,
@@ -42,8 +45,8 @@ export function useResultsPanel() {
   };
   const isWordSlow = useHostTasksSlow();
 
-  const counts = computeResultsPanelChipCounts(state.cards);
-  const visibleCards = selectResultsPanelVisibleCards(state.cards, state.activeFilter);
+  const counts = computeResultsPanelFilterCounts(state.cards, state.filterSelection);
+  const visibleCards = selectResultsPanelVisibleCards(state.cards, state.filterSelection);
 
   const inquiry: InquiryEntryActions | undefined = state.canInquire
     ? {
@@ -68,13 +71,15 @@ export function useResultsPanel() {
       : undefined;
 
   return {
-    activeFilter: state.activeFilter,
     acceptSuggestion: acceptResultsPanelSuggestion,
     cards: state.cards,
     classes,
+    clearFilters: clearResultsPanelFilters,
     counts,
     discardFailures: discardResultsPanelFailures,
     discardSuggestion: discardResultsPanelSuggestion,
+    filterPanelOpen: state.filterPanelOpen,
+    filterSelection: state.filterSelection,
     inquiry,
     isWordSlow,
     navigateToSuggestion: navigateResultsPanelSuggestion,
@@ -86,6 +91,7 @@ export function useResultsPanel() {
     summaryText: state.summaryText,
     toast: state.toast,
     toggleFeedback: toggleResultsPanelFeedback,
+    toggleFilterPanel: toggleResultsPanelFilterPanel,
     update,
     visible: state.visible,
     visibleCards,

@@ -39,6 +39,23 @@ export type { AnalysisProfileId } from './preferences/preferences.constants'
 
 export { KNOWN_CATEGORIES } from './categories/categories.constants'
 
+export { NO_RESULTS_FILTER, RESULTS_FILTER_STATES } from './resultsFilter/resultsFilter.constants'
+export {
+  toggleResultsFilterCategory,
+  toggleResultsFilterState,
+  clearResultsFilterGroup,
+  countSelectedResultsFilters,
+  matchesResultsFilter,
+  countResultsFilters
+} from './resultsFilter/resultsFilter'
+export type {
+  ResultsFilterState,
+  ResultsFilterGroup,
+  ResultsFilterSelection,
+  ResultsFilterCard,
+  ResultsFilterCounts
+} from './resultsFilter/resultsFilter.types'
+
 export { markdownFormatting } from './formatting/formatting'
 export type { MarkdownFormatting } from './formatting/formatting'
 

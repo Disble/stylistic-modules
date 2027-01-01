@@ -33,6 +33,46 @@ export const CHIP_ARIA_PREFIXES = {
   failed: 'Mostrar sugerencias no aplicadas'
 } as const
 
+/** The visible label of the filter button that opens or closes the filter panel. */
+export const FILTERS_BUTTON_LABEL = 'Filtros'
+
+/** The two group labels of the open filter panel. */
+export const FILTER_GROUP_LABELS = {
+  categories: 'Categoría',
+  states: 'Estado'
+} as const
+
+/** The label of the button that clears every chosen filter. */
+export const CLEAR_FILTERS_LABEL = 'Limpiar filtros'
+
+/** The label of the button in the empty result that clears the chosen filters. */
+export const CLEAR_FILTER_LABEL = 'Quitar filtro'
+
+/** What a removable active-filter chip announces it removes, before the filter label. */
+export const REMOVE_FILTER_PREFIX = 'Quitar filtro: '
+
+/** The visible label of each state filter chip. */
+export const FILTER_STATE_LABELS = {
+  accepted: CHIP_LABELS.accepted,
+  rejected: CHIP_LABELS.rejected,
+  failed: CHIP_LABELS.failed
+} as const
+
+/** The accessible name of the open filter panel. */
+export const FILTER_PANEL_ARIA_LABEL = 'Opciones de filtro'
+
+/** The accessible name of the active-filter row. */
+export const ACTIVE_FILTERS_LABEL = 'Filtros activos'
+
+/** The accessible label of the arrow that scrolls the active filters to the start. */
+export const PREVIOUS_FILTERS_LABEL = 'Filtros activos anteriores'
+
+/** The accessible label of the arrow that scrolls the active filters to the end. */
+export const NEXT_FILTERS_LABEL = 'Más filtros activos'
+
+/** The accessible label of the default Todas chip shown when no filter is chosen. */
+export const DEFAULT_FILTER_CHIP_LABEL = 'Filtro por defecto: Todas'
+
 /** The sentence every summary strip note starts with. */
 export const STRIP_REVIEW_NOTE = 'Revísalos aquí o con el control de cambios de Word.'
 

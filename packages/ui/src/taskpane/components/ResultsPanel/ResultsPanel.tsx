@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Button, Caption1, Spinner } from "@fluentui/react-components";
 import {
+  CLEAR_FILTER_LABEL,
   DISCARD_ALL_LABEL,
   NO_RESULTS_IN_FILTER_MESSAGE,
   NO_RESULTS_MESSAGE,
@@ -12,16 +13,18 @@ import { ResultsSummaryStrip } from "../ResultsSummaryStrip";
 import { ReviewToast } from "../ReviewToast";
 import { useResultsPanel } from "./ResultsPanel.hooks";
 
-/** Renders the chips toolbar and the filtered suggestion list. */
+/** Renders the filter area and the filtered suggestion list. */
 export function ResultsPanel(): React.JSX.Element | null {
   const {
     acceptSuggestion,
-    activeFilter,
     cards,
     classes,
+    clearFilters,
     counts,
     discardFailures,
     discardSuggestion,
+    filterPanelOpen,
+    filterSelection,
     inquiry,
     isWordSlow,
     navigateToSuggestion,
@@ -33,6 +36,7 @@ export function ResultsPanel(): React.JSX.Element | null {
     summaryText,
     toast,
     toggleFeedback,
+    toggleFilterPanel,
     update,
     visible,
     visibleCards,
@@ -58,9 +62,12 @@ export function ResultsPanel(): React.JSX.Element | null {
 
       {hasCards ? (
         <ResultsSummaryChips
-          activeFilter={activeFilter}
           counts={counts}
-          onFilterChange={setFilter}
+          isPanelOpen={filterPanelOpen}
+          onClearSelection={clearFilters}
+          onSelectionChange={setFilter}
+          onTogglePanel={toggleFilterPanel}
+          selection={filterSelection}
           summaryText={summaryText}
         />
       ) : null}
@@ -122,9 +129,22 @@ export function ResultsPanel(): React.JSX.Element | null {
           </section>
         ))
       ) : (
-        <Caption1 className={classes.empty} data-testid="results-empty">
-          {hasCards ? NO_RESULTS_IN_FILTER_MESSAGE : NO_RESULTS_MESSAGE}
-        </Caption1>
+        <div className={classes.emptyWrap}>
+          <Caption1 className={classes.empty} data-testid="results-empty">
+            {hasCards ? NO_RESULTS_IN_FILTER_MESSAGE : NO_RESULTS_MESSAGE}
+          </Caption1>
+          {hasCards ? (
+            <Button
+              appearance="secondary"
+              data-testid="results-filter-empty-clear"
+              onClick={clearFilters}
+              size="small"
+              type="button"
+            >
+              {CLEAR_FILTER_LABEL}
+            </Button>
+          ) : null}
+        </div>
       )}
 
       {toast ? (

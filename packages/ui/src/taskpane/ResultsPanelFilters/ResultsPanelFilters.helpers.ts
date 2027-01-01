@@ -1,19 +1,30 @@
+import type { ResultsFilterCard } from "@stylistic/core";
 import type { ResultsPanelCardState } from "../ResultsPanelStore";
-import type { ResultsPanelCardBucket } from "./ResultsPanelFilters.types";
+import type { ResultsPanelFilterState } from "./ResultsPanelFilters.types";
 
-/** Returns the chip bucket that a card contributes to. */
-export function getResultsPanelCardBucket(card: ResultsPanelCardState): ResultsPanelCardBucket {
+/**
+ * Returns the decision-state bucket that a card contributes to, or null while it
+ * is pending review or still being confirmed in Word.
+ */
+function getResultsPanelCardBucket(card: ResultsPanelCardState): ResultsPanelFilterState {
   if (card.isFailed) {
     return "failed";
   }
   if (card.isResolving) {
-    // Confirming in Word: nothing is certified yet, so it keeps its severity chip.
-    return card.suggestion.severity;
+    return null;
   }
   if (card.cardGroup === "processed") {
     if (card.state === "accepted") return "accepted";
     if (card.state === "rejected") return "rejected";
     return "failed";
   }
-  return card.suggestion.severity;
+  return null;
+}
+
+/** Maps one results-panel card to the category and decision state the filters read. */
+export function toResultsFilterCard(card: ResultsPanelCardState): ResultsFilterCard {
+  return {
+    category: card.suggestion.category,
+    state: getResultsPanelCardBucket(card),
+  };
 }

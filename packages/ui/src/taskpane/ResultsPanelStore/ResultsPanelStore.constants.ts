@@ -1,12 +1,14 @@
 import { create } from "zustand";
+import { NO_RESULTS_FILTER } from "@stylistic/core";
 import type { ResultsPanelSession, ResultsPanelState } from "./ResultsPanelStore.types";
 
 /** Initial hidden state for the taskpane results panel store. */
 export const INITIAL_RESULTS_PANEL_STATE: ResultsPanelState = {
-  activeFilter: "all",
   canInquire: false,
   canUpdate: false,
   cards: [],
+  filterPanelOpen: false,
+  filterSelection: NO_RESULTS_FILTER,
   summaryText: "",
   visible: false,
 };

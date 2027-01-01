@@ -9,13 +9,13 @@ import type {
   InquirySession,
   InquiryStep,
   InquiryTurn,
+  ResultsFilterSelection,
 } from "@stylistic/core";
 import type { ProfileStatus } from "../../domain/analysis/Analysis.types";
 import type { SuggestionApplicationFailure } from "../../domain/DocumentApplication.types";
 import type { Suggestion, SuggestionState } from "../../domain/suggestion/Suggestion.types";
 import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
 import type { SuggestionProgressSummaryModel } from "../SuggestionProgressSummary";
-import type { ResultsPanelFilter } from "../ResultsPanelFilters";
 
 /** High-level lifecycle group used to order result cards. */
 export type ResultsCardGroup = "active" | "processed" | "failed";
@@ -134,7 +134,10 @@ export type ResultsPanelInquiryHost = NonNullable<ResultsPanelDeps["inquiries"]>
 
 /** Root Zustand state for the taskpane results panel. */
 export type ResultsPanelState = Readonly<{
-  activeFilter: ResultsPanelFilter;
+  /** Whether the inline filter panel is open; only its button closes it. */
+  filterPanelOpen: boolean;
+  /** The chosen categories and states; no choice in a group means all of it. */
+  filterSelection: ResultsFilterSelection;
   /** Whether the hub takes questions from this module; false until it says so. */
   canInquire: boolean;
   /** Whether the host lets the card change a pending proposal. */

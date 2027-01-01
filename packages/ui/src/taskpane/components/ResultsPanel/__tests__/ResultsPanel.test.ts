@@ -1,5 +1,6 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { NO_RESULTS_FILTER } from "@stylistic/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ResultsPanelCardState } from "../../../ResultsPanelStore";
@@ -56,12 +57,19 @@ function card(id: string, cardGroup: ResultsPanelCardState["cardGroup"]): Result
 function show(cards: ResultsPanelCardState[], extra: Record<string, unknown> = {}): string {
   hookState.view = {
     acceptSuggestion: vi.fn(),
-    activeFilter: "all",
     cards,
     classes: {},
-    counts: { all: cards.length, high: 0, medium: 0, low: 0, accepted: 0, rejected: 0, failed: 0 },
+    clearFilters: vi.fn(),
+    counts: {
+      categoriesAll: cards.length,
+      statesAll: cards.length,
+      categories: {},
+      states: { accepted: 0, rejected: 0, failed: 0 },
+    },
     discardFailures: vi.fn(),
     discardSuggestion: vi.fn(),
+    filterPanelOpen: false,
+    filterSelection: NO_RESULTS_FILTER,
     isWordSlow: false,
     navigateToSuggestion: vi.fn(),
     rejectSuggestion: vi.fn(),
@@ -71,6 +79,7 @@ function show(cards: ResultsPanelCardState[], extra: Record<string, unknown> = {
     summaryText: "",
     toast: undefined,
     toggleFeedback: vi.fn(),
+    toggleFilterPanel: vi.fn(),
     visible: true,
     visibleCards: cards,
     ...extra,

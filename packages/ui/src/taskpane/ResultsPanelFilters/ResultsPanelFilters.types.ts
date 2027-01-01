@@ -1,8 +1,4 @@
-/** Mutually exclusive chip buckets a card can belong to. */
-export type ResultsPanelCardBucket = "high" | "medium" | "low" | "accepted" | "rejected" | "failed";
+import type { ResultsFilterState } from "@stylistic/core";
 
-/** Filter selected via the chips toolbar; "all" means no filter applied. */
-export type ResultsPanelFilter = "all" | ResultsPanelCardBucket;
-
-/** Per-bucket card counts plus the "all" total. */
-export type ResultsPanelChipCounts = Readonly<Record<ResultsPanelFilter, number>>;
+/** The decision state a results-panel card contributes to the filter, or null while it has none. */
+export type ResultsPanelFilterState = ResultsFilterState | null;

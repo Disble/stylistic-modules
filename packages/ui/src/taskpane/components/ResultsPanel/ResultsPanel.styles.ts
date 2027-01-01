@@ -40,10 +40,15 @@ export const useResultsPanelStyles = makeStyles({
     paddingTop: tokens.spacingVerticalXS,
     color: tokens.colorNeutralForeground2,
   },
-  empty: {
+  emptyWrap: {
     paddingTop: tokens.spacingVerticalL,
     paddingBottom: tokens.spacingVerticalL,
     textAlign: "center",
+  },
+  empty: {
+    display: "block",
+    margin: "0",
+    marginBottom: tokens.spacingVerticalS,
     color: tokens.colorNeutralForeground3,
   },
 });
