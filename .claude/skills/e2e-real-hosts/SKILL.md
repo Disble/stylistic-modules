@@ -30,45 +30,18 @@ bun run e2e:word --grep 'accept and reject'
 bun run verify
 ```
 
-- `--grep` runs only tests whose title contains the text. Titles and what each checks are in `pane.e2e.ts` and the [README](../../../docs/e2e-real-hosts/README.md).
+- `--grep` runs only tests whose title contains the text. Titles are in `pane.e2e.ts`; how to add one is in [Writing tests](../../../docs/e2e-real-hosts/writing-tests.md).
 - Set `STYLISTIC_E2E_PLUGIN_ROOT` to the absolute root of another trusted `stylistic-modules` checkout to run against its plugin code and dependencies without copying the suite. Harness, scripts and outputs stay in this worktree; an invalid target fails before launch. Omit it for this worktree.
 - `bun run verify` here only type checks; the root `bun run verify` runs the same check.
 - These tests never run in CI, root `verify` or commit hooks. Leave the host loopback port free: 41733 Obsidian, 3012 Word.
-- Results and evidence stay in `dist/e2e/<run>/` (ignored by Git): `results.json` for durations and annotations, `tests/` for theme screenshots, `success.png` attached for each passed pane test and, on failure, console, screenshot and Playwright trace, and `tests/<host>/startup.log`. Word also keeps `dist/e2e/word-<GUID>/` (`word.log`, `startup.png`, `registration.json`); Obsidian keeps `dist/e2e/session-*`. The first failure stops the run; rerun just that test with `--grep`.
-- Prerequisites and optional paths are in the [README](../../../docs/e2e-real-hosts/README.md).
+- Results and evidence stay in `dist/e2e/<run>/` (ignored by Git): `results.json` for durations and annotations, `tests/` for theme screenshots, `success.png` attached for each passed pane test and, on failure, console, screenshot and Playwright trace, and `tests/<host>/startup.log`. Word also keeps `dist/e2e/word/logs/` (launch, request, lab, build and stop logs, plus `startup.png` on launch failure); Obsidian keeps `dist/e2e/session-*`. The first failure stops the run; rerun just that test with `--grep`.
+- Prerequisites, commands and optional paths are in the [Reference](../../../docs/e2e-real-hosts/reference.md).
 
 ## Add a test
 
 Tests live in `tools/e2e/pane.e2e.ts` and run against both hosts. Keep program details out of tests: use pane `data-testid`s and roles, never Obsidian or Word APIs.
 
-Example for `pane.e2e.ts` (imports and helpers are already at the top):
-
-```ts
-test('clearing a filter restores every card at a narrow width', async ({ pane, host }) => {
-  await host.width(280)
-  await pane.getByTestId('results-filters-trigger').click()
-  await pane.getByTestId('results-filter-option-states-rejected').click()
-  await expect(pane.locator('li[data-suggestion-id]')).toHaveCount(12)
-  await pane.getByTestId('results-filters-clear').click()
-  await expect(pane.locator('li[data-suggestion-id]')).toHaveCount(cards.length)
-  await expect(pane.getByTestId('results-filters-clear')).toBeDisabled()
-  await pane.getByTestId('results-filters-trigger').click()
-  await expect(pane.getByTestId('results-filter-default')).toHaveText('Todas')
-})
-```
-
-Fixtures from `tools/e2e/fixture.ts`:
-
-- `pane`: the pane `Frame` after `host.reset()`, with console capture and tracing; a pass keeps `success.png` and a failure keeps `console.txt`, `failure.png` and `trace.zip`.
-- `host`: worker-scoped host for the project (one window and stand-in Hub per worker).
-  - `page`: host Playwright `Page`.
-  - `reset()`: resets editor or note, review, theme and width, reopens the pane and returns its `Frame`.
-  - `theme(value: 'light' | 'dark')`: switches the theme; Word skips because it gives its theme only at startup.
-  - `width(px)`: sets the pane width; Word uses CDP emulation, not its splitter.
-  - `text()`: current editor or document text.
-  - `savedText()`: text saved on disk (the Obsidian note; for Word, saves and reads the docx original view).
-
-Synthetic suggestions come from `tools/e2e/suggestions.ts`: `cards` (60 cards across seven categories and four states) and `documentText`. Assert against them instead of inventing data. Write the test first and see it fail for the right reason: the white scrollbar in Obsidian's dark theme was fixed that way.
+The complete example, the two fixtures, the synthetic data and the checklist are in [Writing tests](../../../docs/e2e-real-hosts/writing-tests.md).
 
 ## Working rules
 
@@ -99,5 +72,7 @@ Synthetic suggestions come from `tools/e2e/suggestions.ts`: `cards` (60 cards ac
 
 ## Depth
 
-- [README](../../../docs/e2e-real-hosts/README.md): commands, current state of each host, optional paths, limits.
+- [README](../../../docs/e2e-real-hosts/README.md): entry point and current state of each host.
+- [Getting started](../../../docs/e2e-real-hosts/getting-started.md), [Writing tests](../../../docs/e2e-real-hosts/writing-tests.md), [Reference](../../../docs/e2e-real-hosts/reference.md) and [Troubleshooting](../../../docs/e2e-real-hosts/troubleshooting.md): run, write, look up and fix.
+- [How it works](../../../docs/e2e-real-hosts/internals.md): the library for whoever changes it.
 - [Word notes](../../../docs/e2e-real-hosts/word.md) and [Obsidian notes](../../../docs/e2e-real-hosts/obsidian.md): the manual runs behind the library.

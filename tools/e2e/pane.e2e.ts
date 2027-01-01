@@ -55,6 +55,19 @@ test('filter by category and state, combine, clear and recover from zero results
   await expect(items(pane)).toHaveCount(cards.length)
 })
 
+test('the Por revisar filter shows only the cards still to review', async ({ pane }) => {
+  const toReview = cards.filter(card => card.status === 'pending')
+  await trigger(pane).click()
+  await counts(pane, { 'states-all': 60, 'states-pending': 24, 'states-accepted': 12, 'states-rejected': 12, 'states-failed': 12 })
+  await option(pane, 'states-pending').click()
+  await expect(items(pane)).toHaveCount(toReview.length)
+  expect(await items(pane).evaluateAll(rows => rows.map(row => row.dataset.suggestionId).sort())).toEqual(toReview.map(card => card.id))
+  await option(pane, 'categories-estilo').click()
+  await expect(items(pane)).toHaveCount(5)
+  await pane.getByTestId('results-filters-clear').click()
+  await expect(items(pane)).toHaveCount(cards.length)
+})
+
 test('selected filters stay in one row with arrows, Tab and removal', async ({ pane, host }) => {
   const bar = pane.getByTestId('results-summary-chips')
   const chips = pane.getByTestId('results-filter-selected-row').locator('button[data-filter-group]')
