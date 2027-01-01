@@ -44,12 +44,16 @@ export const test = base.extend<{ pane: Frame }, { host: Host }>({
     } finally {
       host.page.off('console', log).off('pageerror', error)
       const failed = !ready || (info.status !== 'skipped' && info.status !== info.expectedStatus)
+      const passed = ready && info.status === 'passed' && info.status === info.expectedStatus
       try {
         if (failed) {
           writeFileSync(info.outputPath('console.txt'), lines.join('\n'))
           await info.attach('console', { path: info.outputPath('console.txt') })
           await host.page.screenshot({ path: info.outputPath('failure.png'), timeout: 3000 })
           await info.attach('failure', { path: info.outputPath('failure.png') })
+        } else if (passed) {
+          await host.page.screenshot({ path: info.outputPath('success.png'), timeout: 3000 })
+          await info.attach('success', { path: info.outputPath('success.png') })
         }
       } finally {
         await tracing.stop(failed ? { path: info.outputPath('trace.zip') } : {})

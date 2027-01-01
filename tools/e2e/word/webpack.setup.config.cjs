@@ -1,8 +1,9 @@
 /* global module, __dirname, process */
 
 const path = require("node:path");
+const { pluginDirectory } = require("../plugin-root.ts");
 
-const pluginDir = path.resolve(__dirname, "../../../plugins/word");
+const pluginDir = pluginDirectory("word");
 const req = (id) => require(require.resolve(id, { paths: [pluginDir] }));
 const HtmlWebpackPlugin = req("html-webpack-plugin");
 const babelLoader = require.resolve("babel-loader", { paths: [pluginDir] });
@@ -25,6 +26,9 @@ module.exports = async (_env, options) => ({
   },
   resolve: {
     extensions: [".ts", ".tsx", ".js"],
+    alias: {
+      "@word-plugin": pluginDir,
+    },
     modules: [path.join(pluginDir, "node_modules"), "node_modules"],
   },
   resolveLoader: {

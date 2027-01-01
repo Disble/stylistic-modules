@@ -13,6 +13,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Host } from './fixture'
 import { withHub } from './hub'
+import { pluginDirectory } from './plugin-root'
 import { hostFile, type Startup } from './startup'
 import { cards } from './suggestions'
 
@@ -24,7 +25,7 @@ const runDir = join(work, 'run')
 const doc = join(runDir, 'category-filters-check.docx')
 const paneDir = join(work, 'pane')
 const labDir = join(work, 'lab')
-const plugin = resolve('../../plugins/word')
+const plugin = pluginDirectory('word')
 const req = createRequire(join(plugin, 'package.json'))
 const Zip = createRequire(req.resolve('office-addin-debugging'))('adm-zip')
 

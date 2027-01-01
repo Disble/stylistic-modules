@@ -1,5 +1,6 @@
 import { chromium, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { pluginDirectory } from './plugin-root'
 import { hostFile, type Startup } from './startup'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -10,7 +11,7 @@ import { cards, documentText } from './suggestions'
 
 const id = 'stylistic-obsidian'
 const note = 'Nota sintética.md'
-const plugin = resolve('../../plugins/obsidian')
+const plugin = pluginDirectory('obsidian')
 const requirePlugin = createRequire(join(plugin, 'package.json'))
 
 interface Obsidian {

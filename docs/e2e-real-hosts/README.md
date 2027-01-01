@@ -34,7 +34,7 @@ The commands with `--grep` run only the named test. Give `--grep` any part of a 
 | `inquiry` | A scrollable conversation with «Diferencias» open does not increase the document height |
 | `scrollbars` | Native controls follow dark then light in the same open frame (Word skips it) |
 
-Read `dist/e2e/<run>/results.json` for durations and measurements (test annotations). Under `tests/` in that run are the theme screenshots and, for a failed pane test, the console, screenshot and Playwright trace. The first failure stops the run rather than opening another window. Rerun just that test with `--grep`.
+Read `dist/e2e/<run>/results.json` for durations and measurements (test annotations). Under `tests/` in that run are the theme screenshots, `success.png` attached for each passed pane test and, for a failed pane test, the console, screenshot and Playwright trace. The first failure stops the run rather than opening another window. Rerun just that test with `--grep`.
 
 ## Optional paths
 
@@ -46,6 +46,9 @@ The standard locations need no configuration. If your paths differ, copy the rel
 | `STYLISTIC_E2E_TLS_KEY` | `%USERPROFILE%/.office-addin-dev-certs/localhost.key` |
 | `STYLISTIC_E2E_WORD` | `%ProgramFiles%/Microsoft Office/root/Office16/WINWORD.EXE` |
 | `STYLISTIC_E2E_OBSIDIAN` | `%LOCALAPPDATA%/Programs/Obsidian/Obsidian.exe` |
+| `STYLISTIC_E2E_PLUGIN_ROOT` | unset: this worktree's plugins |
+
+`STYLISTIC_E2E_PLUGIN_ROOT` is the absolute root of another trusted local `stylistic-modules` checkout. Only plugin code and its dependencies (including the Word setup sources through webpack aliases, its loaders, dependencies and `tsconfig.json`) come from that checkout; the harness, scripts, tests and outputs stay in this worktree. The target needs installed plugin dependencies and is never written to or installed into. An invalid or incomplete target fails clearly before any host launches. Omit the variable to test this worktree's plugins as before.
 
 ```dotenv
 STYLISTIC_E2E_TLS_CERT=$USERPROFILE/.office-addin-dev-certs/localhost.crt
@@ -66,7 +69,7 @@ The pane uses Office's normal WebView2 folder and network, as the real add-in do
 
 ### Build and serving
 
-Before launching Word, the worker builds the worktree's production pane and the lab setup/host bundles with the plugin's own webpack into the ignored `dist/e2e/word/{pane,lab}` (about 35 s; logs in `dist/e2e/word/logs/build-*.log`). The HTTPS site extends the shared [Hub](../../tools/e2e/hub.ts), which still answers every `/api/v1/*` route and `/hub-proof`; the Word site only adds static serving, the waiting/seed pages, request logs and the `/lab-*` signals. It injects the library's token meta tag into `taskpane.html` and serves the host helper that reads OOXML.
+Before launching Word, the worker builds the production pane and the lab setup/host bundles with the plugin's own webpack into the ignored `dist/e2e/word/{pane,lab}` (about 35 s; logs in `dist/e2e/word/logs/build-*.log`). The pane and the setup sources, loaders and `tsconfig.json` come from the selected plugin checkout (`STYLISTIC_E2E_PLUGIN_ROOT` when set, otherwise this worktree); the outputs stay here. The HTTPS site extends the shared [Hub](../../tools/e2e/hub.ts), which still answers every `/api/v1/*` route and `/hub-proof`; the Word site only adds static serving, the waiting/seed pages, request logs and the `/lab-*` signals. It injects the library's token meta tag into `taskpane.html` and serves the host helper that reads OOXML.
 
 Seeding and resetting run the plugin's own code (`WordAdapter`, `applyAnalysisSuggestions`, `ReviewLedgerRepository` and the Word ledger/artifact adapters) in a lab page. It inserts the 24 pending contexts from [suggestions.ts](../../tools/e2e/suggestions.ts), applies 24 real pending wrappers, records the 60-entry ledger from the shared fixture (24 pending, 12 accepted, 12 rejected, 12 not-applied), saves, and verifies 48 content controls (24 wrappers), restore state and counts before reporting `ACTION seed PASS`.
 
@@ -99,7 +102,7 @@ The same shared tests run unchanged. `text()` and `savedText()` use Word's OOXML
 ## Obsidian and shared tooling
 
 - One worker opens one Obsidian instance. A fresh profile and one synthetic note live in an ignored `dist/e2e/session-*` directory. The host reads the CDP endpoint only from that profile and checks the vault path before trusting it. It requests a minimized launch; it does not send global input.
-- The host bundles the worktree's plugin directly into that vault. Only this copy points to the stand-in at `127.0.0.1:41733`, before any plugin code runs. The stand-in answers proof, availability, inquiries and feedback. No analysis, real provider, user vault, installed Hub or Word is needed.
+- The host bundles the selected plugin checkout directly into that vault. Only this copy points to the stand-in at `127.0.0.1:41733`, before any plugin code runs. The stand-in answers proof, availability, inquiries and feedback. No analysis, real provider, user vault, installed Hub or Word is needed.
 - The host resets the editor, saved review, theme and width and reopens the pane inside the same window before each test. The worker releases its browser connection, owned process and server on teardown. Scratch directories stay on disk with the local evidence.
 - `tools/e2e/word/` holds the proven Word scripts and lab files: `launch-one-window.ps1`, `stop-word-button.ps1`, `word-button-common.ps1`, `embed-lab-pane-visible.py`, `manifest.xml`, `setup.ts`, `setup.html`, `host.ts` and `webpack.setup.config.cjs`. `tools/e2e/startup.ts` stays shared with Obsidian for file checks and logs.
 - Playwright already provides locators, waits, fixtures, traces, reports and selection by name. The proposed page facade, custom suite runner, general Hub API and combinations of every width and theme were dropped. Only the row and wheel cases vary width; only the scrollbar test changes theme.

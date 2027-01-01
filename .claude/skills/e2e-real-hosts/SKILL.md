@@ -31,9 +31,10 @@ bun run verify
 ```
 
 - `--grep` runs only tests whose title contains the text. Titles and what each checks are in `pane.e2e.ts` and the [README](../../../docs/e2e-real-hosts/README.md).
+- Set `STYLISTIC_E2E_PLUGIN_ROOT` to the absolute root of another trusted `stylistic-modules` checkout to run against its plugin code and dependencies without copying the suite. Harness, scripts and outputs stay in this worktree; an invalid target fails before launch. Omit it for this worktree.
 - `bun run verify` here only type checks; the root `bun run verify` runs the same check.
 - These tests never run in CI, root `verify` or commit hooks. Leave the host loopback port free: 41733 Obsidian, 3012 Word.
-- Results and evidence stay in `dist/e2e/<run>/` (ignored by Git): `results.json` for durations and annotations, `tests/` for theme screenshots and, on failure, console, screenshot and Playwright trace, and `tests/<host>/startup.log`. Word also keeps `dist/e2e/word-<GUID>/` (`word.log`, `startup.png`, `registration.json`); Obsidian keeps `dist/e2e/session-*`. The first failure stops the run; rerun just that test with `--grep`.
+- Results and evidence stay in `dist/e2e/<run>/` (ignored by Git): `results.json` for durations and annotations, `tests/` for theme screenshots, `success.png` attached for each passed pane test and, on failure, console, screenshot and Playwright trace, and `tests/<host>/startup.log`. Word also keeps `dist/e2e/word-<GUID>/` (`word.log`, `startup.png`, `registration.json`); Obsidian keeps `dist/e2e/session-*`. The first failure stops the run; rerun just that test with `--grep`.
 - Prerequisites and optional paths are in the [README](../../../docs/e2e-real-hosts/README.md).
 
 ## Add a test
@@ -58,7 +59,7 @@ test('clearing a filter restores every card at a narrow width', async ({ pane, h
 
 Fixtures from `tools/e2e/fixture.ts`:
 
-- `pane`: the pane `Frame` after `host.reset()`, with console capture and tracing; a failure keeps `console.txt`, `failure.png` and `trace.zip`.
+- `pane`: the pane `Frame` after `host.reset()`, with console capture and tracing; a pass keeps `success.png` and a failure keeps `console.txt`, `failure.png` and `trace.zip`.
 - `host`: worker-scoped host for the project (one window and stand-in Hub per worker).
   - `page`: host Playwright `Page`.
   - `reset()`: resets editor or note, review, theme and width, reopens the pane and returns its `Frame`.

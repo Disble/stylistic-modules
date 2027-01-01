@@ -1,12 +1,12 @@
 // @ts-nocheck -- lab setup page outside the plugin workspace.
 /* global Office, Word, fetch, console */
 
-import { WordAdapter } from "../../../plugins/word/src/adapters/word/WordAdapter";
-import { applyAnalysisSuggestions } from "../../../plugins/word/src/domain/addressing/applyAnalysisSuggestions";
-import { WordCustomXmlReviewLedgerAdapter } from "../../../plugins/word/src/adapters/word/ledger/WordCustomXmlReviewLedgerAdapter";
-import { WordPendingSuggestionArtifactsAdapter } from "../../../plugins/word/src/adapters/word/ledger/WordPendingSuggestionArtifactsAdapter";
-import { ReviewLedgerRepository } from "../../../plugins/word/src/domain/review/ReviewLedgerRepository";
-import { STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX } from "../../../plugins/word/src/infrastructure/config";
+import { WordAdapter } from "@word-plugin/src/adapters/word/WordAdapter";
+import { applyAnalysisSuggestions } from "@word-plugin/src/domain/addressing/applyAnalysisSuggestions";
+import { WordCustomXmlReviewLedgerAdapter } from "@word-plugin/src/adapters/word/ledger/WordCustomXmlReviewLedgerAdapter";
+import { WordPendingSuggestionArtifactsAdapter } from "@word-plugin/src/adapters/word/ledger/WordPendingSuggestionArtifactsAdapter";
+import { ReviewLedgerRepository } from "@word-plugin/src/domain/review/ReviewLedgerRepository";
+import { STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX } from "@word-plugin/src/infrastructure/config";
 import { cards, documentText } from "../suggestions";
 
 const KNOWN_LABELS = {
