@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "verify": "bun check",
-    "e2e:obsidian": "playwright test"
+    "e2e:obsidian": "playwright test --project=obsidian",
+    "e2e:word": "playwright test --project=word"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0"

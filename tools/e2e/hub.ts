@@ -1,12 +1,23 @@
 import { createHmac } from 'node:crypto'
 import { createServer } from 'node:http'
+import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http'
+import type { Server as HttpsServer } from 'node:https'
 import { once } from 'node:events'
 
 const token = 'synthetic-e2e-only'
 
-export async function withHub(use: (origin: string, token: string) => Promise<void>) {
-  const server = createServer((req, res) => {
+export interface HubSite {
+  server: HttpsServer
+  handle(req: IncomingMessage, res: ServerResponse, url: URL, token: string): boolean | Promise<boolean>
+}
+
+export async function withHub(
+  use: (origin: string, token: string) => Promise<void>,
+  site?: HubSite
+) {
+  const handle: RequestListener = async (req, res) => {
     const url = new URL(req.url!, 'http://127.0.0.1')
+    if (site && (await site.handle(req, res, url, token))) return
     const nonce = url.searchParams.get('nonce') ?? ''
     const reply = (body: unknown) => {
       res.setHeader('Content-Type', 'application/json')
@@ -30,11 +41,13 @@ export async function withHub(use: (origin: string, token: string) => Promise<vo
         })
     }
     res.writeHead(404).end()
-  })
+  }
+  const server = site?.server ?? createServer()
+  server.on('request', handle)
   try {
-    server.listen(41733, '127.0.0.1')
+    server.listen(site ? 3012 : 41733, '127.0.0.1')
     await once(server, 'listening')
-    await use('http://127.0.0.1:41733', token)
+    await use(site ? 'https://localhost:3012' : 'http://127.0.0.1:41733', token)
   } finally {
     server.close()
     server.closeAllConnections()

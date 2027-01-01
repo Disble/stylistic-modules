@@ -145,7 +145,10 @@ test('accept and reject under a filter update the document and counts', async ({
   for (const [card, action, remaining] of [[first, 'accept', 4], [second, 'reject', 3]] as const) {
     await pane.locator(`[data-suggestion-id="${card.id}"][data-action="${action}"]`).click()
     await expect(pending).toHaveCount(remaining)
-    await expect(pane.getByTestId('results-list-processed').locator(`li[data-suggestion-id="${card.id}"]`)).toHaveCount(1)
+    // The pane moves the card optimistically, before the host confirms the edit.
+    const processed = pane.getByTestId('results-list-processed').locator(`li[data-suggestion-id="${card.id}"]`)
+    await expect(processed).toHaveCount(1)
+    await expect(processed).toHaveAttribute('data-card-state', action === 'accept' ? 'accepted' : 'rejected', { timeout: 45000 })
     expect(await host.text()).toBe(changed)
     await expect.poll(host.savedText).toBe(changed)
     await expect(items(pane)).toHaveCount(11)
@@ -175,10 +178,10 @@ test('scrollbars follow live theme changes', async ({ pane, host }, info) => {
   for (const theme of ['dark', 'light'] as const) {
     await host.theme(theme)
     await expect.poll(() => results.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
-    await results.screenshot({ path: info.outputPath(theme + '.png') })
-    await info.attach(theme, { path: info.outputPath(theme + '.png') })
-    record('theme', { theme, scheme: await results.evaluate(el => getComputedStyle(el).colorScheme) })
     await expect(results).toHaveCSS('color-scheme', theme)
     await expect(pane.locator('html')).toHaveCSS('color-scheme', theme)
+    record('theme', { theme, scheme: await results.evaluate(el => getComputedStyle(el).colorScheme) })
+    await results.screenshot({ path: info.outputPath(theme + '.png') })
+    await info.attach(theme, { path: info.outputPath(theme + '.png') })
   }
 })

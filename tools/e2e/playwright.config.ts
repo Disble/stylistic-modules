@@ -12,5 +12,9 @@ export default defineConfig({
   maxFailures: 1,
   outputDir: run + '/tests',
   reporter: [['list'], ['json', { outputFile: run + '/results.json' }]],
-  use: { trace: 'retain-on-failure' }
+  projects: [
+    { name: 'obsidian' },
+    // Reading inquiry context from Word can take a round trip per pending paragraph.
+    { name: 'word', timeout: 180000, expect: { timeout: 15000 } }
+  ]
 })

@@ -1,36 +1,59 @@
 import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test as base } from '@playwright/test'
 import type { Frame, Page } from '@playwright/test'
 import { withHub } from './hub'
 import { withObsidian } from './obsidian'
+import { Startup } from './startup'
 
-interface Host {
+export interface Host {
   page: Page
   reset(): Promise<Frame>
   theme(value: 'light' | 'dark'): Promise<void>
   width(px: number): Promise<void>
   text(): Promise<string>
-  savedText(): string
+  savedText(): string | Promise<string>
 }
 
 export const test = base.extend<{ pane: Frame }, { host: Host }>({
-  host: [async ({}, use) => {
-    await withHub((origin, token) => withObsidian(origin, token, use))
-  }, { scope: 'worker', timeout: 60000 }],
+  host: [async ({}, use, worker) => {
+    const startup = new Startup(join(worker.project.outputDir, worker.project.name))
+    try {
+      startup.log('Start loopback Hub')
+      if (worker.project.name === 'word') {
+        const { withWord } = await import('./word')
+        await withWord(startup, use)
+      } else await withHub((origin, token) => withObsidian(startup, origin, token, use))
+    } catch (error) {
+      startup.log(String(error))
+      throw error
+    }
+  }, { scope: 'worker', timeout: 300000 }],
   pane: async ({ host }, use, info) => {
     const lines: string[] = []
     const log = (message: { text(): string }) => lines.push(message.text())
     const error = (e: Error) => lines.push(e.stack ?? e.message)
+    const { tracing } = host.page.context()
+    await tracing.start({ screenshots: true, snapshots: true, sources: true })
     host.page.on('console', log).on('pageerror', error)
+    let ready = false
     try {
-      await use(await host.reset())
+      const pane = await host.reset()
+      ready = true
+      await use(pane)
     } finally {
       host.page.off('console', log).off('pageerror', error)
-      if (info.status !== info.expectedStatus) {
-        writeFileSync(info.outputPath('console.txt'), lines.join('\n'))
-        await info.attach('console', { path: info.outputPath('console.txt') })
-        await host.page.screenshot({ path: info.outputPath('failure.png') })
-        await info.attach('failure', { path: info.outputPath('failure.png') })
+      const failed = !ready || (info.status !== 'skipped' && info.status !== info.expectedStatus)
+      try {
+        if (failed) {
+          writeFileSync(info.outputPath('console.txt'), lines.join('\n'))
+          await info.attach('console', { path: info.outputPath('console.txt') })
+          await host.page.screenshot({ path: info.outputPath('failure.png'), timeout: 3000 })
+          await info.attach('failure', { path: info.outputPath('failure.png') })
+        }
+      } finally {
+        await tracing.stop(failed ? { path: info.outputPath('trace.zip') } : {})
+        if (failed) await info.attach('trace', { path: info.outputPath('trace.zip') })
       }
     }
   }

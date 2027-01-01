@@ -1,5 +1,6 @@
 import { chromium, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { hostFile, type Startup } from './startup'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -101,29 +102,39 @@ function session(page: Page, vault: string, target: string) {
   return { page, reset, theme, width, text, savedText }
 }
 
-export async function withObsidian(origin: string, token: string, use: (host: ReturnType<typeof session>) => Promise<void>) {
+export async function withObsidian(startup: Startup, origin: string, token: string, use: (host: ReturnType<typeof session>) => Promise<void>) {
+  const exe = hostFile('STYLISTIC_E2E_OBSIDIAN', join(process.env.LOCALAPPDATA!, 'Programs/Obsidian/Obsidian.exe'))
+  startup.log('Prepare isolated vault and bundle')
   const { dir, profile, vault, target } = prepare(origin, token)
-  const child = spawn(join(process.env.LOCALAPPDATA!, 'Programs/Obsidian/Obsidian.exe'), [
+  startup.log('Launch Obsidian')
+  const child = spawn(exe, [
     '--user-data-dir=' + profile, '--remote-debugging-port=0', '--disable-background-networking',
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--proxy-server=http://127.0.0.1:0', '--start-minimized'
-  ], { stdio: 'ignore', windowsHide: true, env: { ...process.env, APPDATA: dir, TEMP: dir, TMP: dir } })
+  ], { windowsHide: true, env: { ...process.env, APPDATA: dir, TEMP: dir, TMP: dir } })
+  startup.watch(child)
   const stop = () => { if (child.exitCode === null && !child.killed) child.kill() }
   process.once('exit', stop)
   try {
     await once(child, 'spawn')
+    startup.log(`PID ${child.pid}: wait for isolated CDP endpoint`)
     const portFile = join(profile, 'DevToolsActivePort')
     await expect(() => expect(readFileSync(portFile, 'utf8')).toMatch(/^\d+\r?\n\/devtools\/browser\//)).toPass({ timeout: 15000 })
     const [port, endpoint] = readFileSync(portFile, 'utf8').trim().split(/\r?\n/)
     if (!child.pid || child.exitCode !== null || /^4173[012]$/.test(port)) throw Error('Isolated profile not active')
-    const browser = await chromium.connectOverCDP('ws://127.0.0.1:' + port + endpoint)
+    startup.log('Attach to isolated renderer on ' + port)
+    const browser = await chromium.connectOverCDP('ws://127.0.0.1:' + port + endpoint, { timeout: 10000 })
     try {
       const findPage = () => browser.contexts().flatMap(context => context.pages()).find(p => p.url().startsWith('app://obsidian.md/index.html'))
       await expect.poll(() => !!findPage(), { timeout: 15000 }).toBe(true)
       const page = findPage()!
-      await page.waitForFunction(() => !!window.app?.vault?.adapter?.getBasePath())
-      expect(resolve(await page.evaluate(() => window.app.vault.adapter.getBasePath()))).toBe(vault)
-      await page.getByRole('button', { name: 'Trust author and enable plugins' }).click()
-      await page.waitForFunction(id => !!window.app.plugins.plugins[id] && window.app.workspace.getLeavesOfType('markdown').length > 0, id)
+      await startup.ready(page, async () => {
+        startup.log('Check synthetic vault')
+        await page.waitForFunction(() => !!window.app?.vault?.adapter?.getBasePath(), null, { timeout: 8000 })
+        expect(resolve(await page.evaluate(() => window.app.vault.adapter.getBasePath()))).toBe(vault)
+        startup.log('Enable plugin and wait for editor')
+        await page.getByRole('button', { name: 'Trust author and enable plugins' }).click({ timeout: 8000 })
+        await page.waitForFunction(id => !!window.app.plugins.plugins[id] && window.app.workspace.getLeavesOfType('markdown').length > 0, id, { timeout: 10000 })
+      })
       console.log('Isolated Obsidian PID', child.pid, 'CDP', port, 'Hub', origin)
       await use(session(page, vault, target))
     } finally {
