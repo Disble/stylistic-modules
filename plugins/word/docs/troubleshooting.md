@@ -283,6 +283,18 @@ apply workflow owns Track Changes activation.
 
 ---
 
+### "No se pudo cambiar la propuesta. La sugerencia sigue como estaba." on a paragraph-wide suggestion
+
+**Symptom:** Editing or restoring a pending suggestion whose operational wrapper covers a complete paragraph fails, and the card shows "No se pudo cambiar la propuesta. La sugerencia sigue como estaba." The inline case still works.
+
+**Cause:** Real Word can return the operational wrapper's `w:sdtContent` as block-level content: a whole `w:p` with paragraph attributes and `w:pPr` (for example `w:ind`), plus custom XML insertion-range markers both outside and inside the paragraph. `updatedProposalPackage` assumed inline content, wrapped that paragraph in another `w:p`, and the revision serializer then refused `w:customXmlInsRangeEnd` or the nested `w:p`. The update workflow also swallowed the thrown error, so only the generic failure reached the task pane.
+
+**Fix:** The package builder now validates the wrapper shape and revision ownership before flattening or rejecting anything, detects a block-level wrapper, runs the revision helpers on the paragraph's inner content, and reconstructs the preserved paragraph with its original attributes, `w:pPr`, inherited namespace declarations and both marker layers instead of nesting paragraphs. Multiple paragraphs, unsupported block siblings, tracked revisions outside the tagged replacement and revisions nested in deleted text fail closed with an explicit `UnsupportedContent` reason rather than being rejected or dropped. A complete paragraph that is a list item (`w:numPr`) or ends a section (`w:sectPr`) is refused too, because the rebuilt package has no numbering or header parts and this was not checked in real Word. The original text recovered from the mark must also match the suggestion's anchor, ignoring spacing and hyphens; otherwise text the author typed untracked in or beside the mark would be marked as deleted. All these checks run before Word is changed, so the card still shows the generic message and the document stays as it was. `SuggestionUpdateWorkflow` logs only an allowlisted error code and controlled structural reason, never arbitrary host messages, document text or OOXML.
+
+**Why tests missed it:** Proposal-update fixtures were built by passing inline children to `buildPackage`, so `w:sdtContent` could never contain a block-level `w:p` with outer and inner custom XML markers. Regression tests now drive the public `UpdateSuggestionCommand` path with synthetic block wrappers and cover paragraph attributes, `w:pPr`, inherited namespace declarations, run formatting, both marker layers, consecutive edits, unrelated revisions outside the tagged replacement, unsupported block structures and safe allowlisted failure logging.
+
+---
+
 ### "No se encontraron sugerencias editoriales"
 
 **Symptom:** The status bar shows this message even though the document contains text.

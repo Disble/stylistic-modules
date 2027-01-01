@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { bodyOf, buildPackage } from '../package/package'
+import { bodyOf, buildPackage, buildPackageFromBody } from '../package/package'
 import { PKG, RELS_TYPE, W } from '../package/package.constants'
 import { part } from '../package/package.helpers'
 import { childrenW, elementChildren, isW } from '../dom/dom.helpers'
@@ -10,6 +10,14 @@ import { parseXml, serialize } from '../xml/xml'
 import { escapeAttribute } from '../xml/xml.helpers'
 import { markdownFormatting } from '../../formatting/formatting'
 import { UnsupportedContent } from '../unsupportedContent/unsupportedContent'
+import {
+  blockWrapperPartsOf,
+  editableNodesOf,
+  inheritedRootAttributes,
+  preservedParagraphXml,
+  validateOriginalText,
+  validateTargetRevisions,
+} from './updateProposal.helpers'
 import type { Meta } from '../revise/revise.types'
 import type { ProposalUpdateInput } from './updateProposal.types'
 
@@ -83,11 +91,14 @@ function takeCommentMarkers(parent: Node, markers: Element[]): void {
   }
 }
 
-/** Finds the first revision of one kind in document order. */
+/** Finds the first revision of one kind in document order, except those of the paragraph mark. */
 function firstRevisionOf(node: Node, names: string[]): Element | null {
   const kids = elementChildren(node)
   for (let i = 0; i < kids.length; i++) {
     const child = kids[i] as Element
+    if (isW(child, 'pPr')) {
+      continue
+    }
     if (names.indexOf(child.localName) >= 0 && isW(child, child.localName)) {
       return child
     }
@@ -216,8 +227,7 @@ function copiedCommentsPart(doc: Document, ids: string[]): string | undefined {
 }
 
 /** Adds the comments relationship and the copied comments part to the rebuilt package. */
-function withCommentsPart(paragraphInner: string, commentsPart: string): string {
-  const base = buildPackage(paragraphInner)
+function withCommentsPart(base: string, commentsPart: string): string {
   const rels = part(
     '/word/_rels/document.xml.rels',
     RELS_TYPE,
@@ -354,20 +364,27 @@ export function updatedProposalPackage(wrapperOoxml: string, input: ProposalUpda
     }
   }
 
+  const block = blockWrapperPartsOf(wrapperContent)
+  const container = block ? block.paragraph : wrapperContent
+  const scopeNodes = editableNodesOf(container)
+  const tracked = validateTargetRevisions(scopeNodes, inner)
+
   const meta = firstMeta(wrapperContent) || { author: 'Stylistic', date: new Date().toISOString() }
   const maxId = highestId(wrapperContent)
   const markers: Element[] = []
   flattenTaggedSdt(wrapperContent, input.innerTag)
   takeCommentMarkers(wrapperContent, markers)
 
-  let content = ''
-  for (let i = 0; i < wrapperContent.childNodes.length; i++) {
-    content += serialize(wrapperContent.childNodes[i] as Node)
-  }
+  const content = editableNodesOf(container)
+    .map((node) => serialize(node))
+    .join('')
   if (content.length === 0) {
     throw new UnsupportedContent('The operational wrapper is empty')
   }
   const originalPackage = resolve(buildPackage(content), 'reject')
+  if (tracked) {
+    validateOriginalText(bodyOf(originalPackage), input.anchor)
+  }
   const boundary = extractBoundaryCustomXmlMarkers(originalPackage)
   const formatting = markdownFormatting(input.suggestedText, input.anchor)
   const changePackage = formatting
@@ -414,13 +431,22 @@ export function updatedProposalPackage(wrapperOoxml: string, input: ProposalUpda
     serializeAll(outsideNodes) +
     boundary.trailing.join('')
 
+  const basePackage = block
+    ? buildPackageFromBody(
+        serializeAll(block.before) +
+          preservedParagraphXml(block.paragraph, finalContent) +
+          serializeAll(block.after),
+        undefined,
+        inheritedRootAttributes(block.paragraph)
+      )
+    : buildPackage(finalContent)
   const ids = markerCommentIds(markers)
   if (ids.length === 0) {
-    return buildPackage(finalContent)
+    return basePackage
   }
   const commentsPart = copiedCommentsPart(doc, ids)
   if (!commentsPart) {
     throw new UnsupportedContent('The wrapper package has no comments part for its comment markers')
   }
-  return withCommentsPart(finalContent, commentsPart)
+  return withCommentsPart(basePackage, commentsPart)
 }

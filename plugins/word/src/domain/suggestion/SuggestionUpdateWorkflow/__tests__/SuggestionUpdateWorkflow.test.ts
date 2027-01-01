@@ -153,4 +153,140 @@ describe("SuggestionUpdateWorkflow", () => {
     expect(calls).toEqual(["update:s1:nuevo"]);
     expect(ledger.current.suggestion.suggestedText).toBe("nuevo");
   });
+
+  it("logs the real update failure with a safe code and reason when the host write throws", async () => {
+    const ledger = new FakeLedger();
+    const failure = new Error("Unsupported element in the operational wrapper content: w:tbl");
+    failure.name = "UnsupportedContent";
+    const port: ISuggestionUpdatePort = {
+      updatePendingSuggestion: vi.fn(async () => {
+        throw failure;
+      }),
+    };
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      await expect(
+        new SuggestionUpdateWorkflow(port, ledger).updateSuggestion(entry().suggestion, "nuevo")
+      ).resolves.toEqual({ status: "failed" });
+      expect(errorLog).toHaveBeenCalledWith("[SuggestionUpdateWorkflow] Proposal update failed.", {
+        suggestionId: "s1",
+        code: "UnsupportedContent",
+        reason: "Unsupported element in the operational wrapper content: w:tbl",
+      });
+      expect(ledger.saved).toEqual([]);
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it("logs only a safe code and reason for host errors, including escaped XML and partial text", async () => {
+    const ledger = new FakeLedger();
+    const failure = new Error("  host   failed: perro y &lt;w:p&gt; El perro\n  corre  ");
+    failure.name = "GeneralException";
+    const port: ISuggestionUpdatePort = {
+      updatePendingSuggestion: vi.fn(async () => {
+        throw failure;
+      }),
+    };
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      await expect(
+        new SuggestionUpdateWorkflow(port, ledger).updateSuggestion(entry().suggestion, "nuevo")
+      ).resolves.toEqual({ status: "failed" });
+      expect(errorLog).toHaveBeenCalledWith("[SuggestionUpdateWorkflow] Proposal update failed.", {
+        suggestionId: "s1",
+        code: "HostError",
+        reason: "host-error",
+      });
+      const logged = JSON.stringify(errorLog.mock.calls[0]);
+      expect(logged).not.toContain("perro");
+      expect(logged).not.toContain("&lt;");
+      expect(logged).not.toContain("<w:");
+      expect(logged).not.toContain("host   failed");
+      expect(logged).not.toContain("GeneralException");
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it("logs only allowlisted structural reasons for unsupported content failures", async () => {
+    const ledger = new FakeLedger();
+    const failure = new Error("El perro &lt;w:p&gt; no es un mensaje controlado");
+    failure.name = "UnsupportedContent";
+    const port: ISuggestionUpdatePort = {
+      updatePendingSuggestion: vi.fn(async () => {
+        throw failure;
+      }),
+    };
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      await expect(
+        new SuggestionUpdateWorkflow(port, ledger).updateSuggestion(entry().suggestion, "nuevo")
+      ).resolves.toEqual({ status: "failed" });
+      expect(errorLog).toHaveBeenCalledWith("[SuggestionUpdateWorkflow] Proposal update failed.", {
+        suggestionId: "s1",
+        code: "UnsupportedContent",
+        reason: "unsupported-content",
+      });
+      const logged = JSON.stringify(errorLog.mock.calls[0]);
+      expect(logged).not.toContain("perro");
+      expect(logged).not.toContain("&lt;");
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it.each([
+    "Unsupported original text in the operational wrapper",
+    "Expected exactly one w:p in the operational wrapper content, found 2",
+    "Unsupported paragraph property in the operational wrapper: w:numPr",
+  ])("logs the controlled reason: %s", async (message) => {
+    const failure = Object.assign(new Error(message), { name: "UnsupportedContent" });
+    const port: ISuggestionUpdatePort = {
+      updatePendingSuggestion: vi.fn(async () => {
+        throw failure;
+      }),
+    };
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      await new SuggestionUpdateWorkflow(port, new FakeLedger()).updateSuggestion(
+        entry().suggestion,
+        "nuevo"
+      );
+      expect(errorLog.mock.calls[0]?.[1]).toEqual({
+        suggestionId: "s1",
+        code: "UnsupportedContent",
+        reason: message,
+      });
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it.each([
+    ["ItemNotFound", "ItemNotFound"],
+    ["GeneralException", "GeneralException"],
+    ["El_perro_corre", "HostError"],
+  ])("logs the Word error code %s as %s, without its message", async (code, logged) => {
+    const failure = Object.assign(new Error("El perro corre."), { code });
+    const port: ISuggestionUpdatePort = {
+      updatePendingSuggestion: vi.fn(async () => {
+        throw failure;
+      }),
+    };
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      await new SuggestionUpdateWorkflow(port, new FakeLedger()).updateSuggestion(
+        entry().suggestion,
+        "nuevo"
+      );
+      expect(errorLog.mock.calls[0]?.[1]).toEqual({
+        suggestionId: "s1",
+        code: logged,
+        reason: "host-error",
+      });
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
 });

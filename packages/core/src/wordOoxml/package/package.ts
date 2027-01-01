@@ -17,8 +17,12 @@ export function bodyOf(ooxml: string): Element {
   throw new Error('No w:body in /word/document.xml')
 }
 
-/** A flat OPC package holding one paragraph, with the comments part when comments are given. */
-export function buildPackage(paragraphInner: string, comments?: string[]): string {
+/** A flat OPC package holding the given document body content, with the comments part when comments are given. */
+export function buildPackageFromBody(
+  bodyInner: string,
+  comments?: string[],
+  rootAttributes?: string
+): string {
   const hasComments = !!comments && comments.length > 0
   let out = '<pkg:package xmlns:pkg="' + PKG + '">'
   out += part(
@@ -39,9 +43,11 @@ export function buildPackage(paragraphInner: string, comments?: string[]): strin
     '/word/document.xml',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml',
     '<w:document xmlns:w="' + W + '" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"' +
-      ' xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:body><w:p>' +
-      paragraphInner +
-      '</w:p></w:body></w:document>'
+      ' xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"' +
+      (rootAttributes || '') +
+      '><w:body>' +
+      bodyInner +
+      '</w:body></w:document>'
   )
   if (hasComments) {
     out += part(
@@ -51,4 +57,9 @@ export function buildPackage(paragraphInner: string, comments?: string[]): strin
     )
   }
   return out + '</pkg:package>'
+}
+
+/** A flat OPC package holding one paragraph, with the comments part when comments are given. */
+export function buildPackage(paragraphInner: string, comments?: string[]): string {
+  return buildPackageFromBody('<w:p>' + paragraphInner + '</w:p>', comments)
 }

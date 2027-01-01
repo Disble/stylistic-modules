@@ -77,6 +77,67 @@ export function pendingWrapperPackage(options: {
   return buildPackage(wrapper, comments);
 }
 
+/** Builds a flat OPC package whose document body holds the given block content. */
+function blockPackage(bodyXml: string, rootAttributes = ""): string {
+  const pkg = "http://schemas.microsoft.com/office/2006/xmlPackage";
+  const part = (name: string, contentType: string, xml: string) =>
+    `<pkg:part pkg:name="${name}" pkg:contentType="${contentType}"><pkg:xmlData>${xml}</pkg:xmlData></pkg:part>`;
+  return (
+    `<pkg:package xmlns:pkg="${pkg}">` +
+    part(
+      "/_rels/.rels",
+      "application/vnd.openxmlformats-package.relationships+xml",
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'
+    ) +
+    part(
+      "/word/document.xml",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+      `<w:document xmlns:w="${W}" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"${rootAttributes}><w:body>${bodyXml}</w:body></w:document>`
+    ) +
+    `</pkg:package>`
+  );
+}
+
+/** Builds the synthetic OOXML of one pending block-level replace mark wrapping a whole paragraph. */
+export function pendingBlockWrapperPackage(options: {
+  suggestion: Suggestion;
+  title: string;
+  innerTag: string;
+  proposedText?: string;
+  inheritedNamespace?: boolean;
+}): string {
+  const { suggestion: target, title, innerTag } = options;
+  const wrapperTag = `stylistic-operational-wrapper:${target.id}`;
+  const proposed = options.proposedText ?? target.suggestedText ?? "";
+  const inheritedAttribute = options.inheritedNamespace ? ' w17:flag="kept"' : "";
+  const inheritedProperty = options.inheritedNamespace ? "<w17:mark/>" : "";
+  const paragraph =
+    `<w:p${inheritedAttribute} w14:paraId="47F97D83" w14:textId="77777777" w:rsidR="00917A72" w:rsidRDefault="00D701F3">` +
+    `<w:pPr><w:ind w:left="720"/>${inheritedProperty}</w:pPr>` +
+    `<w:customXmlInsRangeStart w:id="11" w:author="Alejandro Arias" w:date="2026-12-31T02:31:00Z"/>` +
+    `<w:sdt><w:sdtPr><w:alias w:val="${escapeAttribute(target.anchor)}"/><w:tag w:val="${escapeAttribute(innerTag)}"/><w:id w:val="50"/>` +
+    `<w:placeholder><w:docPart w:val="DefaultPlaceholder_-1854013440"/></w:placeholder>` +
+    `<w15:appearance w15:val="hidden"/></w:sdtPr><w:sdtContent>` +
+    `<w:customXmlInsRangeEnd w:id="12"/>` +
+    `<w:ins w:id="3" w:author="Alejandro Arias" w:date="2026-12-31T02:31:00Z"><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${escapeText(proposed)}</w:t></w:r></w:ins>` +
+    `<w:customXmlInsRangeStart w:id="14" w:author="Alejandro Arias" w:date="2026-12-31T02:31:00Z"/>` +
+    `</w:sdtContent></w:sdt>` +
+    `<w:customXmlInsRangeEnd w:id="15"/>` +
+    `<w:del w:id="5" w:author="Alejandro Arias" w:date="2026-12-31T02:31:00Z"><w:r><w:rPr><w:b/></w:rPr><w:delText>${escapeText(target.anchor)}</w:delText></w:r></w:del>` +
+    `</w:p>`;
+  const wrapperContent =
+    `<w:customXmlInsRangeEnd w:id="10"/>` +
+    paragraph +
+    `<w:customXmlInsRangeStart w:id="16" w:author="Alejandro Arias" w:date="2026-12-31T02:31:00Z"/>`;
+  const wrapper =
+    `<w:sdt><w:sdtPr><w:tag w:val="${wrapperTag}"/><w:alias w:val="${escapeAttribute(title)}"/></w:sdtPr>` +
+    `<w:sdtContent>${wrapperContent}</w:sdtContent></w:sdt>`;
+  const rootAttributes = options.inheritedNamespace
+    ? ' xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:w17="urn:test:w17" mc:Ignorable="w14 w15 w17"'
+    : "";
+  return blockPackage(wrapper, rootAttributes);
+}
+
 /** Minimal XML text escaping for fixture construction. */
 function escapeText(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -101,19 +162,30 @@ function findWrapper(doc: Document, tag: string): Element {
   throw new Error("No wrapper " + tag);
 }
 
+/** Appends the element children of one node into a target document node. */
+function appendImportedElements(doc: Document, target: Node, source: Node): void {
+  for (let child = source.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType === 1) {
+      target.appendChild(doc.importNode(child as Element, true));
+    }
+  }
+}
+
 /** Replaces one wrapper's content in a full flat package. */
 function replaceWrapperContent(packageXml: string, tag: string, inserted: string): string {
   const doc = parseXml(packageXml);
   const wrapper = findWrapper(doc, tag);
   const content = childrenW(wrapper, "sdtContent")[0];
   if (!content) throw new Error("No wrapper content");
+  const blockWrapper = childrenW(content, "p").length > 0;
   while (content.firstChild) content.removeChild(content.firstChild);
-  const insertedParagraph = childrenW(bodyOf(inserted), "p")[0];
-  if (!insertedParagraph) throw new Error("No inserted paragraph");
-  for (let child = insertedParagraph.firstChild; child; child = child.nextSibling) {
-    if (child.nodeType === 1) {
-      content.appendChild(doc.importNode(child as Element, true));
-    }
+  const insertedBody = bodyOf(inserted);
+  if (blockWrapper) {
+    appendImportedElements(doc, content, insertedBody);
+  } else {
+    const insertedParagraph = childrenW(insertedBody, "p")[0];
+    if (!insertedParagraph) throw new Error("No inserted paragraph");
+    appendImportedElements(doc, content, insertedParagraph);
   }
   const body = doc.getElementsByTagNameNS(W, "body")[0] as Element;
   return packageXml.replace(
@@ -171,6 +243,10 @@ export function resolvedPackage(
   const wrapper = findWrapper(doc, wrapperTag);
   const content = childrenW(wrapper, "sdtContent")[0] as Element;
   flattenInner(content, innerTag);
+  const blockParagraph = childrenW(content, "p")[0];
+  if (blockParagraph) {
+    return resolve(blockPackage(serialize(blockParagraph)), action);
+  }
   let inner = "";
   for (let c = content.firstChild; c; c = c.nextSibling) inner += serialize(c);
   return resolve(buildPackage(inner), action);

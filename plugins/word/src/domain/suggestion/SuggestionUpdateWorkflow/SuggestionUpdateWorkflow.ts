@@ -1,7 +1,10 @@
+/* global console */
+
 import type { ProposalOrigin, UpdateOutcome } from "@stylistic/core";
 import type { Suggestion } from "@stylistic/ui";
 import type { ISuggestionUpdatePort } from "../../ports";
 import { proposalText } from "../SuggestionProposal";
+import { safeUpdateFailure } from "./SuggestionUpdateWorkflow.helpers";
 import type { SuggestionUpdateLedger } from "./SuggestionUpdateWorkflow.types";
 
 /** Changes a pending proposal without resolving it. */
@@ -32,7 +35,11 @@ export class SuggestionUpdateWorkflow {
       entry.origin === "alternative" ? "alternative" : (origin ?? "author");
     try {
       await this.updatePort.updatePendingSuggestion(target, text);
-    } catch {
+    } catch (error) {
+      console.error(
+        "[SuggestionUpdateWorkflow] Proposal update failed.",
+        safeUpdateFailure(error, target.id)
+      );
       return { status: "failed" };
     }
     await this.ledger.saveProposal(target.id, from, text, effectiveOrigin).catch(() => undefined);
