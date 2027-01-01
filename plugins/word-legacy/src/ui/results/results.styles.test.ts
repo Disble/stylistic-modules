@@ -23,6 +23,16 @@ describe('the category and state filter stylesheet', () => {
     expect(filters).not.toMatch(/display:\s*grid|position:\s*sticky|(^|[^-])\bgap:/)
   })
 
+  it('lets the rail wrap shrink to the row in Trident (S6)', function () {
+    expect(filters).toMatch(/\.rail-wrap \{[^}]*-ms-flex: 1 1 0px/)
+    expect(filters).toMatch(/\.rail-wrap \{[^}]*flex: 1 1 0px/)
+  })
+
+  it('keeps filter chips at their content width in Trident flex rows (S6)', function () {
+    expect(chip).toMatch(/\.chip \{[^}]*-ms-flex: 0 0 auto/)
+    expect(chip).toMatch(/\.chip \{[^}]*flex: 0 0 auto/)
+  })
+
   it('keeps the artboard spacing: 8 px under the button when closed, 12 px around groups when open (S8)', function () {
     expect(filters).toMatch(/\.filters \{[^}]*padding: var\(--space-8\) 0/)
     expect(filters).toMatch(/\.filter-selected-row \{[^}]*margin-top: var\(--space-8\)/)

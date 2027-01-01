@@ -143,7 +143,7 @@ p { margin: 0; }
 .chip-cloud .chip { margin: 0 var(--space-4) var(--space-4) 0; }
 .filter-panel-foot { display: -ms-flexbox; display: flex; -ms-flex-align: center; align-items: center; -ms-flex-pack: start; justify-content: flex-start; margin-top: var(--space-8); }
 .filter-selected-row { display: -ms-flexbox; display: flex; -ms-flex-align: center; align-items: center; height: 22px; min-width: 0; margin-top: var(--space-8); }
-.rail-wrap { position: relative; -ms-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; height: 22px; }
+.rail-wrap { position: relative; -ms-flex: 1 1 0px; flex: 1 1 0px; min-width: 0; height: 22px; }
 .rail-viewport { overflow-x: auto; overflow-y: hidden; height: 22px; -ms-overflow-style: none; scrollbar-width: none; }
 .rail-viewport::-webkit-scrollbar { display: none; }
 .rail-track { position: relative; display: -ms-inline-flexbox; display: inline-flex; -ms-flex-align: center; align-items: center; white-space: nowrap; }

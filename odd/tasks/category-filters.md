@@ -60,3 +60,21 @@ from `beta.5` (`a8074e5`). Spec: `design/results-filters/05-dos-filas.html` in t
 ## Log
 
 - **L1.** «Implement the design artboard design/results-filters/05-dos-filas.html»
+- **L2 (2026-12-31, evidence, T3 partial).** Real legacy pane in Trident (mshtml via PowerShell
+  `System.Windows.Forms.WebBrowser`, off-screen, `document.documentMode` 11, `Trident/7.0`; no
+  registry value was set) at 320 x 700 and 280 x 400, light and dark, with the built ES5 bundle,
+  its CSS and 60 synthetic cards (six known categories, one unknown, pending, accepted, rejected and
+  not applied). Two Trident flex defects were found and fixed: `.rail-wrap` kept its content width
+  with `-ms-flex: 1 1 auto` (arrows fell outside the row and the rail had no real overflow), and
+  with `1 1 0px` IE11 shrank the chips, so `.chip` got `-ms-flex: 0 0 auto`; both covered by
+  `results.styles.test.ts` (RED then GREEN). Measured after the fix: closed bar 69 px and chips 22 px
+  with 0, 1, 4 and 9 filters, one row, no row scrollbar and the pane font (S1, S2, S5, S6, S8, S12);
+  arrows only on overflow, 0.8 viewport width per click, disabled ends, fades shown, adaptation on
+  resize to 480 (S6); open panel with groups, counts, zeroes, several blue chips, «Limpiar
+  filtros», 12 px top-to-group and last-chip-to-next-group, and the list reachable at 400 px high
+  (S3, S4, S7, S8, S9); choosing, focus-following removal, «Todas», empty state and its button (S5,
+  S10, S11); focus walk across nine chips and redraw preserving focus and rail scroll (S6, S11);
+  accept and reject with a category filter updating counts; document `scrollHeight` equal to the
+  viewport in closed, open and resized states; no `window.onerror` or load errors (S6, S10). T3
+  stays open: the Edge artboard comparison at 280/320/390/480 and the real Word hosts are still to
+  be run.
