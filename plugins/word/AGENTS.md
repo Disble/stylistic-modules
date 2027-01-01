@@ -10,6 +10,7 @@ When working in this project, IMMEDIATELY read the corresponding skill file befo
 | Any test file (`.test.ts`), Office.js mocks, Word API assertions | `.claude/skills/stylistic-addon-testing/SKILL.md`        |
 | Debugging a regression, bug investigation, Word behavior mismatch  | `.claude/skills/stylistic-addon-debugging/SKILL.md`      |
 | Publishing a version, release, tag `word-vX.Y.Z`, signed hub module     | `../../.claude/skills/module-release/SKILL.md` |
+| Shared pane or plugin UI checks in real Obsidian or Word (`tools/e2e`) | `../../.claude/skills/e2e-real-hosts/SKILL.md` |
 
 ## Coding Standards
 
