@@ -1,5 +1,5 @@
-/** Decision state a suggestion can be filtered by; pending and confirming suggestions have none. */
-export type ResultsFilterState = 'accepted' | 'rejected' | 'failed'
+/** Decision state a suggestion can be filtered by; cards confirming in Word have none. */
+export type ResultsFilterState = 'pending' | 'accepted' | 'rejected' | 'failed'
 
 /** The two filter groups: editorial category and decision state. */
 export type ResultsFilterGroup = 'categories' | 'states'

@@ -39,6 +39,7 @@ export const REMOVE_FILTER_PREFIX = 'Quitar filtro: '
 
 /** The visible label of each state filter chip. */
 export const FILTER_STATE_LABELS = {
+  pending: GROUP_TITLES.active,
   accepted: CHIP_LABELS.accepted,
   rejected: CHIP_LABELS.rejected,
   failed: CHIP_LABELS.failed

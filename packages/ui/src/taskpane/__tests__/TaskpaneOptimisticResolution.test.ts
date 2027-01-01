@@ -305,15 +305,22 @@ describe("optimistic suggestion resolution", () => {
     };
     seed(deps, ["s-1", "s-2"]);
     const before = computeResultsPanelFilterCounts(getResultsPanelState().cards, NO_RESULTS_FILTER);
+    expect(before.states.pending).toBe(2);
 
     const done = acceptResultsPanelSuggestion("s-1");
-    expect(
-      computeResultsPanelFilterCounts(getResultsPanelState().cards, NO_RESULTS_FILTER)
-    ).toEqual(before);
+    const confirming = computeResultsPanelFilterCounts(
+      getResultsPanelState().cards,
+      NO_RESULTS_FILTER
+    );
+    expect(confirming.states.pending).toBe(before.states.pending - 1);
+    expect(confirming.states.accepted).toBe(before.states.accepted);
+    expect(confirming.states.failed).toBe(before.states.failed);
+    expect(confirming.statesAll).toBe(before.statesAll);
 
     pending.resolve(result());
     await done;
     const after = computeResultsPanelFilterCounts(getResultsPanelState().cards, NO_RESULTS_FILTER);
+    expect(after.states.pending).toBe(before.states.pending - 1);
     expect(after.states.accepted).toBe(before.states.accepted + 1);
     expect(after.states.failed).toBe(before.states.failed);
     expect(after.statesAll).toBe(before.statesAll);

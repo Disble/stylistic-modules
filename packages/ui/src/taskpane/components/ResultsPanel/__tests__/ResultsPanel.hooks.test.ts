@@ -109,7 +109,7 @@ describe("useResultsPanel", () => {
     expect(view.counts.categoriesAll).toBe(3);
     expect(view.counts.statesAll).toBe(3);
     expect(view.counts.categories.gramatica).toBe(3);
-    expect(view.counts.states).toEqual({ accepted: 1, rejected: 0, failed: 0 });
+    expect(view.counts.states).toEqual({ pending: 2, accepted: 1, rejected: 0, failed: 0 });
     expect(view.visibleCards).toHaveLength(3);
     expect(view.sections.map((section) => [section.id, section.count])).toEqual([
       ["active", 2],

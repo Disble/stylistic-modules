@@ -1,5 +1,4 @@
 import { RESULTS_FILTER_STATES } from '@stylistic/core'
-import type { ResultsFilterState } from '@stylistic/core'
 import { FILTER_STATE_LABELS } from '@stylistic/design'
 import type { FilterStateOption } from './filters.types'
 
@@ -22,8 +21,6 @@ export const FILTER_FOCUS_TRIGGER = 'trigger'
 export const FILTER_ALL_VALUE = 'all'
 
 /** The state options in their display order, with their copy. */
-export const FILTER_STATE_OPTIONS: ReadonlyArray<FilterStateOption> = [
-  { state: RESULTS_FILTER_STATES[0] as ResultsFilterState, label: FILTER_STATE_LABELS.accepted },
-  { state: RESULTS_FILTER_STATES[1] as ResultsFilterState, label: FILTER_STATE_LABELS.rejected },
-  { state: RESULTS_FILTER_STATES[2] as ResultsFilterState, label: FILTER_STATE_LABELS.failed }
-]
+export const FILTER_STATE_OPTIONS: ReadonlyArray<FilterStateOption> = RESULTS_FILTER_STATES.map(function (state) {
+  return { state: state, label: FILTER_STATE_LABELS[state] }
+})

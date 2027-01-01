@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NO_RESULTS_FILTER } from "@stylistic/core";
+import type { ResultsFilterState } from "@stylistic/core";
 import type { ResultsPanelCardState } from "../../ResultsPanelStore";
 import {
   computeResultsPanelFilterCounts,
@@ -68,18 +69,20 @@ const CARDS: readonly ResultsPanelCardState[] = [
 ];
 
 describe("ResultsPanelFilters", () => {
-  it("maps each card to its decision state, keeping today's failed and processed buckets", () => {
-    const idsFor = (states: readonly ("accepted" | "rejected" | "failed")[]) =>
+  it("maps each card to its decision state, with Por revisar as pending and the existing processed and failed buckets", () => {
+    const idsFor = (states: readonly ResultsFilterState[]) =>
       selectResultsPanelVisibleCards(CARDS, { categories: [], states }).map(
         (entry) => entry.suggestion.id
       );
 
+    expect(idsFor(["pending"])).toEqual(["pending-style"]);
     expect(idsFor(["accepted"])).toEqual(["accepted-grammar"]);
     expect(idsFor(["rejected"])).toEqual(["rejected-spelling"]);
     expect(idsFor(["failed"])).toEqual(["failed-unknown", "processed-pending"]);
+    expect(idsFor(["pending", "accepted"])).toEqual(["pending-style", "accepted-grammar"]);
   });
 
-  it("counts categories and states across both facets, ignoring unknown categories and pending states", () => {
+  it("counts categories and states across both facets, ignoring unknown categories and cards without a state", () => {
     const counts = computeResultsPanelFilterCounts(CARDS, NO_RESULTS_FILTER);
 
     expect(counts.categoriesAll).toBe(6);
@@ -88,7 +91,7 @@ describe("ResultsPanelFilters", () => {
     expect(counts.categories.gramatica).toBe(1);
     expect(counts.categories.ortografia).toBe(1);
     expect(counts.categories.tipografia).toBe(0);
-    expect(counts.states).toEqual({ accepted: 1, rejected: 1, failed: 2 });
+    expect(counts.states).toEqual({ pending: 1, accepted: 1, rejected: 1, failed: 2 });
   });
 
   it("shows every card by default and combines categories with states otherwise", () => {
@@ -115,7 +118,23 @@ describe("ResultsPanelFilters", () => {
     expect(counts.categories.estilo).toBe(1);
     expect(counts.categories.ortografia).toBe(0);
     expect(counts.statesAll).toBe(3);
-    expect(counts.states).toEqual({ accepted: 0, rejected: 0, failed: 1 });
+    expect(counts.states).toEqual({ pending: 1, accepted: 0, rejected: 0, failed: 1 });
+  });
+
+  it("shows Por revisar cards under pending and combines them with a category", () => {
+    expect(
+      selectResultsPanelVisibleCards(CARDS, { categories: [], states: ["pending"] }).map(
+        (entry) => entry.suggestion.id
+      )
+    ).toEqual(["pending-style"]);
+    expect(
+      selectResultsPanelVisibleCards(CARDS, { categories: ["estilo"], states: ["pending"] }).map(
+        (entry) => entry.suggestion.id
+      )
+    ).toEqual(["pending-style"]);
+    expect(
+      selectResultsPanelVisibleCards(CARDS, { categories: ["ortografia"], states: ["pending"] })
+    ).toEqual([]);
   });
 
   it("finishes the review only when the panel shows cards and none waits for the author", () => {

@@ -4,7 +4,7 @@ import type { ResultsPanelFilterState } from "./ResultsPanelFilters.types";
 
 /**
  * Returns the decision-state bucket that a card contributes to, or null while it
- * is pending review or still being confirmed in Word.
+ * is still being confirmed in Word. Cards in the "Por revisar" group are pending.
  */
 function getResultsPanelCardBucket(card: ResultsPanelCardState): ResultsPanelFilterState {
   if (card.isFailed) {
@@ -18,7 +18,7 @@ function getResultsPanelCardBucket(card: ResultsPanelCardState): ResultsPanelFil
     if (card.state === "rejected") return "rejected";
     return "failed";
   }
-  return null;
+  return card.cardGroup === "active" ? "pending" : null;
 }
 
 /** Maps one results-panel card to the category and decision state the filters read. */

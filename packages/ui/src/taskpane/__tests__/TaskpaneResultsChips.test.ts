@@ -119,7 +119,7 @@ describe("results panel filters", () => {
     resetTaskpaneShellState();
   });
 
-  it("counts categories and leaves pending cards out of every state bucket", () => {
+  it("counts categories and every state, with Por revisar cards in pending", () => {
     seedMixedPanel(createResultsPanelDeps());
 
     const counts = computeResultsPanelFilterCounts(getResultsPanelState().cards, NO_RESULTS_FILTER);
@@ -134,7 +134,7 @@ describe("results panel filters", () => {
       tipografia: 0,
       ortografia: 2,
     });
-    expect(counts.states).toEqual({ accepted: 0, rejected: 0, failed: 1 });
+    expect(counts.states).toEqual({ pending: 4, accepted: 0, rejected: 0, failed: 1 });
   });
 
   it("moves resolved cards into their state buckets while keeping their category", async () => {
@@ -146,7 +146,7 @@ describe("results panel filters", () => {
 
     const state = getResultsPanelState();
     const allCounts = computeResultsPanelFilterCounts(state.cards, NO_RESULTS_FILTER);
-    expect(allCounts.states).toEqual({ accepted: 1, rejected: 1, failed: 1 });
+    expect(allCounts.states).toEqual({ pending: 2, accepted: 1, rejected: 1, failed: 1 });
     expect(allCounts.categories.estilo).toBe(1);
 
     const acceptedStyle = {
@@ -180,6 +180,16 @@ describe("results panel filters", () => {
     expect(
       selectResultsPanelVisibleCards(allCards, { categories: ["estilo"], states: ["failed"] })
     ).toEqual([]);
+    expect(
+      selectResultsPanelVisibleCards(allCards, { categories: [], states: ["pending"] }).map(
+        (card) => card.suggestion.id
+      )
+    ).toEqual(["est1", "ort1", "lex1", "gra1"]);
+    expect(
+      selectResultsPanelVisibleCards(allCards, { categories: ["estilo"], states: ["pending"] }).map(
+        (card) => card.suggestion.id
+      )
+    ).toEqual(["est1"]);
   });
 
   it("resets the filters and closes the panel when new pipeline data lands", () => {
@@ -224,7 +234,7 @@ describe("results panel filters", () => {
             tipografia: 0,
             ortografia: 2,
           },
-          states: { accepted: 0, rejected: 0, failed: 1 },
+          states: { pending: 4, accepted: 0, rejected: 0, failed: 1 },
         },
         selection: { categories: ["estilo", "ortografia"], states: ["failed"] },
         isPanelOpen: false,
@@ -257,7 +267,7 @@ describe("results panel filters", () => {
             tipografia: 0,
             ortografia: 2,
           },
-          states: { accepted: 0, rejected: 0, failed: 1 },
+          states: { pending: 4, accepted: 0, rejected: 0, failed: 1 },
         },
         selection: NO_RESULTS_FILTER,
         isPanelOpen: true,
@@ -270,6 +280,7 @@ describe("results panel filters", () => {
 
     expect(markup).toContain("Tipografía");
     expect(markup).toContain("Puntuación");
+    expect(markup).toContain("Por revisar");
     expect(markup).toContain("Aceptadas");
     expect(markup).toContain("Rechazadas");
     expect(markup).toContain("No aplicadas");

@@ -11,14 +11,14 @@ from `beta.5` (`a8074e5`). Spec: `design/results-filters/05-dos-filas.html` in t
   filtros»; «mejores filtros serían los filtros de las clasificaciones, puntuación, léxico, estilo,
   ortografía, etc.»
 - **S2.** Categories: the real suggestion categories with the labels the cards already use, in the
-  artboard's order. States: Aceptadas, Rechazadas, No aplicadas. A suggestion whose category is not one
+  artboard's order. States: Por revisar, Aceptadas, Rechazadas, No aplicadas. A suggestion whose category is not one
   of the known ones is counted in Todas and never disappears from the default list.
 - **S3.** Several filters at once. Inside a group they add up; between groups they combine. No choice
   in a group means all of it. «Todas» in a group clears that group.
 - **S4.** Counts: a category's count respects the chosen states, a state's count respects the chosen
   categories, «Todas» of a group is the total under the other group's choice. Every filter is shown
-  even with 0. Cards still being confirmed in Word or pending review belong to no state filter, and
-  cards keep the state bucket they have today (see `getResultsPanelCardBucket`).
+  even with 0. «Por revisar» matches the cards in the «Por revisar» section. Cards still being
+  confirmed in Word remain outside the state filters (see `getResultsPanelCardBucket`).
 - **S5.** Closed: top row with the «Filtros» button, with the number of chosen filters when there is
   any («Filtros (4)»); bottom row with the chosen filters as removable chips, or the default «Todas»
   chip, without × and not removable, when there is none. Removing the last one brings «Todas» back.
@@ -57,6 +57,8 @@ from `beta.5` (`a8074e5`). Spec: `design/results-filters/05-dos-filas.html` in t
   320, 390 and 480 px, light and dark, compare computed styles and heights against
   `05-dos-filas.html`, review the PNGs, and run the checks.
 
+- [x] **T4.** «Por revisar» as the first state filter in the shared panel and Word before 2024 (S2, S4, L4).
+
 ## Log
 
 - **L1.** «Implement the design artboard design/results-filters/05-dos-filas.html»
@@ -81,3 +83,7 @@ from `beta.5` (`a8074e5`). Spec: `design/results-filters/05-dos-filas.html` in t
 - **L3 (2026-12-31, evidence, T3 closed).** Real Word 16.0.20625 and Obsidian 1.14.4 on
   2026-12-31; all checks passed at 401f19b; the old engine was checked through mshtml. Not
   checked: real Word 2016, the splitter's real minimum width and dark theme in Word.
+- **L4 (S2, S4).** «también, esto es para los plugins, estoy probando los filtros y me falta el filtro de Por revisar. También trabaja en eso. No debería ser complicado si la arquitectura esta bien hecha, si se complica es porque la arquitectura está mal hecha y habría que revisarla.»
+- **L5 (2027-01-01, evidence, T4).** RED then GREEN in core, ui and word-legacy; all suites pass. Real
+  Obsidian (run 1798824230100) and real Word (runs 1798824332290, 1798824958830): 60 cards, 24 pending,
+  5 pending of Estilo, 60 after clearing. Word before 2024 was checked with unit tests only.

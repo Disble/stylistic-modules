@@ -86,7 +86,7 @@ export function countResultsFilters(
   for (let index = 0; index < KNOWN_CATEGORIES.length; index++) {
     categories[(KNOWN_CATEGORIES[index] as { key: string }).key] = 0
   }
-  const states = { accepted: 0, rejected: 0, failed: 0 }
+  const states = { pending: 0, accepted: 0, rejected: 0, failed: 0 }
   let categoriesAll = 0
   let statesAll = 0
 

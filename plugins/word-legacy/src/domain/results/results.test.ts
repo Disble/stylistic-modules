@@ -24,17 +24,18 @@ describe('groups and buckets', () => {
     expect(sortByGroup(items, NONE).map(function (i) { return i.suggestion.id })).toEqual(['m', 'a', 'f'])
   })
 
-  it('keeps pending and confirming cards out of the state filters and maps closed cards to failed', () => {
+  it('maps Por revisar cards to pending, keeps confirming cards without a state and maps closed cards to failed', () => {
     const m = item('m', 'marked')
     expect(sortByGroup([m, item('n', 'marked')], { m: true }).map(function (i) { return i.suggestion.id })).toEqual(['n', 'm'])
-    expect(filterStateOf(m, NONE)).toBeNull()
+    expect(filterStateOf(m, NONE)).toBe('pending')
     expect(filterStateOf(m, { m: true })).toBeNull()
-    expect(filterStateOf(item('p', 'pending'), NONE)).toBeNull()
+    expect(filterStateOf(item('p', 'pending'), NONE)).toBe('pending')
     expect(filterStateOf(item('c', 'closed'), NONE)).toBe('failed')
     expect(filterStateOf(item('a', 'accepted'), NONE)).toBe('accepted')
     expect(filterStateOf(item('r', 'rejected'), NONE)).toBe('rejected')
     expect(filterStateOf(item('f', 'failed'), NONE)).toBe('failed')
     expect(filterStateOf(item('m2', 'marked'), { m2: true })).toBeNull()
+    expect(filterStateOf(item('a2', 'accepted'), { a2: true })).toBeNull()
   })
 })
 
@@ -49,7 +50,7 @@ describe('filters', () => {
 
   it('maps a card to its category and decision state', () => {
     expect(filterCardOf(items[0] as Item, NONE)).toEqual({ category: 'Estilo', state: 'accepted' })
-    expect(filterCardOf(items[2] as Item, NONE)).toEqual({ category: 'Estilo', state: null })
+    expect(filterCardOf(items[2] as Item, NONE)).toEqual({ category: 'Estilo', state: 'pending' })
   })
 
   it('counts every category and state with the shared core rules, leaving unknown categories in Todas', () => {
@@ -59,13 +60,16 @@ describe('filters', () => {
     expect(counts.categories.estilo).toBe(3)
     expect(counts.categories.ortografia).toBe(1)
     expect(counts.categories.tipografia).toBe(0)
-    expect(counts.states).toEqual({ accepted: 1, rejected: 1, failed: 1 })
+    expect(counts.states).toEqual({ pending: 2, accepted: 1, rejected: 1, failed: 1 })
   })
 
   it('filters by category and state with the shared core rules and keeps unknown cards in the default list', () => {
     expect(filterItems(items, NONE, NO_RESULTS_FILTER)).toEqual(items)
     expect(filterItems(items, NONE, { categories: ['estilo'], states: [] }).map(function (i) { return i.suggestion.id })).toEqual(['a', 'm', 'f'])
     expect(filterItems(items, NONE, { categories: [], states: ['failed'] }).map(function (i) { return i.suggestion.id })).toEqual(['f'])
+    expect(filterItems(items, NONE, { categories: [], states: ['pending'] }).map(function (i) { return i.suggestion.id })).toEqual(['m', 'u'])
+    expect(filterItems(items, NONE, { categories: ['estilo'], states: ['pending'] }).map(function (i) { return i.suggestion.id })).toEqual(['m'])
+    expect(filterItems(items, { m: true }, { categories: [], states: ['pending'] }).map(function (i) { return i.suggestion.id })).toEqual(['u'])
     expect(filterItems(items, NONE, { categories: ['estilo', 'ortografia'], states: ['accepted', 'rejected'] }).map(function (i) { return i.suggestion.id })).toEqual(['a', 'r'])
   })
 })

@@ -231,7 +231,7 @@ describe("restoreResultsPanel", () => {
     expect(computeResultsPanelFilterCounts(state.cards, NO_RESULTS_FILTER)).toMatchObject({
       categoriesAll: 5,
       statesAll: 5,
-      states: { accepted: 1, rejected: 0, failed: 2 },
+      states: { pending: 2, accepted: 1, rejected: 0, failed: 2 },
     });
   });
 

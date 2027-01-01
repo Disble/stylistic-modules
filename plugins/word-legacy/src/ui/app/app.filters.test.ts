@@ -171,7 +171,7 @@ describe('the category and state filter area', () => {
     expect(one(h.root, '.filters').textContent).not.toContain('Alta')
   })
 
-  it('lists the known categories in the artboard order and the three states, counting unknown categories in Todas (S2)', async function () {
+  it('lists the known categories in the artboard order and the four states, counting unknown categories in Todas (S2)', async function () {
     const h = mount()
     await h.settle()
     h.push({
@@ -193,7 +193,7 @@ describe('the category and state filter area', () => {
       'Tipografía:0',
       'Ortografía:1'
     ])
-    expect(optionsOf(h, 'states')).toEqual(['Todas:3', 'Aceptadas:2', 'Rechazadas:0', 'No aplicadas:0'])
+    expect(optionsOf(h, 'states')).toEqual(['Todas:3', 'Por revisar:1', 'Aceptadas:2', 'Rechazadas:0', 'No aplicadas:0'])
     choose(h, 'categories', 'estilo')
     togglePanel(h)
     expect(visibleIds(h)).toEqual(['e'])
@@ -235,7 +235,7 @@ describe('the category and state filter area', () => {
     expect(visibleIds(h)).toEqual(['er', 'ea', 'or', 'oa'])
   })
 
-  it('counts each group under the other choice, shows zeroes and leaves pending cards out of state filters (S4)', async function () {
+  it('counts each group under the other choice, shows zeroes and counts Por revisar cards as pending (S4)', async function () {
     const h = mount()
     await h.settle()
     h.push({
@@ -260,7 +260,7 @@ describe('the category and state filter area', () => {
       'Tipografía:0',
       'Ortografía:1'
     ])
-    expect(optionsOf(h, 'states')).toEqual(['Todas:7', 'Aceptadas:2', 'Rechazadas:1', 'No aplicadas:2'])
+    expect(optionsOf(h, 'states')).toEqual(['Todas:7', 'Por revisar:2', 'Aceptadas:2', 'Rechazadas:1', 'No aplicadas:2'])
     choose(h, 'states', 'rejected')
     choose(h, 'states', 'failed')
     expect(optionsOf(h, 'categories')).toEqual([
@@ -272,7 +272,7 @@ describe('the category and state filter area', () => {
       'Tipografía:0',
       'Ortografía:0'
     ])
-    expect(optionsOf(h, 'states')).toEqual(['Todas:7', 'Aceptadas:2', 'Rechazadas:1', 'No aplicadas:2'])
+    expect(optionsOf(h, 'states')).toEqual(['Todas:7', 'Por revisar:2', 'Aceptadas:2', 'Rechazadas:1', 'No aplicadas:2'])
     choose(h, 'categories', 'estilo')
     choose(h, 'categories', 'ortografia')
     expect(optionsOf(h, 'categories')).toEqual([
@@ -284,7 +284,42 @@ describe('the category and state filter area', () => {
       'Tipografía:0',
       'Ortografía:0'
     ])
-    expect(optionsOf(h, 'states')).toEqual(['Todas:6', 'Aceptadas:2', 'Rechazadas:1', 'No aplicadas:2'])
+    expect(optionsOf(h, 'states')).toEqual(['Todas:6', 'Por revisar:1', 'Aceptadas:2', 'Rechazadas:1', 'No aplicadas:2'])
+  })
+
+  it('filters Por revisar cards right after Todas, shows its chip and intersects it with a category (S2, S4)', async function () {
+    const h = mount()
+    await h.settle()
+    h.push({
+      phase: 'done',
+      items: [
+        item('e', 'marked', 'Estilo'),
+        item('o', 'marked', 'Ortografía'),
+        item('a', 'accepted', 'Estilo'),
+        item('r', 'rejected', 'Estilo'),
+        item('f', 'failed', 'Estilo')
+      ]
+    })
+    togglePanel(h)
+    expect(optionsOf(h, 'states')).toEqual(['Todas:5', 'Por revisar:2', 'Aceptadas:1', 'Rechazadas:1', 'No aplicadas:1'])
+    choose(h, 'states', 'pending')
+    expect(one(h.root, '.filter-panel [data-filter-group="states"][data-filter-value="pending"]').getAttribute('aria-pressed')).toBe('true')
+    togglePanel(h)
+    expect(visibleIds(h)).toEqual(['e', 'o'])
+    expect(one(h.root, '.filter-trigger').textContent).toBe('Filtros (1)')
+    expect(one<HTMLButtonElement>(h.root, '.filter-selected-row .chip-active').getAttribute('aria-label')).toBe('Quitar filtro: Por revisar')
+    togglePanel(h)
+    choose(h, 'categories', 'estilo')
+    expect(optionsOf(h, 'states')).toEqual(['Todas:4', 'Por revisar:1', 'Aceptadas:1', 'Rechazadas:1', 'No aplicadas:1'])
+    togglePanel(h)
+    expect(visibleIds(h)).toEqual(['e'])
+    expect(one(h.root, '.filter-trigger').textContent).toBe('Filtros (2)')
+    expect(all(h.root, '.filter-selected-row .chip-active').map(function (chip) { return chip.getAttribute('aria-label') })).toEqual([
+      'Quitar filtro: Estilo',
+      'Quitar filtro: Por revisar'
+    ])
+    one<HTMLButtonElement>(h.root, '.filter-selected-row .chip-active').click()
+    expect(one(h.root, '.filter-trigger').textContent).toBe('Filtros (1)')
   })
 
   it('shows the count on Filtros, removable chips or the default Todas, and brings Todas back after the last one (S5)', async function () {

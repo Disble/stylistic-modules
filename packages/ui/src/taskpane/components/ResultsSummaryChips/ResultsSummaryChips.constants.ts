@@ -28,8 +28,4 @@ export const FILTER_RAIL_NO_SCROLL: FilterRailState = {
 /** The state filter chips in their display order, with their labels. */
 export const FILTER_STATE_OPTIONS: ReadonlyArray<
   Readonly<{ state: ResultsFilterState; label: string }>
-> = [
-  { state: RESULTS_FILTER_STATES[0] as ResultsFilterState, label: FILTER_STATE_LABELS.accepted },
-  { state: RESULTS_FILTER_STATES[1] as ResultsFilterState, label: FILTER_STATE_LABELS.rejected },
-  { state: RESULTS_FILTER_STATES[2] as ResultsFilterState, label: FILTER_STATE_LABELS.failed },
-];
+> = RESULTS_FILTER_STATES.map((state) => ({ state, label: FILTER_STATE_LABELS[state] }));

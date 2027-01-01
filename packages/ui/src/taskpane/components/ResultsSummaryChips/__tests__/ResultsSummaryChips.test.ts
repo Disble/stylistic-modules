@@ -30,7 +30,7 @@ const COUNTS: ResultsFilterCounts = {
     tipografia: 0,
     ortografia: 56,
   },
-  states: { accepted: 128, rejected: 74, failed: 12 },
+  states: { pending: 70, accepted: 128, rejected: 74, failed: 12 },
 };
 
 /** Minimal row element the rail observes for resize. */
@@ -256,6 +256,19 @@ describe("ResultsSummaryChips", () => {
     expect(findByTestId(current, "results-filter-default")).toHaveLength(0);
   });
 
+  it("combines Por revisar with Estilo and removes only the state chip", () => {
+    const { tree } = setup({ open: true });
+    const labels = () =>
+      buttonsByTestId(tree(), "results-remove-filter-").map((chip) => chip.props["aria-label"]);
+    getByTestId(tree(), "results-filter-option-states-pending").props.onClick();
+    getByTestId(tree(), "results-filter-option-categories-estilo").props.onClick();
+    getByTestId(tree(), "results-filters-trigger").props.onClick();
+    expect(textOf(getByTestId(tree(), "results-filters-trigger"))).toBe("Filtros (2)");
+    expect(labels()).toEqual(["Quitar filtro: Estilo", "Quitar filtro: Por revisar"]);
+    getByTestId(tree(), "results-remove-filter-states-pending").props.onClick();
+    expect(labels()).toEqual(["Quitar filtro: Estilo"]);
+  });
+
   it("removes a chip and brings Todas back when the last one goes", () => {
     const { tree, changes } = setup({ selection: { categories: ["ortografia"], states: [] } });
 
@@ -298,20 +311,15 @@ describe("ResultsSummaryChips", () => {
     ]);
     expect(stateOptions.map(textOf)).toEqual([
       "Todas284",
+      "Por revisar70",
       "Aceptadas128",
       "Rechazadas74",
       "No aplicadas12",
     ]);
-    expect(categoryOptions.map((option) => option.props["aria-pressed"])).toEqual([
-      true,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-    ]);
-    expect(stateOptions[0]?.props["aria-pressed"]).toBe(true);
+    const categoryPressed = categoryOptions.map((option) => option.props["aria-pressed"]);
+    expect(categoryPressed).toEqual([true, false, false, false, false, false, false]);
+    const statePressed = stateOptions.map((option) => option.props["aria-pressed"]);
+    expect(statePressed).toEqual([true, false, false, false, false]);
 
     getByTestId(current, "results-filter-option-categories-estilo").props.onClick();
     current = tree();
