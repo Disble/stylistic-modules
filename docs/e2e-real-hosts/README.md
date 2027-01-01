@@ -1,15 +1,37 @@
-# Real-host E2E notes
+# Real-host E2E · Obsidian alpha
 
-These are process notes from checking the shared pane in real programs: Word, Obsidian and Word before 2024 (mshtml/Trident). They are notes, not a library. No reusable E2E library exists yet.
+[tools/e2e](../../tools/e2e/) runs six Playwright tests against the shared Stylistic pane in **real Obsidian on Windows**. It is private tooling, not a dependency of a plugin. The host program is the browser. Do not install Playwright browsers.
 
-## State and decision
+## Run it
 
-- **Playwright as it is** for its Chromium/Electron hosts (Word WebView2, Obsidian).
-- **A thin layer on top**: one host driver per program, one page facade, one stand-in Hub and one fixture model.
-- **No other testing library** while this stays little code.
-- **Use**: run before each beta, starting with Obsidian.
-- **Word before 2024** cannot be attached to with Playwright. It gets the same page facade backed by a PowerShell/WinForms bridge and `PrintWindow`.
-- **Checked**: real Word 16.0.20625, Obsidian 1.14.4 and the old engine through mshtml at commit `401f19b`. The interface below is a proposal; nobody built it yet.
+With the workspace dependencies installed, a standard per-user Obsidian installation and loopback port 41733 free, start in the repository root:
+
+```bash
+cd tools/e2e
+bun run e2e:obsidian
+bun run e2e:obsidian --grep scrollbars
+```
+
+The second command is an alternative to running everything. Give `--grep` any part of a test title from [pane.e2e.ts](../../tools/e2e/pane.e2e.ts). Neither CI nor hooks open Obsidian. `bun run verify` here only checks types.
+
+| Title fragment | What it checks |
+| --- | --- |
+| `filter by category` | Counts across both groups, combined selections, clearing and recovery from an empty result |
+| `selected filters` | One row and unchanged height with 1, 4 and 9 filters, arrows, Tab visibility, removal and «Todas» at 280 and 480 px |
+| `wheel` | The list scrolls, not the document, including at the end and over settings at both widths |
+| `accept and reject` | A filtered decision updates counts; only acceptance changes the editor and saved text |
+| `inquiry` | A scrollable conversation with «Diferencias» open does not increase the document height |
+| `scrollbars` | Native controls follow dark then light in the same open frame |
+
+Read `dist/e2e/<run>/results.json` for durations and measurements (test annotations). Under `tests/` in that run are the theme screenshots and, for a failed pane test, the console, screenshot and Playwright trace. The first failure stops the run rather than opening another window. Rerun just that test with `--grep`.
+
+## What runs, and what does not
+
+- One worker opens one instance. A fresh profile and one synthetic note live in an ignored `dist/e2e/session-*` directory. The host reads the CDP endpoint only from that profile and checks the vault path before trusting it. It requests a minimized launch; it does not send global input.
+- The host bundles the worktree's plugin directly into that vault. Only this copy points to the stand-in at `127.0.0.1:41733`, before any plugin code runs. The stand-in answers proof, availability, inquiries and feedback. No analysis, real provider, user vault, installed Hub or Word is needed.
+- The host resets the editor, saved review, theme and width and reopens the pane inside the same window before each test. The worker releases its browser connection, owned process and server on teardown. Scratch directories stay on disk with the local evidence.
+- Playwright already provides locators, waits, fixtures, traces, reports and selection by name. The proposed page facade, custom suite runner, general Hub API and combinations of every width and theme were dropped. Only the row and wheel cases vary width; only the scrollbar test changes theme.
+- A future Word WebView2 host would provide the [fixture](../../tools/e2e/fixture.ts) with a Playwright page, reset returning its main frame, theme and width controls, and live and saved document text. It must prepare a disposable document and review from the same cards, serve the pane and stand-in over the required origin, isolate its own Word process and clean up its registration. Legacy MSHTML has no Playwright frame and is outside this alpha.
 
 ## Notes
 
@@ -18,85 +40,9 @@ These are process notes from checking the shared pane in real programs: Word, Ob
 - [Word before 2024 (mshtml)](word-legacy.md)
 - [Driving Word on Windows](../word-automation-windows.md)
 
-## Merged interface (proposal)
+## Historical comparison of the manual checks
 
-The three notes proposed different shapes. This is the merged proposal.
-
-```ts
-type HostName = 'word' | 'obsidian' | 'word-legacy';
-
-type HostDriver = {
-  name: HostName;
-
-  // Optional: materialize a document, vault or stub from the shared fixture.
-  prepareFixture?(fixture: Fixture, workDir: string): Promise<PreparedFixture>;
-
-  // Open the host safely in its own process/window and return a session.
-  open(options: {
-    fixture: Fixture | PreparedFixture;
-    workDir: string;                 // scratch under an ignored folder
-    hubUrl: string;                  // shared stand-in Hub
-    theme: 'light' | 'dark';
-    width: number;
-    height: number;
-  }): Promise<HostSession>;
-};
-
-type HostSession = {
-  page: HostPage;                    // Playwright page, or the legacy bridge wrapper
-  frame?(): Promise<HostPage>;       // pane iframe; otherwise the same page
-  setTheme(theme: 'light' | 'dark'): Promise<void>;
-  setViewportSize(size: { width: number; height: number }): Promise<void>;
-  evidence(): Promise<HostEvidence>; // console, page errors, requests, hub calls
-  close(): Promise<void>;            // idempotent; always called in finally
-};
-
-// The small facade the shared tests use.
-type HostPage = {
-  goto(url: string): Promise<void>;
-  evaluate(fn: (...args: unknown[]) => unknown, arg?: unknown): Promise<unknown>;
-  click(selector: string): Promise<void>;
-  focus(selector: string): Promise<void>;
-  waitFor(predicateOrSelector: string, timeoutMs?: number): Promise<void>;
-  screenshot(path: string): Promise<Uint8Array | void>;
-  errors(): string[];
-};
-
-// Shared, host-independent.
-function createStandInHub(input: {
-  fixture: Fixture;
-  port: number;
-  https?: boolean;
-}): Promise<{ url: string; close(): Promise<void>; log: RequestLog }>;
-
-function runCheckSuite(
-  session: HostSession,
-  options: { checks?: string[]; screenshots: string; evidence: string }
-): Promise<Evidence>;
-```
-
-- **Word driver**: takes the fixture, work dir, Hub URL, theme and size; prepares the docx and ledger; registers an asserted-new lab id; launches its own `WINWORD.EXE /x`; returns a Playwright `page` attached over CDP by the lab URL. `frame()` is the page.
-- **Obsidian driver**: takes the same options; prepares the vault, profile and `reviews.json`; launches its own Electron process; returns a Playwright `page`; `frame()` finds the `about:srcdoc` pane frame.
-- **Word legacy driver**: takes the same options; builds light/dark pages and the stub host; returns a `HostPage` implemented with `InvokeScript`, the IE11 event shim and `PrintWindow`; `frame()` is the page.
-- **Cleanup always runs**:
-
-```ts
-let hub, session;
-try {
-  hub = await createStandInHub({ fixture, port, https: true });
-  session = await driver.open({ fixture, workDir, hubUrl: hub.url, theme: 'light', width: 320, height: 700 });
-  await runCheckSuite(session, { checks, screenshots, evidence });
-} finally {
-  await session?.close(); // close owned process/window, remove manifest/locks, release CDP/listener
-  await hub?.close();
-}
-```
-
-`close()` must be safe to call twice. The driver also records a leak proof: baseline host PIDs unchanged, no owned process, listener, registry value or lock file left.
-
-## One stand-in Hub and one synthetic fixture
-
-The notes used different Hub setups and different card matrices. Differences are listed here so the first version settles them once.
+These are the original manual runs, not a list of features implemented by the alpha. The alpha uses the Obsidian counts (60 cards including one unknown category and deliberate zero cells).
 
 | Topic | Word | Obsidian | Word legacy |
 |---|---|---|---|
@@ -115,7 +61,7 @@ The notes used different Hub setups and different card matrices. Differences are
 
 Response differences still to normalize: Word answered status as `1.7.0` and preferences with `correctionInstructionsMaxLength: 4000`; Obsidian answered status as `1.15.0` and its preferences shape has no max length; Word answers progress routes because `progress:false` was announced; Obsidian did not exercise progress; legacy exercised none of these.
 
-## Safety checklist
+## Original cross-host safety checklist
 
 - [ ] Record baseline PIDs of the user's Word/Obsidian before launch. Never focus, close, resize, read or automate them.
 - [ ] Never open the user's document, vault, notes or settings. Work on a copy or a synthetic vault under the ignored work dir.
@@ -131,7 +77,7 @@ Response differences still to normalize: Word answered status as `1.7.0` and pre
 - [ ] Use unique scratch names to avoid Word recovery prompts. Remove only your own `DocumentRecovery` subkeys if a force-stop leaves one.
 - [ ] Record the foreground window handle before and after opening/actions and fail if it changed (not done in the legacy run; required in the library).
 
-## What the first version must have
+## Original requirements from the manual checks
 
 - **Run one check by name**. Do not rerun the whole suite to get one missing check.
 - **Reset state without reopening the program**: reload fixtures/reviews, reset filters, theme, width, focus and scroll; for Obsidian, disable/enable the plugin and re-install the redirect in the open window.
@@ -154,5 +100,5 @@ Response differences still to normalize: Word answered status as `1.7.0` and pre
 **Not proven**
 
 - Word: real Word 2016; the splitter's real minimum width (280 px was checked only by CDP viewport emulation); dark theme in Word; real Hub streaming/progress/stop/retry/quota/network failures; real user documents; multi-document/multi-window; discard-all/undo/close-review flows; installed add-in coexistence; real screen-reader speech; the four-span remove+add diff case.
-- Obsidian: the 390 px case in the real host (280/320/480 were run); real Hub/model replies; other Obsidian versions/platforms; why availability needed a clean plugin enable/disable; the white native scrollbar track in dark theme (cause found, not fixed); the 400 px height test needed a Win32 resize workaround.
+- Obsidian: the 390 px case in the real host (280/320/480 were run); real Hub/model replies; other Obsidian versions/platforms; why availability needed a clean plugin enable/disable; the 400 px height test needed a Win32 resize workaround.
 - Word legacy: real Word 2016/2019 task pane, Office.js runtime, tracked changes/comments and resolve; real Hub network/auth; real OS keyboard/wheel/IME input (DOM focus and `scrollTop` were used); why the open panel measured 231 px at 320 px vs 257 px in the artboard header; console API output (only `window.onerror` was visible); automated foreground or residue checks.

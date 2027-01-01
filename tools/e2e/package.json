@@ -1,0 +1,12 @@
+{
+  "name": "@stylistic/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verify": "bun check",
+    "e2e:obsidian": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}
