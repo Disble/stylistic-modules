@@ -1,7 +1,9 @@
-// What the results screen derives from the flow's items: groups, chips, counts and the sentences the main add-in
-// writes about them (ResultsPanelStore, ResultsSummaryChips, SuggestionProgressSummary, ResultsSummaryStrip).
+// What the results screen derives from the flow's items: groups, filter cards, counts and the sentences the main
+// add-in writes about them (ResultsPanelStore, ResultsSummaryChips, SuggestionProgressSummary, ResultsSummaryStrip).
+import { countResultsFilters, matchesResultsFilter } from '@stylistic/core'
+import type { ResultsFilterCard, ResultsFilterCounts, ResultsFilterSelection } from '@stylistic/core'
 import type { Item } from '../item/item.types'
-import type { CardGroup, Filter, Chip, ChipSpec, ReviewProgress } from './results.types'
+import type { CardGroup, ReviewProgress } from './results.types'
 import {
   buildApplyStatusMessage,
   buildDiscardToastMessage,
@@ -9,8 +11,9 @@ import {
   buildReviewProgressProblems,
   buildReviewProgressSummary
 } from '@stylistic/design'
-import { GROUP_ORDER, CHIP_SPECS } from './results.constants'
-import { severityBucket } from './results.helpers'
+import { GROUP_ORDER } from './results.constants'
+import { filterStateOf } from './results.helpers'
+export { filterStateOf } from './results.helpers'
 
 /** The group a card belongs to. */
 export function groupOf(item: Item): CardGroup {
@@ -33,48 +36,32 @@ export function sortByGroup(items: Item[], resolving: { [id: string]: boolean })
   return out
 }
 
-/** The chip bucket a card counts in. A card Word has not confirmed keeps its severity. */
-export function bucketOf(item: Item, resolving: { [id: string]: boolean }): Filter {
-  if (item.status === 'failed') return 'failed'
-  if (resolving[item.suggestion.id]) return severityBucket(item)
-  if (item.status === 'accepted') return 'accepted'
-  if (item.status === 'rejected') return 'rejected'
-  if (item.status === 'closed') return 'failed'
-  return severityBucket(item)
+/** One card as the filters see it: its category and its decision state, if any. */
+export function filterCardOf(item: Item, resolving: { [id: string]: boolean }): ResultsFilterCard {
+  return { category: item.suggestion.category, state: filterStateOf(item, resolving) }
 }
 
-/** How many cards each filter shows. */
-export function countBuckets(items: Item[], resolving: { [id: string]: boolean }): { [filter: string]: number } {
-  const counts: { [filter: string]: number } = { all: items.length, high: 0, medium: 0, low: 0, accepted: 0, rejected: 0, failed: 0 }
-  for (let i = 0; i < items.length; i++) counts[bucketOf(items[i] as Item, resolving)] = (counts[bucketOf(items[i] as Item, resolving)] || 0) + 1
-  return counts
+/** Counts every category and state under the selection (the shared core countResultsFilters). */
+export function countFilters(
+  items: Item[],
+  resolving: { [id: string]: boolean },
+  selection: ResultsFilterSelection
+): ResultsFilterCounts {
+  const cards: ResultsFilterCard[] = []
+  for (let i = 0; i < items.length; i++) cards.push(filterCardOf(items[i] as Item, resolving))
+  return countResultsFilters(cards, selection)
 }
 
-/** The chips to draw: "all" always, the others only while their bucket holds something. */
-export function buildChips(counts: { [filter: string]: number }, summary: string): Chip[] {
-  const chips: Chip[] = []
-  for (let i = 0; i < CHIP_SPECS.length; i++) {
-    const spec = CHIP_SPECS[i] as ChipSpec
-    const count = counts[spec.filter] || 0
-    if (spec.filter !== 'all' && count === 0) continue
-    // The "all" chip also carries the progress sentence: a screen reader reads where the review stands.
-    const base = spec.ariaPrefix + ' (' + count + ')'
-    chips.push({ filter: spec.filter, label: spec.label, count: count, ariaLabel: spec.filter === 'all' && summary ? base + '. ' + summary : base, tone: spec.tone })
-  }
-  return chips
-}
-
-/** The items the filter shows. */
-export function filterItems(items: Item[], filter: Filter, resolving: { [id: string]: boolean }): Item[] {
-  if (filter === 'all') return items
+/** The items the selection shows, using the shared core matching rules. */
+export function filterItems(
+  items: Item[],
+  resolving: { [id: string]: boolean },
+  selection: ResultsFilterSelection
+): Item[] {
+  if (selection.categories.length === 0 && selection.states.length === 0) return items
   return items.filter(function (item) {
-    return bucketOf(item, resolving) === filter
+    return matchesResultsFilter(filterCardOf(item, resolving), selection)
   })
-}
-
-/** An empty filter falls back to "all", so the user is never left looking at a chip that no longer exists. */
-export function effectiveFilter(filter: Filter, counts: { [filter: string]: number }): Filter {
-  return filter === 'all' || (counts[filter] || 0) > 0 ? filter : 'all'
 }
 
 /** The progress of the review over the items: applied are the ones that reached Word. */

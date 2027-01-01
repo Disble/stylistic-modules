@@ -47,9 +47,10 @@ from `beta.5` (`a8074e5`). Spec: `design/results-filters/05-dos-filas.html` in t
 
 ## Tasks
 
-- **T1.** Shared logic and panel: selection, matching and counts in `packages/core` (ES5 only, IE11);
+- [x] **T1.** Shared logic and panel: selection, matching and counts in `packages/core` (ES5 only, IE11);
   new copy in `packages/design`; replace `ResultsSummaryChips` and its single-filter state in
   `packages/ui` (Word and Obsidian share the panel); adapt existing tests that assert severity chips.
+  Done in `cbb3926`.
 - **T2.** Word before 2024: port the filter area to `plugins/word-legacy` reusing the core logic and
   the design copy, removing the old severity chip imports there.
 - **T3.** Comparison with the artboard and host checks: render the real component in Edge at 280,

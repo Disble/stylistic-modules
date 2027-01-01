@@ -1,11 +1,13 @@
+import type { ResultsFilterSelection } from '@stylistic/core'
 import type { FlowState } from '../../flow/flow.types'
-import type { Filter } from '../../domain/results/results.types'
 import type { CardHandlers } from '../card/card.types'
 
 /** What the results screen draws. */
 export interface ResultsModel {
   state: FlowState
-  filter: Filter
+  filter: ResultsFilterSelection
+  /** The inline filter panel is open. */
+  filterOpen: boolean
   resolving: { [id: string]: boolean }
   navigationNotes: { [id: string]: string }
   resolutionNotes: { [id: string]: string }
@@ -28,6 +30,9 @@ export interface ResultsModel {
 
 /** What the results screen reports back. */
 export interface ResultsHandlers extends CardHandlers {
-  onFilter(filter: Filter): void
+  onToggleFilters(): void
+  /** Applies a selection; `focusKey` is set when the focused chip disappears (after removing one). */
+  onFilterChange(selection: ResultsFilterSelection, focusKey?: string): void
+  onClearFilters(): void
   onDiscardAll(): void
 }

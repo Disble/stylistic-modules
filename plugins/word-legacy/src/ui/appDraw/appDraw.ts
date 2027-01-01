@@ -5,7 +5,7 @@ import { body } from '../appViews/appViews'
 import { footer, overlays } from '../appChrome/appChrome'
 import { detectInquiries, dropPastInquiries } from '../inquiryActions/inquiryActions'
 import { cancelInquiryRetry } from '../inquiryActions/inquiryActions.helpers'
-import { fitInquiry, fitSettings, fitResults, patchWaiting, showsInquiry } from './appDraw.helpers'
+import { captureRenderMemory, fitInquiry, fitSettings, fitResults, patchWaiting, restoreRenderMemory, showsInquiry } from './appDraw.helpers'
 
 /**
  * Trident does not size a scrolling flex child from its parent, so the body gets an explicit height: the pane
@@ -81,10 +81,7 @@ export function render(ctx: AppContext): void {
     return
   }
   const root = ctx.root
-  const old = root.querySelector('.app-body') as HTMLElement | null
-  const oldList = root.querySelector('.results-scroll') as HTMLElement | null
-  const scroll = old ? old.scrollTop : 0
-  const listScroll = oldList ? oldList.scrollTop : 0
+  const memory = captureRenderMemory(root)
   clear(root)
   const app = el('div', 'app')
   const viewNode = body(ctx)
@@ -107,11 +104,10 @@ export function render(ctx: AppContext): void {
     // a focused field, which pushes the header out of view, so any such scroll is undone.
     content.addEventListener('scroll', function () { if (content.scrollTop !== 0) content.scrollTop = 0 })
   } else {
-    content.scrollTop = scroll
+    content.scrollTop = memory.body
   }
   fitBody(ctx)
-  const list = viewNode.querySelector('.results-scroll') as HTMLElement | null
-  if (list) list.scrollTop = listScroll
+  restoreRenderMemory(ctx, root, viewNode, memory)
   const statusShown = viewNode.querySelector('.statusbar') as HTMLElement | null
   s.drawn = { app: app, view: viewNode, status: s.status, statusNode: statusShown || undefined, toast: s.toast, toastNode: toastShown }
   // The stage is measured once it is in the document.

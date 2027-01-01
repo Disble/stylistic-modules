@@ -1,7 +1,8 @@
 import type { AppContext } from '../app/app.types'
 import { renderResults } from '../results/results'
 import type { ResultsHandlers } from '../results/results.types'
-import type { Filter } from '../../domain/results/results.types'
+import type { ResultsFilterSelection } from '@stylistic/core'
+import { NO_RESULTS_FILTER } from '@stylistic/core'
 import { confirmCancel, getFlow, resolve, discard, discardFailed, analyze, retryQuery } from '../appActions/appActions'
 import { NAVIGATION_NOTE } from '@stylistic/design'
 import { TRACKED_NOTICE } from '../app/app.constants'
@@ -39,7 +40,17 @@ export function waitingProps(ctx: AppContext): WaitingProps {
 function resultsHandlers(ctx: AppContext): ResultsHandlers {
   const s = ctx.s
   return {
-    onFilter: function (next: Filter): void { s.filter = next; ctx.render() },
+    onToggleFilters: function (): void { s.filterOpen = !s.filterOpen; ctx.render() },
+    onFilterChange: function (next: ResultsFilterSelection, focusKey?: string): void {
+      s.filter = next
+      if (focusKey) s.filterFocus = focusKey
+      ctx.render()
+    },
+    onClearFilters: function (): void {
+      s.filter = NO_RESULTS_FILTER
+      s.filterFocus = 'trigger'
+      ctx.render()
+    },
     onNavigate: function (id: string): void {
       delete s.navigationNotes[id]
       getFlow(ctx).reveal(id).then(undefined, function () {
@@ -138,6 +149,7 @@ function resultsView(ctx: AppContext, node: HTMLElement): void {
       {
         state: s.current,
         filter: s.filter,
+        filterOpen: s.filterOpen,
         resolving: s.resolving,
         navigationNotes: s.navigationNotes,
         resolutionNotes: s.resolutionNotes,

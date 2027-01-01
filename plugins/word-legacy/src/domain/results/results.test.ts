@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { NO_RESULTS_FILTER } from '@stylistic/core'
 import type { Item } from '../item/item.types'
-import { applyStatusMessage, bucketOf, buildChips, countBuckets, discardToastMessage, effectiveFilter, filterItems, groupOf, isReviewFinished, progressOf, sortByGroup, stripCopy, summaryText } from './results'
+import { applyStatusMessage, countFilters, discardToastMessage, filterCardOf, filterItems, filterStateOf, groupOf, isReviewFinished, progressOf, sortByGroup, stripCopy, summaryText } from './results'
 
 /** Builds a card item for the tests. */
-function item(id: string, status: Item['status'], severity: string = 'low', reason?: string): Item {
+function item(id: string, status: Item['status'], category = 'estilo', reason?: string): Item {
   const out: Item = {
-    suggestion: { id: id, context: 'c', anchor: id, justification: 'j', category: 'estilo', severity: severity as Item['suggestion']['severity'], type: 'track-change', suggestedText: 'x' },
+    suggestion: { id: id, context: 'c', anchor: id, justification: 'j', category: category, severity: 'low', type: 'track-change', suggestedText: 'x' },
     status: status,
     tag: 'stylistic:track-change:' + id
   }
@@ -23,38 +24,49 @@ describe('groups and buckets', () => {
     expect(sortByGroup(items, NONE).map(function (i) { return i.suggestion.id })).toEqual(['m', 'a', 'f'])
   })
 
-  it('moves a card that Word has not confirmed among the reviewed, but keeps its severity chip', () => {
-    const m = item('m', 'marked', 'high')
+  it('keeps pending and confirming cards out of the state filters and maps closed cards to failed', () => {
+    const m = item('m', 'marked')
     expect(sortByGroup([m, item('n', 'marked')], { m: true }).map(function (i) { return i.suggestion.id })).toEqual(['n', 'm'])
-    expect(bucketOf(m, { m: true })).toBe('high')
-  })
-
-  it('counts a card closed outside Stylistic as not applied, as the main add-in does', () => {
-    expect(bucketOf(item('c', 'closed'), NONE)).toBe('failed')
-    expect(bucketOf(item('a', 'accepted'), NONE)).toBe('accepted')
-    expect(bucketOf(item('m', 'marked', 'medium'), NONE)).toBe('medium')
-    expect(bucketOf(item('m', 'marked', 'odd'), NONE)).toBe('low')
+    expect(filterStateOf(m, NONE)).toBeNull()
+    expect(filterStateOf(m, { m: true })).toBeNull()
+    expect(filterStateOf(item('p', 'pending'), NONE)).toBeNull()
+    expect(filterStateOf(item('c', 'closed'), NONE)).toBe('failed')
+    expect(filterStateOf(item('a', 'accepted'), NONE)).toBe('accepted')
+    expect(filterStateOf(item('r', 'rejected'), NONE)).toBe('rejected')
+    expect(filterStateOf(item('f', 'failed'), NONE)).toBe('failed')
+    expect(filterStateOf(item('m2', 'marked'), { m2: true })).toBeNull()
   })
 })
 
-describe('chips', () => {
-  const items = [item('a', 'marked', 'high'), item('b', 'marked', 'high'), item('c', 'accepted'), item('d', 'failed')]
+describe('filters', () => {
+  const items = [
+    item('a', 'accepted', 'Estilo'),
+    item('r', 'rejected', 'Ortografía'),
+    item('m', 'marked', 'Estilo'),
+    item('u', 'marked', 'Cohesión'),
+    item('f', 'closed', 'Estilo')
+  ]
 
-  it('draws all, and only the buckets that hold something, with the count in the aria label', () => {
-    const chips = buildChips(countBuckets(items, NONE), '')
-    expect(chips.map(function (c) { return c.filter + ':' + c.count })).toEqual(['all:4', 'high:2', 'accepted:1', 'failed:1'])
-    expect(chips[1]?.ariaLabel).toBe('Mostrar sugerencias de severidad alta (2)')
+  it('maps a card to its category and decision state', () => {
+    expect(filterCardOf(items[0] as Item, NONE)).toEqual({ category: 'Estilo', state: 'accepted' })
+    expect(filterCardOf(items[2] as Item, NONE)).toEqual({ category: 'Estilo', state: null })
   })
 
-  it('adds the progress sentence to the label of the all chip', () => {
-    expect(buildChips(countBuckets(items, NONE), 'Te faltan 2.')[0]?.ariaLabel).toBe('Mostrar todas las sugerencias (4). Te faltan 2.')
+  it('counts every category and state with the shared core rules, leaving unknown categories in Todas', () => {
+    const counts = countFilters(items, NONE, NO_RESULTS_FILTER)
+    expect(counts.categoriesAll).toBe(5)
+    expect(counts.statesAll).toBe(5)
+    expect(counts.categories.estilo).toBe(3)
+    expect(counts.categories.ortografia).toBe(1)
+    expect(counts.categories.tipografia).toBe(0)
+    expect(counts.states).toEqual({ accepted: 1, rejected: 1, failed: 1 })
   })
 
-  it('filters by bucket, and falls back to all when the chosen one is empty', () => {
-    expect(filterItems(items, 'high', NONE).length).toBe(2)
-    expect(filterItems(items, 'all', NONE).length).toBe(4)
-    expect(effectiveFilter('rejected', countBuckets(items, NONE))).toBe('all')
-    expect(effectiveFilter('high', countBuckets(items, NONE))).toBe('high')
+  it('filters by category and state with the shared core rules and keeps unknown cards in the default list', () => {
+    expect(filterItems(items, NONE, NO_RESULTS_FILTER)).toEqual(items)
+    expect(filterItems(items, NONE, { categories: ['estilo'], states: [] }).map(function (i) { return i.suggestion.id })).toEqual(['a', 'm', 'f'])
+    expect(filterItems(items, NONE, { categories: [], states: ['failed'] }).map(function (i) { return i.suggestion.id })).toEqual(['f'])
+    expect(filterItems(items, NONE, { categories: ['estilo', 'ortografia'], states: ['accepted', 'rejected'] }).map(function (i) { return i.suggestion.id })).toEqual(['a', 'r'])
   })
 })
 
@@ -73,7 +85,7 @@ describe('summaryText', () => {
   })
 
   it('appends the failures and the chunk errors', () => {
-    const p = progressOf([item('a', 'marked'), item('n', 'failed', 'low', 'not-found'), item('o', 'failed', 'low', 'conflict')], NONE, 2)
+    const p = progressOf([item('a', 'marked'), item('n', 'failed', 'estilo', 'not-found'), item('o', 'failed', 'estilo', 'conflict')], NONE, 2)
     expect(summaryText(p, false)).toBe(
       'Te faltan 1 de 1 sugerencia aplicada por revisar. Todavía no resolviste ninguna. 1 no encontrada(s) en el texto. 1 no pudo/pudieron aplicarse. 2 fragmento(s) con error.'
     )
@@ -107,7 +119,7 @@ describe('copy', () => {
 
   it('writes the status bar message for each outcome', () => {
     expect(applyStatusMessage([item('a', 'marked')], false)).toBe('1 sugerencia(s) insertada(s) como Track Changes.')
-    expect(applyStatusMessage([item('a', 'marked'), item('n', 'failed', 'low', 'not-found'), item('o', 'failed')], true)).toBe('1 aplicada(s), 1 no encontrada(s), 1 fallida(s) (selección).')
+    expect(applyStatusMessage([item('a', 'marked'), item('n', 'failed', 'estilo', 'not-found'), item('o', 'failed')], true)).toBe('1 aplicada(s), 1 no encontrada(s), 1 fallida(s) (selección).')
     expect(applyStatusMessage([item('n', 'failed')], false)).toBe('Ninguna sugerencia pudo aplicarse al documento actual.')
   })
 
@@ -116,4 +128,3 @@ describe('copy', () => {
     expect(discardToastMessage(3)).toBe('3 sugerencias descartadas')
   })
 })
-

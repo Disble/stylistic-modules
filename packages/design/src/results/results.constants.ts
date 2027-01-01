@@ -14,23 +14,9 @@ export const NO_RESULTS_IN_FILTER_MESSAGE = 'Sin sugerencias en este filtro.'
 /** The visible label of each filter chip. */
 export const CHIP_LABELS = {
   all: 'Todas',
-  high: 'Alta',
-  medium: 'Media',
-  low: 'Baja',
   accepted: 'Aceptadas',
   rejected: 'Rechazadas',
   failed: 'No aplicadas'
-} as const
-
-/** What a screen reader says for each filter chip, before its count. */
-export const CHIP_ARIA_PREFIXES = {
-  all: 'Mostrar todas las sugerencias',
-  high: 'Mostrar sugerencias de severidad alta',
-  medium: 'Mostrar sugerencias de severidad media',
-  low: 'Mostrar sugerencias de severidad baja',
-  accepted: 'Mostrar sugerencias aceptadas',
-  rejected: 'Mostrar sugerencias rechazadas',
-  failed: 'Mostrar sugerencias no aplicadas'
 } as const
 
 /** The visible label of the filter button that opens or closes the filter panel. */

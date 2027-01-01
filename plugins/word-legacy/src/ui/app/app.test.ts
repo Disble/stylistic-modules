@@ -112,7 +112,7 @@ describe('the task pane', () => {
     })
   })
 
-  it('draws the results in sections with chips, in the order active, reviewed, not applied', () => {
+  it('draws the results in sections with the filter bar, in the order active, reviewed, not applied', () => {
     const h = mount()
     return h.settle().then(function () {
       h.push({
@@ -121,7 +121,7 @@ describe('the task pane', () => {
         fresh: true
       })
       expect(text(h.root, '.section-title')).toEqual(['Por revisar1', 'Revisadas1', 'No aplicadas1'])
-      expect(text(h.root, '.chip-label')).toEqual(['Todas', 'Alta', 'Aceptadas', 'No aplicadas'])
+      expect(text(h.root, '.filters .chip-label')).toEqual(['Todas'])
       expect(text(h.root, '.strip-title')).toEqual(['2 cambios marcados en tu documento'])
       expect(text(h.root, '.statusbar')).toEqual(['2 aplicada(s), 1 no encontrada(s).'])
       expect(text(h.root, '.failure-label')).toEqual(['No encontrado: "ancla f"'])
@@ -129,14 +129,15 @@ describe('the task pane', () => {
     })
   })
 
-  it('filters by chip and says so when a filter is empty after a change', () => {
+  it('filters by state from the open panel and keeps it open while choosing', () => {
     const h = mount()
     return h.settle().then(function () {
       h.push({ phase: 'done', items: [item('m', 'marked'), item('a', 'accepted')] })
-      click(h.root, '.chip', 2)
+      click(h.root, '.filter-trigger')
+      click(h.root, '.filter-panel [data-filter-group="states"][data-filter-value="accepted"]')
       expect(text(h.root, '.section-title')).toEqual(['Revisadas1'])
-      expect(h.root.querySelectorAll('.chip-active').length).toBe(1)
-      expect((h.root.querySelectorAll('.chip')[2] as HTMLElement).getAttribute('aria-pressed')).toBe('true')
+      expect(h.root.querySelector('.filter-panel')).not.toBeNull()
+      expect((h.root.querySelector('.filter-panel [data-filter-group="states"][data-filter-value="accepted"]') as HTMLElement).getAttribute('aria-pressed')).toBe('true')
     })
   })
 
@@ -454,7 +455,7 @@ describe('the task pane', () => {
       })
     })
 
-    it('result: the analyze button, selection chip and chips stay pinned above the scrolling list, by structure', () => {
+    it('result: the analyze button, selection chip and filter bar stay pinned above the scrolling list, by structure', () => {
       const h = mount({ selection: 'Una frase elegida' })
       return h.settle().then(function () {
         h.push({ phase: 'done', items: [item('a', 'marked'), item('b', 'marked')], fresh: true, profile: 'pending' })
@@ -462,16 +463,16 @@ describe('the task pane', () => {
         expect(top[0]).toBe('btn btn-primary btn-block')
         expect(top[1]).toContain('selection-preview')
         const kids = classesOf(h.root.querySelectorAll('.results > *'))
-        expect(kids).toEqual(['chips', 'results-scroll'])
+        expect(kids).toEqual(['filters', 'results-scroll'])
         const scroll = h.root.querySelector('.results-scroll') as HTMLElement
-        expect(scroll.querySelector('.chips')).toBeNull()
+        expect(scroll.querySelector('.filters')).toBeNull()
         expect(scroll.querySelector('.btn-block')).toBeNull()
         expect(scroll.querySelector('.strip')).not.toBeNull()
         expect(scroll.querySelectorAll('.card').length).toBe(2)
         expect((h.root.querySelector('.app-body') as HTMLElement).className).toBe('app-body app-body-split')
         expect(text(h.root, '.strip-title')).toEqual(['2 cambios marcados en tu documento'])
         expect(text(h.root, '.strip-note')).toEqual(['Revísalos aquí o con el control de cambios de Word. Tu perfil de estilo se actualiza en segundo plano.'])
-        click(h.root, '.chip', 1)
+        click(h.root, '.filter-trigger')
         expect((h.root.querySelector('.strip') as HTMLElement).className).toBe('strip strip-still')
       })
     })

@@ -1,9 +1,12 @@
 /* fallow-ignore-file unused-file */
 /* The build (scripts/build.ts) reads this stylesheet by name, so no import reaches it. */
-/* Chip: a pill-shaped toggle. */
-.chip { display: -ms-inline-flexbox; display: inline-flex; -ms-flex-align: center; align-items: center; padding: var(--space-2) var(--space-8); margin: 0 var(--space-4) var(--space-4) 0; border: 1px solid var(--color-stroke); border-radius: var(--radius-round); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-caption); line-height: var(--line-height-caption); cursor: pointer; outline: 0; }
+/* Chip: a pill-shaped toggle or removable filter chip. */
+.chip { display: -ms-inline-flexbox; display: inline-flex; -ms-flex-align: center; align-items: center; box-sizing: border-box; padding: var(--space-2) var(--space-8); margin: 0; border: 1px solid var(--color-stroke); border-radius: var(--radius-round); background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: var(--font-size-caption); line-height: var(--line-height-caption); font-weight: 400; white-space: nowrap; cursor: pointer; outline: 0; }
 .chip:hover { background: var(--color-surface-hover); }
 .chip:focus { outline: 2px solid var(--color-focus); }
 .chip-label { font-weight: 600; }
-.chip-count { margin-left: var(--space-2); opacity: 0.85; }
+.chip-count { margin-left: var(--space-2); font-variant-numeric: tabular-nums; opacity: 0.85; }
+.chip .chip-x { display: block; width: 12px; height: 12px; margin-left: var(--space-2); -ms-flex: 0 0 auto; flex: 0 0 auto; }
 .chip-active, .chip-active:hover { background: var(--color-brand-fill); border-color: var(--color-brand-fill); color: var(--color-on-brand); }
+.chip-active:hover { background: var(--color-brand-dark); }
+.chip-default { cursor: default; }

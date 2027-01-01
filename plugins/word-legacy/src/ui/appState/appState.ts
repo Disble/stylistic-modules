@@ -1,4 +1,4 @@
-import { CORRECTION_INSTRUCTIONS_MAX_LENGTH } from '@stylistic/core'
+import { CORRECTION_INSTRUCTIONS_MAX_LENGTH, NO_RESULTS_FILTER } from '@stylistic/core'
 import { beginWaiting } from '../../domain/waiting/waiting'
 import type { AppEnv, AppState } from '../app/app.types'
 import { copyValues, settingsFrom } from './appState.helpers'
@@ -11,7 +11,8 @@ export function createAppState(env: AppEnv): AppState {
     current: { phase: 'idle', items: [] },
     view: 'main',
     restoring: true,
-    filter: 'all',
+    filter: NO_RESULTS_FILTER,
+    filterOpen: false,
     resolving: {},
     resolvingCount: 0,
     navigationNotes: {},

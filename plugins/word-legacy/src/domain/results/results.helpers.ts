@@ -1,8 +1,15 @@
+import type { ResultsFilterState } from '@stylistic/core'
 import type { Item } from '../item/item.types'
-import type { Filter } from './results.types'
 
-/** The filter bucket a marked item's severity falls in. */
-export function severityBucket(item: Item): Filter {
-  const severity = item.suggestion.severity
-  return severity === 'high' || severity === 'medium' ? severity : 'low'
+/**
+ * The decision-state bucket of a card, or null while it is pending review or still being confirmed in Word
+ * (the shared panel's getResultsPanelCardBucket).
+ */
+export function filterStateOf(item: Item, resolving: { [id: string]: boolean }): ResultsFilterState | null {
+  if (item.status === 'failed') return 'failed'
+  if (resolving[item.suggestion.id]) return null
+  if (item.status === 'accepted') return 'accepted'
+  if (item.status === 'rejected') return 'rejected'
+  if (item.status === 'closed') return 'failed'
+  return null
 }

@@ -1,10 +1,9 @@
-import type { Filter } from '../../domain/results/results.types'
 import type { LocalPreferences, SettingsValues } from '../../domain/preferences/preferences.types'
 import type { WaitingState } from '../../domain/waiting/waiting.types'
 import type { Suggestion } from '../../domain/suggestion/suggestion.types'
 import type { Flow, FlowState } from '../../flow/flow.types'
 import type { Hub } from '@stylistic/hub-client'
-import type { ProposalOrigin } from '@stylistic/core'
+import type { ProposalOrigin, ResultsFilterSelection } from '@stylistic/core'
 import type { InquiryState } from '../inquiryActions/inquiryActions.types'
 import type { ResultsModel } from '../results/results.types'
 import type { MemoryStep } from '../settings/settings.types'
@@ -36,6 +35,14 @@ export interface ToastMessage {
   action?: { label: string; run: () => void }
 }
 
+/** Scroll positions and filter focus captured before a redraw. */
+export interface RenderMemory {
+  body: number
+  list: number
+  rail: number
+  focus: string | undefined
+}
+
 /** The nodes of the last full draw, so a waiting screen that stays can be patched without redrawing the frame. */
 export interface DrawnNodes {
   app: HTMLElement
@@ -52,7 +59,10 @@ export interface AppState {
   current: FlowState
   view: 'main' | 'settings'
   restoring: boolean
-  filter: Filter
+  filter: ResultsFilterSelection
+  filterOpen: boolean
+  /** Focus key to restore after the next redraw, when the focused filter control disappears. */
+  filterFocus?: string
   resolving: { [id: string]: boolean }
   resolvingCount: number
   navigationNotes: { [id: string]: string }
