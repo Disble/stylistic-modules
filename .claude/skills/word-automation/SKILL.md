@@ -4,8 +4,10 @@ description: "Trigger: drive Word, computer use, reproduce in real Word, click t
 license: Apache-2.0
 metadata:
   author: disble
-  version: "1.2"
+  version: "1.3"
 ---
+
+Pane checks in real Obsidian or Word: use [e2e-real-hosts](../e2e-real-hosts/SKILL.md); this skill stays for what the library does not do (copies, timing, probes, Word 2016).
 
 ## Activation Contract
 

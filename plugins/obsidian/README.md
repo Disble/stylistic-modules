@@ -99,3 +99,5 @@ hub's English text. The scopes the module asks for are in
 ## Checks
 
 `bun run verify` (type check, tests, build), `bun run lint`, and `dharness check` with the files staged.
+
+Real Obsidian pane checks (opt-in, Windows, `tools/e2e`): [e2e-real-hosts skill](../../.claude/skills/e2e-real-hosts/SKILL.md); host state in the [e2e README](../../docs/e2e-real-hosts/README.md).
