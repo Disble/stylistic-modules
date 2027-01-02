@@ -229,7 +229,7 @@ export function splitCitations(answer: string, sources: readonly InquirySource[]
 /** What each hub tool did: done, attempted, and where. Unknown tools of a newer hub use the last entry. */
 const TOOLS: { [tool: string]: [string, string, string] } = {
   search_rae: ['Buscó', 'buscar', 'en la RAE'],
-  read_rae_entry: ['Leyó', 'leer', 'en el Diccionario panhispánico de dudas'],
+  read_rae_entry: ['Leyó', 'leer', 'en la RAE'],
   search_web: ['Buscó', 'buscar', 'en la web'],
   other: ['Consultó', 'consultar', 'en otra fuente']
 }

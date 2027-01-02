@@ -304,7 +304,7 @@ p { margin: 0; }
 .inquiry .cited.has-citations { line-height: var(--line-height-subtitle); }
 .inquiry .keep { white-space: nowrap; }
 .inquiry .claim.selected { background: var(--color-brand-tint); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.inquiry .cite { position: relative; display: inline-block; min-width: 24px; padding: 0 2px; margin: 0; border: 0; border-radius: var(--radius-s); background: transparent; color: var(--color-brand-foreground); font-family: inherit; font-size: var(--font-size-caption); line-height: 18px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.inquiry .cite { position: relative; display: inline-block; padding: 0 1px; margin: 0 0 0 3px; border: 0; border-radius: var(--radius-s); background: transparent; color: var(--color-brand-foreground); font-family: inherit; font-size: var(--font-size-caption); line-height: 18px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .inquiry .cite::after { content: ""; position: absolute; top: -4px; right: 0; bottom: -4px; left: 0; inset: -4px 0; }
 .inquiry .cite:hover { background: var(--color-brand-tint); color: var(--color-brand-foreground); }
 .inquiry .cite[aria-current="true"] { background: var(--color-brand-fill); color: var(--color-on-brand); }
